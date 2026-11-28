@@ -13,6 +13,8 @@
 // @connect      lol-manager.com
 // @noframes
 // @run-at       document-end
+// @updateURL    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
+// @downloadURL  https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
 // ==/UserScript==
 
 (function() {
