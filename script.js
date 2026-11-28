@@ -905,8 +905,10 @@
         html += '</div>';
 
         // Active wars / raids / territory
-        const wars = f.ranked_wars || [];
-        const activeWars = wars.filter(w => w && w.status === 'active');
+        // ranked_wars is an object keyed by war ID, each value has { factions, war: { start, end, target, winner } }
+        // A war is active when war.end is 0 (has not finished yet).
+        const wars = Object.values(f.ranked_wars || {});
+        const activeWars = wars.filter(w => w && w.war && w.war.end === 0);
         if (activeWars.length > 0) {
             html += '<div class="advice-item warning"><strong>⚔️ Active Ranked Wars:</strong> ' + activeWars.length + ' war(s) in progress. Check the War tab for target analysis.</div>';
         } else {
