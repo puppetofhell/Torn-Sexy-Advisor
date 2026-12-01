@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.4.1
+// @version      5.5.0
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -382,7 +382,7 @@
             const nowSec = Math.floor(Date.now() / 1000);
             const thirtyDaysAgo = nowSec - (30 * 86400);
 
-            const v1Url = `https://api.torn.com/user/?selections=profile,battlestats,personalstats,weaponexp,merits,perks,attacks,education,networth,bars,cooldowns,refills,travel,workstats,properties,missions,stocks&key=${key}`;
+            const v1Url = `https://api.torn.com/user/?selections=profile,battlestats,personalstats,weaponexp,merits,perks,attacks,education,networth,bars,cooldowns,refills,travel,workstats,properties,missions,stocks,money&key=${key}`;
             const v2EquipUrl = `https://api.torn.com/v2/user/equipment?key=${key}`;
             const histXanUrl = `https://api.torn.com/user/?selections=personalstats&timestamp=${thirtyDaysAgo}&stat=xantaken&key=${key}`;
             const marketItemsUrl = `https://api.torn.com/torn/530,532,533,553,554,555,985,986,987,367,206,366,197,330,331,329,106?selections=items&key=${key}`;
@@ -422,6 +422,7 @@
                     GM_setValue('twa_cached_merits', JSON.stringify(data.merits || {}));
                     GM_setValue('twa_cached_networth', JSON.stringify(data.networth || {}));
                     GM_setValue('twa_cached_stocks', JSON.stringify(data.stocks || {}));
+                    GM_setValue('twa_cached_money', JSON.stringify(data.money || {}));
                     GM_setValue('twa_cached_stock_market', JSON.stringify(globalStockMarket));
                     GM_setValue('twa_cached_item_prices', JSON.stringify(globalItemPrices));
                     GM_setValue('twa_cached_battlestats', JSON.stringify(data.battlestats || {
@@ -676,7 +677,8 @@
             return;
         }
 
-        // 3. Priority #3: Next-highest-ROI stock block you don't fully own.
+        // 3. Priority #3: Next-highest-ROI stock block you don't fully own,
+        // with affordability check against liquid cash (wallet + bank).
         // Owned-block aware — uses the same engine as the Stock Exchange panel
         // (buildStockPlan). Previously this hard-recommended SYM even when the
         // player already owned it.
@@ -684,6 +686,9 @@
             const plan = buildStockPlan(d.stocks || {}, globalStockMarket, globalItemPrices);
             const nb = plan.next;
             if (nb && nb.blockCost) {
+                const money = d.money || {};
+                const liquid = Math.max(0, Number(money.wallet) || 0) + Math.max(0, Number((money.bank && money.bank.balance) || 0));
+                const cost = nb.nextIncrementCost || nb.blockCost;
                 iconEl.innerText = '📈';
                 titleEl.innerHTML = `${nb.acronym} Stock Block${nb.isPartial ? ' (Top-Up)' : ''} — ${nb.benefit.split('(')[0].trim()}`;
                 tagEl.innerText = `~$${formatShortNumber(nb.blockCost)} • ${(nb.roiAnnual * 100).toFixed(1)}%/yr ${nb.roiSource}`;
@@ -4246,30 +4251,41 @@
     // benefit.requirement overrides these whenever available.
     const TORN_BENEFIT_REQUIREMENTS = {
         SYM: 500000, TCI: 1500000, FHG: 2000000, LSC: 500000,
-        MCS: 350000, EVL: 100000, IST: 100000
+        MCS: 350000, EVL: 100000, IST: 100000, TCT: 100000, HRG: 3000000
+    };
+
+    // Offline fallback (%/yr) used ONLY before the first Analyze (no live
+    // block cost available). Once prices are cached, value-based numbers win.
+    const TORN_STOCK_FALLBACK_ANNUAL_ROI = {
+        MCS: 0.578, FHG: 0.414, SYM: 0.269, PRN: 0.327, HRG: 0.267, TCT: 0.196
     };
 
     // The benefit stocks this advisor ranks. Order here is irrelevant — the
     // engine sorts by ROI.
+    // Benefit stocks ranked by annual ROI. Two accuracy tiers:
+    //  - "computed": annual benefit value derived from LIVE cached market
+    //    prices (FHG/PRN item payouts, MCS energy via cheapest energy can).
+    //  - "value est.": community-researched annual dollar value (Torn Stock
+    //    Advisor 1.19.0 BENEFIT_VALUES + Torn wiki), divided by the live block
+    //    cost. Replaces the old thin percentage guesses.
+    //  - perkOnly stocks (TCI/EVL/IST/LSC): value depends on the player's own
+    //    bank/education/candy usage, so no honest single ROI exists — shown
+    //    unranked as perks instead of fake percentages.
     const TORN_STOCK_BENEFITS = [
-        { acronym: 'SYM', name: 'Symbiotic Ltd.', benefit: '1x Drug Pack every 7 days (Xanax/Speed/Ecstasy)' },
-        { acronym: 'TCI', name: 'Torn City Investments', benefit: '+10% Bank Interest (value scales with your bank balance)' },
-        { acronym: 'FHG', name: 'Feathery Hotels Group', benefit: '1x Feathery Hotel Coupon (FHC) every 7 days' },
-        { acronym: 'MCS', name: 'Mc Smoogle Corporation', benefit: '+100 Energy every 7 days (accelerates training)' },
-        { acronym: 'EVL', name: 'Evil Ducks Candy Corp', benefit: '1000 Happy every 7 days (random happiness boosts)' },
-        { acronym: 'HRG', name: 'Home Retail Group', benefit: 'Free/discounted property upgrades (constant effect)' },
-        { acronym: 'PRN', name: 'Performance Ribaldry', benefit: '1x Erotic DVD every 7 days' },
-        { acronym: 'LSC', name: 'Lucky Shots Casino', benefit: '1x Lottery Voucher every 7 days' },
-        { acronym: 'IST', name: 'International School TC', benefit: 'All education courses free (constant effect)' }
+        { acronym: 'MCS', name: 'Mc Smoogle Corporation', benefit: '+100 Energy every 7 days (accelerates training)', computed: 'energy' },
+        { acronym: 'FHG', name: 'Feathery Hotels Group', benefit: '1x Feathery Hotel Coupon (FHC) every 7 days', computed: 367 },
+        { acronym: 'SYM', name: 'Symbiotic Ltd.', benefit: '1x Drug Pack every 7 days (Xanax/Speed/Ecstasy)', annualValue: 100000000, valueNote: '≈$2M/wk drug-pack value (community)' },
+        { acronym: 'PRN', name: 'Performance Ribaldry', benefit: '1x Erotic DVD every 7 days', computed: 366 },
+        { acronym: 'HRG', name: 'Home Retail Group', benefit: 'Free/discounted property upgrades (constant effect)', annualValue: 200000000, valueNote: '≈$3.8M/wk property value (community)' },
+        { acronym: 'TCT', name: 'Torn City Times', benefit: '$1,000,000 every 31 days', annualValue: 11774193, valueNote: 'community-estimated cash payout' },
+        { acronym: 'MUN', name: 'Munster Beverage Corp.', benefit: '1x Energy Can every 7 days', annualValue: 70000000, valueNote: '≈$1.3M/wk can value (community)' },
+        { acronym: 'ASS', name: 'Alcoholics Synonymous', benefit: '1x Six-Pack of Alcohol every 7 days', annualValue: 45170684, valueNote: '≈$868k/wk six-pack value (community)' },
+        { acronym: 'PTS', name: 'PointLess', benefit: '100 Points every 7 days', annualValue: 500000000, valueNote: '≈$9.6M/wk points value (community)' },
+        { acronym: 'TCI', name: 'Torn City Investments', benefit: '+10% Bank Interest — worth 10% of YOUR bank interest/yr (max-bank ≈ $4.8M/yr)', perkOnly: true },
+        { acronym: 'EVL', name: 'Evil Ducks Candy Corp', benefit: '1000 Happy every 7 days (random)', perkOnly: true },
+        { acronym: 'IST', name: 'International School TC', benefit: 'All education courses free (constant)', perkOnly: true },
+        { acronym: 'LSC', name: 'Lucky Shots Casino', benefit: '1x Lottery Voucher every 7 days', perkOnly: true }
     ];
-
-    // Conservative estimated value-per-cost per 7-day cycle for benefits that
-    // cannot be priced from cached market data (rough annual midpoint ÷ 52).
-    // Computed stocks (FHG/PRN/MCS) bypass these entirely.
-    const TORN_STOCK_TIER_CYCLE_ROI = {
-        SYM: 0.00365, TCI: 0.00337, EVL: 0.00231, HRG: 0.00212,
-        LSC: 0.00173, IST: 0.00154
-    };
 
     function buildStockPlan(userStocks, marketData, itemPrices) {
         const marketById = {};
@@ -4330,27 +4346,26 @@
             const isOwned = req > 0 && ownedShares >= req;
             const isPartial = !isOwned && ownedShares > 0 && req > 0;
 
-            let roiCycle = null;
+            let annualValue = null;
             let roiSource = 'est.';
-            if (blockCost) {
-                if (st.acronym === 'FHG') {            // FHC item 367 (verified)
-                    const v = priceOf(367);
-                    if (v) { roiCycle = v / blockCost; roiSource = 'computed'; }
-                } else if (st.acronym === 'PRN') {     // Erotic DVD item 366 (verified)
-                    const v = priceOf(366);
-                    if (v) { roiCycle = v / blockCost; roiSource = 'computed'; }
-                } else if (st.acronym === 'MCS') {     // 100 energy priced via cans
-                    if (bestCanCostPerE) { roiCycle = (100 * bestCanCostPerE) / blockCost; roiSource = 'computed'; }
+            if (st.computed && blockCost) {
+                if (st.computed === 'energy') {
+                    if (bestCanCostPerE) { annualValue = 100 * bestCanCostPerE * 52; roiSource = 'computed'; }
+                } else if (Number(st.computed) > 0) {   // benefit item ID (FHC 367, EDVD 366 — verified)
+                    const v = priceOf(Number(st.computed));
+                    if (v) { annualValue = v * 52; roiSource = 'computed'; }
                 }
             }
-            if (roiCycle === null && TORN_STOCK_TIER_CYCLE_ROI[st.acronym]) {
-                roiCycle = TORN_STOCK_TIER_CYCLE_ROI[st.acronym];
+            if (annualValue === null && st.annualValue && blockCost) {
+                annualValue = st.annualValue;
+                roiSource = 'value est.';
             }
             return Object.assign({}, st, { req, price, blockCost, isLive: price > 0, ownedShares, isOwned, isPartial, roiCycle, roiAnnual: roiCycle ? roiCycle * 52 : null, roiSource });
         });
 
-        const sorted = rows.slice().sort((a, b) => (b.roiCycle || 0) - (a.roiCycle || 0));
-        const next = sorted.find(r => !r.isOwned) || null;
+        // Perk stocks (no honest ROI) sort last, below everything ranked.
+        const sorted = rows.slice().sort((a, b) => (b.roiAnnual || 0) - (a.roiAnnual || 0) || (a.perkOnly ? 1 : 0) - (b.perkOnly ? 1 : 0));
+        const next = sorted.find(r => !r.isOwned && !r.perkOnly) || null;
         return { rows: sorted, next: next, sharesByAcronym: sharesByAcronym };
     }
 
@@ -4914,7 +4929,6 @@
             const itemPrices = getStoredData('twa_cached_item_prices', {});
             const plan = buildStockPlan(stocksData, marketData, itemPrices);
             const stockStatusList = plan.rows;
-            const nextStockToBuy = plan.next;
 
             const topBarRecommendation = !nextStockToBuy
                 ? '<strong style="color:var(--accent-green, #4caf50);">All Core ROI Blocks Owned!</strong>'
@@ -4955,7 +4969,9 @@
                                 let borderClass = 'border:1px solid #333342; border-left:3px solid #666;';
                                 let badgeHtml = '<span style="background:#333; color:#aaa; font-size:9px; padding:1px 5px; border-radius:3px;">Unowned</span>';
 
-                                if (s.isOwned) {
+                                if (s.perkOnly) {
+                                    badgeHtml = '<span style="background:#2a2a38; color:#90caf9; font-size:9px; padding:1px 5px; border-radius:3px;">PERK (value varies)</span>';
+                                } else if (s.isOwned) {
                                     borderClass = 'border:1px solid #2e4432; border-left:3px solid var(--accent-green, #4caf50); background:#18201a;';
                                     badgeHtml = '<span style="background:var(--accent-green, #4caf50); color:#000; font-weight:bold; font-size:9px; padding:1px 5px; border-radius:3px;">✓ OWNED</span>';
                                 } else if (s.isPartial) {
@@ -4983,7 +4999,7 @@
                                             Cost: ${s.blockCost ? `<strong>$${(s.blockCost / 1e6).toFixed(0)}M</strong> <span style="color:${s.isLive ? '#4caf50;' : '#888;'};">(${s.isLive ? 'live' : 'est.'})</span>` : '<strong>N/A</strong> <span style="color:#888;">(run Analyze)</span>'} (${s.req ? s.req.toLocaleString('en-US') : '?'} sh${ownedNote}) • ROI: <strong style="color:var(--accent-green, #4caf50);">${s.roiAnnual ? (s.roiAnnual * 100).toFixed(2) + '% / yr' : '—'}</strong> <span style="color:${s.roiSource === 'computed' ? '#4caf50;' : '#888;'};">(${s.roiSource})</span>
                                         </div>
                                         <div style="font-size:10px; color:#aaa; margin-top:2px; line-height:1.3;">
-                                            Benefit: ${escapeHtml(s.benefit)}
+                                            Benefit: ${escapeHtml(s.benefit)}${s.valueNote ? ` <span style="color:#777;">[${escapeHtml(s.valueNote)}]</span>` : ''}${s.isOwned && s.incrementsOwned > 0 && s.nextIncrementCost ? ` • next block (×${s.incrementsOwned + 1}): <strong>$${(s.nextIncrementCost / 1e6).toFixed(0)}M</strong>` : ''}
                                         </div>
                                     </div>
                                 `;

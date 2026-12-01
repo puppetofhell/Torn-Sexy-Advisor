@@ -94,6 +94,6 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Known limitations
 
-- Stock panel: FHG/PRN/MCS ROI is **computed** from live market prices (benefit value ÷ block cost, TornStats methodology); the remaining benefit stocks use conservative tier estimates since their payouts aren't market-priced items (bank interest scales with your balance, education is a flat perk, etc.). Prices/requirements come from `torn/?selections=stocks` after the first Analyze. The stock-ID → acronym fallback map is verified against the new stock market (SYM=16, FHG=15, …); live API data always overrides it.
+- Stock panel: FHG/PRN/MCS ROI is **computed** from live market prices; SYM/HRG/TCT/MUN/ASS/PTS use **value-based estimates** (community annual benefit values ÷ live block cost); TCI/IST/EVL/LSC are shown as PERK (no single truthful ROI). Prices/requirements come from `torn/?selections=stocks` after the first Analyze. The stock-ID → acronym fallback map is verified against the new stock market (SYM=16, FHG=15, …); live API data always overrides it.
 - Education audit matches hard-coded course IDs / perk substrings.
 - The inventory "junk value" is a heuristic estimate (~$25M essentials + rest), not an itemized valuation.
