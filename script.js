@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.5.2
+// @version      5.5.3
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.5.2';
+    const TWA_VERSION = '5.5.3';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -4270,13 +4270,16 @@
     // benefit.requirement overrides these whenever available.
     const TORN_BENEFIT_REQUIREMENTS = {
         SYM: 500000, TCI: 1500000, FHG: 2000000, LSC: 500000,
-        MCS: 350000, EVL: 100000, IST: 100000, TCT: 100000, HRG: 3000000
+        MCS: 350000, EVL: 100000, IST: 100000, TCT: 100000,
+        PRN: 1000000, ASS: 1000000, MUN: 5000000, PTS: 10000000,
+        HRG: 10000000, GRN: 500000, IOU: 3000000, TMI: 6000000,
+        CNC: 7500000, TSB: 3000000
     };
 
     // Offline fallback (%/yr) used ONLY before the first Analyze (no live
     // block cost available). Once prices are cached, value-based numbers win.
     const TORN_STOCK_FALLBACK_ANNUAL_ROI = {
-        MCS: 0.578, FHG: 0.414, SYM: 0.269, PRN: 0.327, HRG: 0.267, TCT: 0.196
+        MCS: 0.578, FHG: 0.414, SYM: 0.269, PRN: 0.327, HRG: 0.25, TCT: 0.196
     };
 
     // The benefit stocks this advisor ranks. Order here is irrelevant — the
@@ -4291,15 +4294,20 @@
     //    bank/education/candy usage, so no honest single ROI exists — shown
     //    unranked as perks instead of fake percentages.
     const TORN_STOCK_BENEFITS = [
-        { acronym: 'MCS', name: 'Mc Smoogle Corporation', benefit: '+100 Energy every 7 days (accelerates training)', computed: 'energy' },
+        { acronym: 'MCS', name: 'Mc Smoogle Corporation', benefit: '+100 Energy every 7 days (accelerates training; caps at 10 blocks)', computed: 'energy' },
         { acronym: 'FHG', name: 'Feathery Hotels Group', benefit: '1x Feathery Hotel Coupon (FHC) every 7 days', computed: 367 },
         { acronym: 'SYM', name: 'Symbiotic Ltd.', benefit: '1x Drug Pack every 7 days (Xanax/Speed/Ecstasy)', annualValue: 100000000, valueNote: '≈$2M/wk drug-pack value (community)' },
         { acronym: 'PRN', name: 'Performance Ribaldry', benefit: '1x Erotic DVD every 7 days', computed: 366 },
-        { acronym: 'HRG', name: 'Home Retail Group', benefit: 'Free/discounted property upgrades (constant effect)', annualValue: 200000000, valueNote: '≈$3.8M/wk property value (community)' },
-        { acronym: 'TCT', name: 'Torn City Times', benefit: '$1,000,000 every 31 days', annualValue: 11774193, valueNote: 'community-estimated cash payout' },
-        { acronym: 'MUN', name: 'Munster Beverage Corp.', benefit: '1x Energy Can every 7 days', annualValue: 70000000, valueNote: '≈$1.3M/wk can value (community)' },
+        { acronym: 'TSB', name: 'Torn & Shanghai Banking', benefit: '$50,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 50000000 },
+        { acronym: 'HRG', name: 'Home Retail Group', benefit: '1x Random Property every 31 days (equal 1/13 chance: Trailer → Private Island)', annualValue: 713611229, valueNote: 'E≈$60.6M/payout = wiki estate prices ÷ 13 (≈75% if sold back to agents)' },
+        { acronym: 'CNC', name: 'Crude & Co', benefit: '$80,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 80000000 },
+        { acronym: 'GRN', name: 'Grain', benefit: '$4,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 4000000 },
+        { acronym: 'TMI', name: 'TC Music Industries', benefit: '$25,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 25000000 },
+        { acronym: 'IOU', name: 'Insured On Us', benefit: '$12,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 12000000 },
+        { acronym: 'TCT', name: 'The Torn City Times', benefit: '$1,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 1000000 },
+        { acronym: 'MUN', name: 'Munster Beverage Corp.', benefit: '1x Six Pack of Energy Drink every 7 days', annualValue: 70000000, valueNote: '≈$1.3M/wk pack value (community, conservative)' },
         { acronym: 'ASS', name: 'Alcoholics Synonymous', benefit: '1x Six-Pack of Alcohol every 7 days', annualValue: 45170684, valueNote: '≈$868k/wk six-pack value (community)' },
-        { acronym: 'PTS', name: 'PointLess', benefit: '100 Points every 7 days', annualValue: 500000000, valueNote: '≈$9.6M/wk points value (community)' },
+        { acronym: 'PTS', name: 'PointLess', benefit: '100 Points every 7 days', annualValue: 500000000, valueNote: '≈$9.6M/wk @ ~$96k/point (community)' },
         { acronym: 'TCI', name: 'Torn City Investments', benefit: '+10% Bank Interest — worth 10% of YOUR bank interest/yr (max-bank ≈ $4.8M/yr)', perkOnly: true },
         { acronym: 'EVL', name: 'Evil Ducks Candy Corp', benefit: '1000 Happy every 7 days (random)', perkOnly: true },
         { acronym: 'IST', name: 'International School TC', benefit: 'All education courses free (constant)', perkOnly: true },
@@ -4418,6 +4426,13 @@
             if (st.computed && blockCost) {
                 if (st.computed === 'energy') {
                     if (bestCanCostPerE) { annualValue = 100 * bestCanCostPerE * 52; roiSource = 'computed'; }
+                } else if (st.computed === 'cash' && Number(st.cashPerCycle) > 0) {
+                    // Known cash dividend (wiki-documented payout) — an exact
+                    // value, not an estimate; annualized by the LIVE cycle
+                    // length from the API (cash stocks pay every 31 days).
+                    const freq = (live && live.benefit && Number(live.benefit.frequency) > 0) ? Number(live.benefit.frequency) : 31;
+                    annualValue = st.cashPerCycle * (365 / freq);
+                    roiSource = 'computed';
                 } else if (Number(st.computed) > 0) {   // benefit item ID (FHC 367, EDVD 366 — verified)
                     const v = priceOf(Number(st.computed));
                     if (v) { annualValue = v * 52; roiSource = 'computed'; }
@@ -5089,7 +5104,7 @@
                     <!-- Collapsible Stock Recommendations -->
                     <div id="twa-native-stocks-details" style="display: ${isExpanded ? 'block' : 'none'}; padding: 8px 10px; border-top: 1px solid #2a2a35; background: #17171d;">
                         <div style="background:rgba(255,153,0,0.08); border-left:3px solid #ff9900; padding:6px 8px; border-radius:3px; margin-bottom:8px; font-size:11px; color:#eee;">
-                            <strong>🎯 ROI Rankings:</strong> Stocks are ranked by <strong>annualized ROI = (benefit value ÷ block cost) × 52 weeks</strong> — TornStats-style methodology, computed from live official-API prices. <strong>"computed"</strong> = benefit priced from live market data; <strong>"value est."</strong> = community-researched annual benefit value (SYM ≈$2M/wk drug packs, HRG ≈$3.8M/wk property, etc.) ÷ live block cost. <strong>PERK</strong> stocks (TCI bank interest, IST education…) depend on your own usage, so they're listed unranked instead of getting fake percentages. Recommendations factor in your owned blocks AND your liquid cash (wallet + bank) — each extra block costs double.
+                            <strong>🎯 ROI Rankings:</strong> Stocks are ranked by <strong>annualized ROI = (benefit value ÷ block cost) × 52 weeks</strong> — TornStats-style methodology, computed from live official-API prices. <strong>"computed"</strong> = benefit priced from live market data (item payouts, energy cans) or exact documented cash dividends; <strong>"value est."</strong> = researched benefit value ÷ live block cost (SYM ≈$2M/wk drug packs; HRG = expected value of a random property, wiki 1/13 Trailer→Private Island, E≈$60.6M per 31-day payout). <strong>PERK</strong> stocks (TCI bank interest, IST education…) depend on your own usage, so they're listed unranked instead of getting fake percentages. Recommendations factor in your owned blocks AND your liquid cash (wallet + bank) — each extra block costs double.
                         </div>
 
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px;">
