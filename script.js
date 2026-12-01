@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.5.5
+// @version      5.6.0
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.5.5';
+    const TWA_VERSION = '5.6.0';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -461,6 +461,7 @@
                     GM_setValue('twa_cached_stock_market', JSON.stringify(globalStockMarket));
                     GM_setValue('twa_cached_item_prices', JSON.stringify(globalItemPrices));
                     GM_setValue('twa_cached_point_price', JSON.stringify(globalPointPrice));
+                    GM_setValue('twa_cached_bars', JSON.stringify(globalBarsData || {}));
                     GM_setValue('twa_cached_battlestats', JSON.stringify(data.battlestats || {
                         strength: data.strength || 0,
                         defense: data.defense || 0,
@@ -3983,6 +3984,8 @@
             getEquipment: () => globalEquipment,
             getStocks: () => (globalPlayerData && globalPlayerData.stocks ? globalPlayerData.stocks : {}),
             getStockMarket: () => globalStockMarket,
+            getBars: () => globalBarsData || {},
+            getBattlestats: () => (typeof GM_getValue === 'function' ? JSON.parse(GM_getValue('twa_cached_battlestats', '{}') || '{}') : {}),
             openDashboard: (tab) => {
                 toggleModal();
                 if (tab) setTimeout(() => switchTwaTab(tab), 100);
@@ -5230,12 +5233,226 @@
         }, 800);
     }
 
+    // ── Gym Advisor ─────────────────────────────────────────
+    // Wiki gym-gains formula (the most accurate public model):
+    //   gain = GymDots × E/train × [ (a·ln(happy+b) + c)·stat + d·(happy+b) + e ]
+    // a = 3.480061091e-7, b = 250, c = 3.091619094e-6,
+    // d = 6.82775184551527e-5, e = -0.0301431777 (torn wiki "Gym").
+    // GymDots = the wiki/API "gains" value ÷ 10 (George's = 7.3). Books,
+    // steadfast, education and company perks stack on top — not modeled.
+    function computeGymGain(statValue, happy, gymDots, energyPerTrain) {
+        const a = 3.480061091e-7, b = 250, c = 3.091619094e-6;
+        const d = 6.82775184551527e-5, e = -0.0301431777;
+        const inner = (a * Math.log((happy || 0) + b) + c) * (statValue || 0) + d * ((happy || 0) + b) + e;
+        return Math.max(0, inner * gymDots * energyPerTrain);
+    }
+    // Standard gym ladder (torn wiki "Gym"). dots = per-stat gains (÷10 API
+    // value; null = not trainable); cumE ≈ cumulative energy to unlock the
+    // NEXT gym (wiki "Estimate E for next gym").
+    const TORN_GYMS = [
+        { name: 'Premier Fitness',    str: 2.0, spd: 2.0, def: 2.0, dex: 2.0, ept: 5,  cumE: 200 },
+        { name: 'Average Joes',       str: 2.4, spd: 2.4, def: 2.8, dex: 2.4, ept: 5,  cumE: 500 },
+        { name: "Woody's Workout",    str: 2.8, spd: 3.2, def: 3.0, dex: 2.8, ept: 5,  cumE: 1000 },
+        { name: 'Beach Bods',         str: 3.2, spd: 3.2, def: 3.2, dex: null, ept: 5, cumE: 2000 },
+        { name: 'Silver Gym',         str: 3.4, spd: 3.6, def: 3.4, dex: 3.2, ept: 5,  cumE: 2750 },
+        { name: 'Pour Femme',         str: 3.4, spd: 3.6, def: 3.6, dex: 3.8, ept: 5,  cumE: 3000 },
+        { name: 'Davies Den',         str: 3.7, spd: null, def: 3.7, dex: 3.7, ept: 5, cumE: 3500 },
+        { name: 'Global Gym',         str: 4.0, spd: 4.0, def: 4.0, dex: 4.0, ept: 5,  cumE: 4000 },
+        { name: 'Knuckle Heads',      str: 4.8, spd: 4.4, def: 4.0, dex: 4.2, ept: 10, cumE: 6000 },
+        { name: 'Pioneer Fitness',    str: 4.4, spd: 4.5, def: 4.8, dex: 4.4, ept: 10, cumE: 7000 },
+        { name: 'Anabolic Anomalies', str: 5.0, spd: 4.5, def: 5.2, dex: 4.5, ept: 10, cumE: 8000 },
+        { name: 'Core',               str: 5.0, spd: 5.2, def: 5.0, dex: 5.0, ept: 10, cumE: 11000 },
+        { name: 'Racing Fitness',     str: 5.0, spd: 5.4, def: 4.8, dex: 5.2, ept: 10, cumE: 12420 },
+        { name: 'Complete Cardio',    str: 5.5, spd: 5.8, def: 5.5, dex: 5.2, ept: 10, cumE: 18000 },
+        { name: 'Legs, Bums and Tums',str: null, spd: 5.6, def: 5.6, dex: 5.8, ept: 10, cumE: 18100 },
+        { name: 'Deep Burn',          str: 6.0, spd: 6.0, def: 6.0, dex: 6.0, ept: 10, cumE: 24140 },
+        { name: 'Apollo Gym',         str: 6.0, spd: 6.2, def: 6.4, dex: 6.2, ept: 10, cumE: 31260 },
+        { name: 'Gun Shop',           str: 6.6, spd: 6.4, def: 6.2, dex: 6.2, ept: 10, cumE: 36610 },
+        { name: 'Force Training',     str: 6.4, spd: 6.6, def: 6.4, dex: 6.8, ept: 10, cumE: 46640 },
+        { name: "Cha Cha's",          str: 6.4, spd: 6.4, def: 6.8, dex: 7.0, ept: 10, cumE: 56520 },
+        { name: 'Atlas',              str: 7.0, spd: 6.4, def: 6.4, dex: 6.6, ept: 10, cumE: 67775 },
+        { name: 'Last Round',         str: 6.8, spd: 6.6, def: 7.0, dex: 6.6, ept: 10, cumE: 84535 },
+        { name: 'The Edge',           str: 6.8, spd: 7.0, def: 7.0, dex: 6.8, ept: 10, cumE: 106305 },
+        { name: "George's",           str: 7.3, spd: 7.3, def: 7.3, dex: 7.3, ept: 10, cumE: null },
+        { name: 'Balboas Gym',        str: null, spd: null, def: 7.5, dex: 7.5, ept: 25, cumE: null, spec: 'DEF+DEX 25% > STR+SPD' },
+        { name: 'Frontline Fitness',  str: 7.5, spd: 7.5, def: null, dex: null, ept: 25, cumE: null, spec: 'STR+SPD 25% > DEF+DEX' },
+        { name: 'Gym 3000',           str: 8.0, spd: null, def: null, dex: null, ept: 50, cumE: null, spec: 'STR 25% > 2nd stat' },
+        { name: 'Mr. Isoyamas',       str: null, spd: null, def: 8.0, dex: null, ept: 50, cumE: null, spec: 'DEF 25% > 2nd stat' },
+        { name: 'Total Rebound',      str: null, spd: 8.0, def: null, dex: null, ept: 50, cumE: null, spec: 'SPD 25% > 2nd stat' },
+        { name: 'Elites',             str: null, spd: null, def: null, dex: 8.0, ept: 50, cumE: null, spec: 'DEX 25% > 2nd stat' },
+        { name: 'The Sports Science Lab', str: 9.0, spd: 9.0, def: 9.0, dex: 9.0, ept: 25, cumE: null, spec: '≤150 xan+ext total' },
+        { name: 'Fight Club',         str: 10.0, spd: 10.0, def: 10.0, dex: 10.0, ept: 10, cumE: null, spec: 'invite only' }
+    ];
+    // Specialist-gym stat-ratio qualification, computable from battlestats
+    // alone (George's/Cha Cha's unlock state + xan caps are not in the API —
+    // the check says nothing about those).
+    function gymSpecialistQualification(stats) {
+        const s = stats.strength || 0, p = stats.speed || 0, f = stats.defense || 0, x = stats.dexterity || 0;
+        const secondHigh = [s, p, f, x].sort((m, n) => n - m)[1] || 0;
+        return {
+            'Balboas Gym': (f + x) >= 1.25 * (s + p),
+            'Frontline Fitness': (s + p) >= 1.25 * (f + x),
+            'Gym 3000': s >= 1.25 * secondHigh,
+            'Mr. Isoyamas': f >= 1.25 * secondHigh,
+            'Total Rebound': p >= 1.25 * secondHigh,
+            'Elites': x >= 1.25 * secondHigh
+        };
+    }
+    function checkAndInjectGymAdvisor() {
+        // Local short-number formatter — the global formatShortNumber const
+        // lives in an inner scope (dashboard renderer) not visible here.
+        const formatShortNumber = (num) => {
+            const n = Number(num);
+            if (!Number.isFinite(n)) return '0';
+            if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+            if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+            if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+            return n.toString();
+        };
+        const href = window.location.href.toLowerCase();
+        if (!href.includes('gym')) return; // gym.php
+        const existing = document.getElementById('twa-native-gym-advisor');
+        if (existing) {
+            if (existing.isConnected) return;
+            existing.remove();
+        }
+        const targetContainer = findTornContentContainer();
+        if (!targetContainer) return;
+
+        console.log('[TornWarAdvisor] Detected gym page. Injecting Gym Advisor...');
+        let isExpanded = (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_gym_expanded', false) : false);
+
+        const wrapper = document.createElement('div');
+        wrapper.id = 'twa-native-gym-advisor';
+        wrapper.setAttribute('style', 'margin: 6px 0 10px 0; font-family: Arial, sans-serif; box-sizing: border-box;');
+
+        function renderGymCard() {
+            const runtimeStats = (window.TornWarAdvisor && typeof window.TornWarAdvisor.getBattlestats === 'function') ? (window.TornWarAdvisor.getBattlestats() || {}) : {};
+            const stats = (runtimeStats && runtimeStats.strength) ? runtimeStats : getStoredData('twa_cached_battlestats', {});
+            const runtimeBars = (window.TornWarAdvisor && typeof window.TornWarAdvisor.getBars === 'function') ? (window.TornWarAdvisor.getBars() || {}) : {};
+            const bars = (runtimeBars && runtimeBars.happy) ? runtimeBars : getStoredData('twa_cached_bars', {});
+            const happyLive = Number(bars && bars.happy && bars.happy.current) || 0;
+            const happyKnown = happyLive > 0;
+            const energyNow = Number(bars && bars.energy && bars.energy.current) || 0;
+            const energyMax = Number(bars && bars.energy && bars.energy.maximum) || 0;
+
+            const selName = (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_gym_selected', "George's") : "George's");
+            const gym = TORN_GYMS.find(g => g.name === selName) || TORN_GYMS.find(g => g.name === "George's");
+            const s = Number(stats.strength) || 0, p = Number(stats.speed) || 0, f = Number(stats.defense) || 0, x = Number(stats.dexterity) || 0;
+            const total = s + p + f + x;
+            const happyEff = happyKnown ? happyLive : 1000;
+            const happyLabel = happyKnown ? happyLive.toLocaleString('en-US') : '1,000 (assumed — run Analyze)';
+            const entries = [
+                { key: 'str', label: 'Strength', v: s, dots: gym.str },
+                { key: 'spd', label: 'Speed', v: p, dots: gym.spd },
+                { key: 'def', label: 'Defense', v: f, dots: gym.def },
+                { key: 'dex', label: 'Dexterity', v: x, dots: gym.dex }
+            ].map(e => {
+                e.perTrain = (e.dots && e.v) ? computeGymGain(e.v, happyEff, e.dots, gym.ept) : null;
+                e.per100E = e.perTrain != null ? e.perTrain * (100 / gym.ept) : null;
+                return e;
+            });
+            const topStat = Math.max(s, p, f, x);
+            const focus = total > 0 ? entries.slice().sort((m, n) => m.v - n.v)[0] : null;
+            const specQual = gymSpecialistQualification({ strength: s, speed: p, defense: f, dexterity: x });
+            const trainsPerBar = gym.ept > 0 ? Math.floor(energyMax / gym.ept) : 0;
+            const monthlyFocus = (focus && focus.dots && energyMax > 0) ? computeGymGain(focus.v, happyEff, focus.dots, gym.ept) * trainsPerBar * 30 : null;
+
+            wrapper.innerHTML = `
+                <div style="background: #1c1c22; border: 1px solid #33333f; border-left: 3px solid #4caf50; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f0f0f5; font-size: 11px;">
+                    <div style="background: linear-gradient(180deg, #282833 0%, #1e1e26 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <span style="font-size:13px;">🏋️</span>
+                            <strong style="color:#4caf50; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Gym Advisor:</strong>
+                            <span style="color:#ddd; font-size:11px;">
+                                ${total ? `Total battle stats <strong style="color:#fff;">${formatShortNumber(total)}</strong>` : 'run Analyze for your stats'}${focus && topStat ? ` — furthest behind: <strong style="color:#ffb74d;">${focus.label}</strong> (${((focus.v / topStat) * 100).toFixed(0)}% of top stat)` : ''} ${getDataAgeHtml()}
+                            </span>
+                        </div>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <select id="twa-gym-select" style="background:#2a2a36; color:#ccc; border:1px solid #444; border-radius:3px; padding:2px 4px; font-size:10px;">
+                                ${TORN_GYMS.map(g => `<option value="${escapeHtml(g.name)}" ${g.name === gym.name ? 'selected' : ''}>${escapeHtml(g.name)}${g.spec ? ' ★' : ''}</option>`).join('')}
+                            </select>
+                            <button id="twa-toggle-gym-btn" style="background:#2a2a36; color:#ccc; border:1px solid #444; border-radius:3px; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
+                                ${isExpanded ? '▲ Hide Details' : '▼ Gains & Requirements'}
+                            </button>
+                        </div>
+                    </div>
+                    <div id="twa-native-gym-details" style="display: ${isExpanded ? 'block' : 'none'}; padding: 8px 10px; border-top: 1px solid #2a2a35; background: #17171d;">
+                        <div style="background:rgba(76,175,80,0.08); border-left:3px solid #4caf50; padding:6px 8px; border-radius:3px; margin-bottom:8px; font-size:11px; color:#eee;">
+                            Estimated gains at <strong>${escapeHtml(gym.name)}</strong> (${gym.ept} energy/train, dots ${[gym.str, gym.spd, gym.def, gym.dex].filter(v => v != null).join('/')}) with happy at <strong>${happyLabel}</strong>: wiki formula, <strong>est.</strong> — books (+30%/+20%), steadfast, education &amp; company perks stack on top. Happy loss per train ≈ 40–60% of the energy used.${gym.spec ? ` Specialist gym — requires ${escapeHtml(gym.spec)} (plus its unlock prerequisites).` : ''}
+                        </div>
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px;">
+                            ${entries.map(e => `
+                                <div style="border:1px solid #333342; border-left:3px solid ${e.dots ? '#4caf50' : '#666'}; border-radius:3px; padding:6px 8px;">
+                                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
+                                        <strong style="color:#fff; font-size:11px;">${e.label}</strong>
+                                        ${focus && focus.key === e.key && total ? '<span style="background:#ffb74d; color:#000; font-weight:bold; font-size:9px; padding:1px 5px; border-radius:3px;">FOCUS</span>' : ''}
+                                    </div>
+                                    <div style="font-size:10px; color:#ddd;">
+                                        ${e.v ? formatShortNumber(e.v) : '—'} ${total ? `<span style="color:#888;">(${((e.v / total) * 100).toFixed(0)}%)</span>` : ''}
+                                    </div>
+                                    <div style="font-size:10px; color:#aaa; margin-top:2px;">
+                                        ${e.dots ? `≈ <strong style="color:#4caf50;">${formatShortNumber(Math.round(e.perTrain))}</strong>/train • <strong style="color:#4caf50;">${formatShortNumber(Math.round(e.per100E))}</strong>/100E` : '<span style="color:#888;">not trainable here</span>'}
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div style="margin-top:8px; font-size:10px; color:#888; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px;">
+                            <span>${energyMax ? `💡 Full bar (${energyMax.toLocaleString('en-US')}E ≈ ${trainsPerBar} trains)/day${monthlyFocus && focus ? ` ≈ <strong style="color:#4caf50;">+${formatShortNumber(Math.round(monthlyFocus))} ${focus.label}/month</strong>` : ''} (before refills/drugs).` : '💡 Run Analyze for live energy/happy values.'} Gains keep growing past the old 50M/stat cap, at a decreasing rate.</span>
+                            <span style="color:#aaa;">Next standard gym ≈ ${gym.cumE ? gym.cumE.toLocaleString('en-US') + 'E cumulative gym EXP (wiki est.)' : 'n/a'}.</span>
+                        </div>
+                        <div style="margin-top:6px; font-size:10px; color:#bbb; line-height:1.5;">
+                            <strong>Specialist ratio checks</strong> (stats only — unlock prerequisites not checked):
+                            ${Object.entries(specQual).map(([name, ok]) => `<span style="color:${ok ? '#4caf50' : '#888'}; margin-right:8px;">${ok ? '✓' : '✗'} ${escapeHtml(name)}</span>`).join('')}
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            const sel = wrapper.querySelector('#twa-gym-select');
+            if (sel) {
+                sel.addEventListener('change', (e) => {
+                    e.preventDefault();
+                    if (typeof GM_setValue !== 'undefined') GM_setValue('twa_gym_selected', e.target.value);
+                    renderGymCard();
+                });
+            }
+            const toggleBtn = wrapper.querySelector('#twa-toggle-gym-btn');
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    isExpanded = !isExpanded;
+                    if (typeof GM_setValue !== 'undefined') GM_setValue('twa_gym_expanded', isExpanded);
+                    renderGymCard();
+                });
+            }
+        }
+
+        renderGymCard();
+
+        if (targetContainer.firstChild) {
+            targetContainer.insertBefore(wrapper, targetContainer.firstChild);
+        } else {
+            targetContainer.appendChild(wrapper);
+        }
+
+        let stickTries = 0;
+        const stickTimer = setInterval(() => {
+            stickTries++;
+            if (wrapper.isConnected || stickTries > 10) {
+                clearInterval(stickTimer);
+            } else {
+                checkAndInjectGymAdvisor();
+            }
+        }, 800);
+    }
+
     // Keep the launcher & native embeds present through Torn's SPA navigation.
     // Run every native-embed page check, isolating failures: one broken renderer
     // must never blank the remaining embeds (or kill the observer chain).
     function runEmbedChecks() {
         [checkAndInjectItemsModsAdvisor, checkAndInjectAmmoAdvisor, checkAndInjectMeritsAdvisor,
-         checkAndInjectInventoryCleaner, checkAndInjectStocksAdvisor].forEach((fn) => {
+         checkAndInjectInventoryCleaner, checkAndInjectStocksAdvisor, checkAndInjectGymAdvisor].forEach((fn) => {
             try {
                 fn();
             } catch (err) {

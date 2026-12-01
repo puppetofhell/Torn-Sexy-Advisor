@@ -46,6 +46,13 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.6.0
+- **New: Gym Advisor panel** on `gym.php`. Expected stat gains per train and per 100 energy for STR/SPD/DEF/DEX using the torn wiki's gym-gains formula (a·ln(happy+250)+c)·stat + d·(happy+250) + e, × gym dots × energy-per-train), with your **live happiness and energy** from the last Analyze (falls back to an assumed 1,000 happy, disclosed on the card). Verified against a real player report (~10.3K STR per 100E at 2.5M stat / happy 1200 / George's).
+- **All 32 gyms in a selector** (24 standard from Premier Fitness → George's with wiki dots, energy costs and cumulative-E unlock estimates, plus 8 specialist gyms including Fight Club).
+- **Specialist ratio checks** computed from your cached battlestats: Balboas / Frontline (25% pair rule) and Gym 3000 / Mr. Isoyamas / Total Rebound / Elites (25% over 2nd-highest) — ✓/✗ per gym (unlock prerequisites not in the API, so not checked).
+- **Focus recommendation** (furthest-behind stat), monthly projection at one full bar per day, happy-loss note (40–60% of energy per train), stat-cap growth note, and explicit "books/steadfast/education/company perks stack on top" disclaimer.
+- Bars (energy/happy/nerve) are now cached to GM storage on Analyze (`twa_cached_bars`) and exposed via `TornWarAdvisor.getBars()`/`getBattlestats()`.
+
 ### 5.5.5
 - **FFScouter-methodology alignment** (user-suggested source: ffscouter.com/investment-returns). Rather than hotlinking that site, its exact methodology is replicated through the official Torn API — verified line-by-line against their public table (TMI/TSB/CNC/GRN/IOU/TCT values match ours to the dollar).
 - **Item payouts now live-priced** (IDs verified via item gist + wiki): SYM Drug Pack (#370 — was a stale $100M/yr estimate, now ≈$225M/yr → **~60%/yr first block**, FFScouter agrees at 60.29%), MUN Six Pack of Energy Drink (#818 — the old value priced ONE can, 10× too low; now ≈$709M/yr), ASS Six Pack of Alcohol (#817), LSC Lottery Voucher (#369 — no longer a PERK, now computed at ~16.9%), plus new stocks **EWM** (Box of Grenades #364), **THS** (Medical Supplies #365), **LAG** (Lawyer Business Card #368) and **TCC** (Clothing Cache, community value).
