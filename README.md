@@ -46,6 +46,11 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.6.3
+- **Entering your API key is now enough.** The background auto-sync used to fire only when the *old* player cache was missing — if you'd Analyzed on an earlier version, the new gym caches (bars/perks/active gym) stayed empty and the panel kept saying "run Analyze" forever. It now also triggers whenever any gym cache is missing, then rebuilds the gym panel with the fresh data (once per 15-min TTL, as before).
+- Explainer wording corrected: perk percentages **multiply per source** (all-gains × stat-specific, Vladar V2.0) — the text still said "stack additively" from v5.6.1.
+- Footer polish: at George's the gym-EXP note now says "final standard gym — only specialists (★) go higher" instead of a bare "n/a".
+
 ### 5.6.2
 - **Active gym auto-detected from the API.** The `gym` selection is now fetched on Analyze (and cached); `active_gym` (1–24, the standard progression order) auto-selects your current gym in the advisor — marked **(current)** in the dropdown and shown in the top bar. Your manual pick still wins and persists (top bar tells you when it overrides the API gym — clear the preference to follow the API again).
 - **Perk matching fixed for real API strings** (community-validated rules): a perk counts if it mentions *gains* + *gym* **or *training*** — Steadfast perks worded "+7% strength training gains" now count (previously missed → the "none detected — run Analyze" message could appear even after Analyzing). Gym-*experience* perks are still excluded.
