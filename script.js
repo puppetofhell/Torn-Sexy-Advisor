@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.5.0
+// @version      5.5.1
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.5.0';
+    const TWA_VERSION = '5.5.1';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 

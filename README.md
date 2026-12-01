@@ -46,6 +46,9 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.5.1
+- **Critical hotfix: stocks panel not injecting.** The squash-merge of PR #13 landed a broken hybrid of `script.js` on `main` — the header said 5.5.0 but the body kept the old v5.4.1 `buildStockPlan` return line, which referenced `roiCycle` (no longer defined by the new code) → `ReferenceError` on every stocks-page load, so the Stock ROI Advisor panel (and the dashboard's next-buy tag) never rendered. This release ships the byte-identical, harness-verified v5.5.0 implementation with the version bumped so Tampermonkey offers the repair.
+
 ### 5.5.0
 - **Value-based ROI (TornStats-grade).** Replaced the thin tier-percentage estimates with community-researched **annual benefit dollar values** (SYM ≈$2M/wk drug-pack value = $100M/yr, HRG ≈$3.8M/wk = $200M/yr, plus TCT/MUN/ASS/PTS — sourced from the open-source Torn Stock Advisor data + Torn wiki). ROI = annual benefit value ÷ live block cost, labeled **computed** (priced from live market: FHG/PRN/MCS) or **value est.**. SYM now computes ≈27%/yr at current prices instead of the old 19% guess.
 - **More stocks ranked**: TCT ($1M/31d), MUN (cans), ASS (six-pack), PTS (points) join the ROI ranking.
