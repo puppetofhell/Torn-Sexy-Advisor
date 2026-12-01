@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.1
+// @version      5.6.2
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.1';
+    const TWA_VERSION = '5.6.2';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -383,7 +383,7 @@
             const nowSec = Math.floor(Date.now() / 1000);
             const thirtyDaysAgo = nowSec - (30 * 86400);
 
-            const v1Url = `https://api.torn.com/user/?selections=profile,battlestats,personalstats,weaponexp,merits,perks,attacks,education,networth,bars,cooldowns,refills,travel,workstats,properties,missions,stocks,money&key=${key}`;
+            const v1Url = `https://api.torn.com/user/?selections=profile,battlestats,personalstats,weaponexp,merits,perks,attacks,education,networth,bars,cooldowns,refills,travel,workstats,properties,missions,stocks,money,gym&key=${key}`;
             const v2EquipUrl = `https://api.torn.com/v2/user/equipment?key=${key}`;
             const histXanUrl = `https://api.torn.com/user/?selections=personalstats&timestamp=${thirtyDaysAgo}&stat=xantaken&key=${key}`;
             const marketItemsUrl = `https://api.torn.com/torn/530,532,533,553,554,555,985,986,987,367,206,366,197,330,331,329,106,364,365,368,369,370,817,818?selections=items&key=${key}`;
@@ -463,6 +463,7 @@
                     GM_setValue('twa_cached_point_price', JSON.stringify(globalPointPrice));
                     GM_setValue('twa_cached_bars', JSON.stringify(globalBarsData || {}));
                     GM_setValue('twa_cached_perks', JSON.stringify(data.perks || {}));
+                    GM_setValue('twa_cached_gym', JSON.stringify(data.gym || {}));
                     GM_setValue('twa_cached_battlestats', JSON.stringify(data.battlestats || {
                         strength: data.strength || 0,
                         defense: data.defense || 0,
@@ -473,6 +474,12 @@
                     console.warn('[TornWarAdvisor] Failed to cache embed data in GM_setValue:', e);
                 }
             }
+
+            // Fresh caches → force the gym advisor to rebuild on the next embed
+            // check, so perks/bars/active-gym detected by this Analyze show up
+            // immediately instead of waiting for a page reload.
+            const staleGymPanel = document.getElementById('twa-native-gym-advisor');
+            if (staleGymPanel) staleGymPanel.remove();
 
             // Extract missions gracefully whether Duke is array, object, or top-level list
             let extractedMissions = [];
@@ -3988,6 +3995,7 @@
             getBars: () => globalBarsData || {},
             getBattlestats: () => (typeof GM_getValue === 'function' ? JSON.parse(GM_getValue('twa_cached_battlestats', '{}') || '{}') : {}),
             getPerks: () => (globalPlayerData && globalPlayerData.perks ? globalPlayerData.perks : (typeof GM_getValue === 'function' ? JSON.parse(GM_getValue('twa_cached_perks', '{}') || '{}') : {})),
+            getActiveGym: () => (globalPlayerData && globalPlayerData.gym ? globalPlayerData.gym : (typeof GM_getValue === 'function' ? JSON.parse(GM_getValue('twa_cached_gym', '{}') || '{}') : {})),
             openDashboard: (tab) => {
                 toggleModal();
                 if (tab) setTimeout(() => switchTwaTab(tab), 100);
@@ -5300,37 +5308,44 @@
             'Elites': x >= 1.25 * secondHigh
         };
     }
-    // Gym-gain modifiers from the API 'perks' selection. Torn exposes gym
-    // bonuses across several perk buckets: book (+20%/+30% gym books),
-    // education (Sports Science +1% courses, +2% all-gains), faction
-    // (Steadfast +1%/rank per stat), company (strip clubs +10%, Fitness
-    // Center +3% all), enhancer (Sports Sneakers +5% speed), merits (Brawn
-    // +1% STR per rank). Percentages stack additively per the community
-    // formula (Vladar V2.0 "extra modifiers" = summed %).
+    // Gym-gain modifiers from the API 'perks' selection, using the matching
+    // rules validated by community tools against real API strings:
+    // must contain "gain", must NOT be a gym-"experience" perk, and must
+    // mention "gym" or "training" (e.g. "Increases speed gym gains by 20%"
+    // (Steadfast), "1% bonus to speed gains in the gym" (Sports Science),
+    // "Increases all gym gains by 20% for 31 days" (books)). Perks naming a
+    // stat boost that stat only; perks naming none boost all four.
+    // MULTIPLICATIVE per the Vladar V2.0 formula: mod = (1+all%)×(1+stat%).
     const GYM_PERK_SOURCE_LABELS = { book: '📚 Book', education: '🎓 Education', faction: '🛡️ Steadfast', company: '💼 Company', job: '💼 Job', merits: '🎖️ Merits', enhancer: '👟 Enhancer', property: '🏠 Property', hobby: '🎯 Hobby' };
     function computeGymModifiers(perks) {
-        const res = { all: 0, str: 0, spd: 0, def: 0, dex: 0, chips: [], matched: false };
-        if (!perks || typeof perks !== 'object') return res;
-        Object.entries(perks).forEach(([bucket, list]) => {
+        const res = { allPct: 0, strPct: 0, spdPct: 0, defPct: 0, dexPct: 0, chips: [], matched: false };
+        const STAT_WORDS = { str: 'strength', spd: 'speed', def: 'defense', dex: 'dexterity' };
+        const totals = { all: [], str: [], spd: [], def: [], dex: [] };
+        Object.entries(perks || {}).forEach(([bucket, list]) => {
             if (!Array.isArray(list)) return;
             list.forEach((raw) => {
-                const txt = String(raw || '');
-                if (!/gym/i.test(txt) || /experience/i.test(txt) || !/gains?/i.test(txt)) return;
-                const m = txt.match(/(\d+(?:\.\d+)?)\s*%/);
+                const s = String(raw || '').toLowerCase();
+                if (s.indexOf('gain') === -1) return;
+                if (s.indexOf('experience') !== -1) return;
+                if (s.indexOf('gym') === -1 && s.indexOf('training') === -1) return;
+                const m = s.match(/(\d+(?:\.\d+)?)\s*%/);
                 if (!m) return;
                 const pct = parseFloat(m[1]);
-                if (!Number.isFinite(pct) || pct === 0) return;
-                const lower = txt.toLowerCase();
                 let stat = null;
-                if (/strength/.test(lower)) stat = 'str';
-                else if (/speed/.test(lower)) stat = 'spd';
-                else if (/defense/.test(lower)) stat = 'def';
-                else if (/dexterity/.test(lower)) stat = 'dex';
-                if (stat) res[stat] += pct; else res.all += pct;
+                for (const [k, w] of Object.entries(STAT_WORDS)) {
+                    if (s.indexOf(w) !== -1) { stat = k; break; }
+                }
+                totals[stat || 'all'].push(pct);
                 res.matched = true;
-                res.chips.push({ bucket, pct, stat, text: txt.length > 60 ? txt.slice(0, 57) + '…' : txt });
+                res.chips.push({ bucket, pct, stat, text: (String(raw).length > 60 ? String(raw).slice(0, 57) + '…' : String(raw)) });
             });
         });
+        const sum = (arr) => arr.reduce((a, b) => a + b, 0);
+        res.allPct = sum(totals.all);
+        res.strPct = sum(totals.str);
+        res.spdPct = sum(totals.spd);
+        res.defPct = sum(totals.def);
+        res.dexPct = sum(totals.dex);
         return res;
     }
     function checkAndInjectGymAdvisor() {
@@ -5373,7 +5388,24 @@
             const perks = (window.TornWarAdvisor && typeof window.TornWarAdvisor.getPerks === 'function') ? (window.TornWarAdvisor.getPerks() || {}) : {};
             const mods = computeGymModifiers(perks);
 
-            const selName = (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_gym_selected', "George's") : "George's");
+            // Active gym from the API (user/?selections=gym): active_gym is a
+            // 1-based index over the 24 standard gyms (community-verified); a
+            // name field, when present, is matched by normalization with
+            // aliases. The user's manual pick (GM) always wins over detection.
+            const normGymName = (s) => String(s).toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]/g, '');
+            const detectedGym = (() => {
+                const g = (window.TornWarAdvisor && typeof window.TornWarAdvisor.getActiveGym === 'function') ? (window.TornWarAdvisor.getActiveGym() || {}) : {};
+                const idx = Number(g.active_gym);
+                if (idx >= 1 && idx <= 24 && TORN_GYMS[idx - 1] && !TORN_GYMS[idx - 1].spec) return TORN_GYMS[idx - 1].name;
+                if (g && g.name) {
+                    const n = normGymName(g.name);
+                    const hit = TORN_GYMS.find(x => normGymName(x.name) === n || normGymName(x.name).indexOf(n) === 0 || n.indexOf(normGymName(x.name)) === 0);
+                    if (hit) return hit.name;
+                }
+                return null;
+            })();
+            const savedPref = (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_gym_selected', '') : '');
+            const selName = savedPref || detectedGym || "George's";
             const gym = TORN_GYMS.find(g => g.name === selName) || TORN_GYMS.find(g => g.name === "George's");
             const s = Number(stats.strength) || 0, p = Number(stats.speed) || 0, f = Number(stats.defense) || 0, x = Number(stats.dexterity) || 0;
             const total = s + p + f + x;
@@ -5385,8 +5417,9 @@
                 { key: 'def', label: 'Defense', v: f, dots: gym.def },
                 { key: 'dex', label: 'Dexterity', v: x, dots: gym.dex }
             ].map(e => {
-                const modPct = mods.all + (e.key === 'str' ? mods.str : e.key === 'spd' ? mods.spd : e.key === 'def' ? mods.def : e.key === 'dex' ? mods.dex : 0);
-                e.mod = 1 + modPct / 100;
+                const statPct = e.key === 'str' ? mods.strPct : e.key === 'spd' ? mods.spdPct : e.key === 'def' ? mods.defPct : e.key === 'dex' ? mods.dexPct : 0;
+                // Multiplicative (Vladar V2.0): all-gains perks and stat perks each factor in.
+                e.mod = (1 + mods.allPct / 100) * (1 + statPct / 100);
                 e.perTrain = (e.dots && e.v) ? computeGymGain(e.v, happyEff, e.dots, gym.ept) * e.mod : null;
                 e.per100E = e.perTrain != null ? e.perTrain * (100 / gym.ept) : null;
                 return e;
@@ -5404,12 +5437,12 @@
                             <span style="font-size:13px;">🏋️</span>
                             <strong style="color:#4caf50; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Gym Advisor:</strong>
                             <span style="color:#ddd; font-size:11px;">
-                                ${total ? `Total battle stats <strong style="color:#fff;">${formatShortNumber(total)}</strong>` : 'run Analyze for your stats'}${focus && topStat ? ` — furthest behind: <strong style="color:#ffb74d;">${focus.label}</strong> (${((focus.v / topStat) * 100).toFixed(0)}% of top stat)` : ''} ${getDataAgeHtml()}
+                                ${total ? `Total battle stats <strong style="color:#fff;">${formatShortNumber(total)}</strong>` : 'run Analyze for your stats'}${detectedGym ? ` — current gym (API): <strong style="color:#90caf9;">${escapeHtml(detectedGym)}</strong>${savedPref && savedPref !== detectedGym ? ` <span style="color:#888;">(you picked ${escapeHtml(savedPref)} — clear preference to follow the API)</span>` : ''}` : ''}${focus && topStat ? ` — furthest behind: <strong style="color:#ffb74d;">${focus.label}</strong> (${((focus.v / topStat) * 100).toFixed(0)}% of top stat)` : ''} ${getDataAgeHtml()}
                             </span>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <select id="twa-gym-select" style="background:#2a2a36; color:#ccc; border:1px solid #444; border-radius:3px; padding:2px 4px; font-size:10px;">
-                                ${TORN_GYMS.map(g => `<option value="${escapeHtml(g.name)}" ${g.name === gym.name ? 'selected' : ''}>${escapeHtml(g.name)}${g.spec ? ' ★' : ''}</option>`).join('')}
+                                ${TORN_GYMS.map(g => `<option value="${escapeHtml(g.name)}" ${g.name === gym.name ? 'selected' : ''}>${escapeHtml(g.name)}${g.spec ? ' ★' : ''}${g.name === detectedGym ? ' (current)' : ''}</option>`).join('')}
                             </select>
                             <button id="twa-toggle-gym-btn" style="background:#2a2a36; color:#ccc; border:1px solid #444; border-radius:3px; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
                                 ${isExpanded ? '▲ Hide Details' : '▼ Gains & Requirements'}

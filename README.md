@@ -46,6 +46,12 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.6.2
+- **Active gym auto-detected from the API.** The `gym` selection is now fetched on Analyze (and cached); `active_gym` (1–24, the standard progression order) auto-selects your current gym in the advisor — marked **(current)** in the dropdown and shown in the top bar. Your manual pick still wins and persists (top bar tells you when it overrides the API gym — clear the preference to follow the API again).
+- **Perk matching fixed for real API strings** (community-validated rules): a perk counts if it mentions *gains* + *gym* **or *training*** — Steadfast perks worded "+7% strength training gains" now count (previously missed → the "none detected — run Analyze" message could appear even after Analyzing). Gym-*experience* perks are still excluded.
+- **Perk multipliers are multiplicative per the Vladar V2.0 formula**: `mod = (1 + all%) × (1 + stat%)` (e.g. 4% all + 43% STR → ×1.4872), replacing the additive approximation.
+- The gym panel now **rebuilds itself right after Analyze** so freshly cached perks/bars/active-gym appear without a page reload.
+
 ### 5.6.1
 - **Gym Advisor now includes your real books/steadfast/education (and company/merit/enhancer) factors.** The API's `perks` selection (already fetched on Analyze) is parsed for gym-gain bonuses in every bucket: **books** (+20% all / +30% per-stat gym books), **education** (Sports Science +1% courses, +2% all-gains), **faction Steadfast** (+1%/rank per stat), **company specials** (strip clubs +10% DEF/DEX, Fitness Center +3% all), **Brawn merits** (+1% STR per rank) and enhancers (Sports Sneakers +5% SPD). Gym-*experience* and non-gym perks are excluded. Percentages stack additively (community/Vladar convention) and multiply the wiki base formula per stat.
 - **"Active gym factors" chip row** on the gym card shows every detected bonus by source (📚 Book +30% STR · 🎓 Education +2% all · 🛡️ Steadfast +7% STR · 💼 Company +3% all · 🎖️ Merits +5% STR…), with the full perk text on hover; "none detected — run Analyze" when no perks are cached.
