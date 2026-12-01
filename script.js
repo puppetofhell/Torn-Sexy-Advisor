@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.5.0';
+    const TWA_VERSION = '5.4.1';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -691,16 +691,9 @@
                 const cost = nb.nextIncrementCost || nb.blockCost;
                 iconEl.innerText = '📈';
                 titleEl.innerHTML = `${nb.acronym} Stock Block${nb.isPartial ? ' (Top-Up)' : ''} — ${nb.benefit.split('(')[0].trim()}`;
-                if (liquid >= cost) {
-                    tagEl.innerText = `~$${formatShortNumber(cost)} • ${(nb.roiAnnual * 100).toFixed(1)}%/yr ${nb.roiSource} • Affordable ✓`;
-                    tagEl.style.background = 'var(--accent-green)';
-                    tagEl.style.color = '#000';
-                } else {
-                    const gap = cost - liquid;
-                    tagEl.innerText = `Save $${formatShortNumber(gap)} more → ${(nb.roiAnnual * 100).toFixed(1)}%/yr ${nb.roiSource}`;
-                    tagEl.style.background = '#3a3a46';
-                    tagEl.style.color = '#fff';
-                }
+                tagEl.innerText = `~$${formatShortNumber(nb.blockCost)} • ${(nb.roiAnnual * 100).toFixed(1)}%/yr ${nb.roiSource}`;
+                tagEl.style.background = 'var(--accent-green)';
+                tagEl.style.color = '#000';
                 return;
             }
         }
@@ -4367,14 +4360,7 @@
                 annualValue = st.annualValue;
                 roiSource = 'value est.';
             }
-            // Offline fallback (no live block cost): last-known community %/yr.
-            let roiAnnual = (blockCost && annualValue) ? annualValue / blockCost : (TORN_STOCK_FALLBACK_ANNUAL_ROI[st.acronym] || null);
-            if (roiSource === 'est.' && !TORN_STOCK_FALLBACK_ANNUAL_ROI[st.acronym]) roiSource = 'perk';
-            const roiCycle = roiAnnual ? roiAnnual / 52 : null;
-            const incrementsOwned = (req > 0 && ownedShares >= req) ? Math.floor(ownedShares / req) : 0;
-            // Successive benefit blocks cost double each time (Torn wiki).
-            const nextIncrementCost = blockCost && incrementsOwned > 0 ? blockCost * Math.pow(2, incrementsOwned) : blockCost;
-            return Object.assign({}, st, { req, price, blockCost, isLive: price > 0, ownedShares, isOwned, isPartial, incrementsOwned, nextIncrementCost, annualValue, roiCycle, roiAnnual, roiSource });
+            return Object.assign({}, st, { req, price, blockCost, isLive: price > 0, ownedShares, isOwned, isPartial, roiCycle, roiAnnual: roiCycle ? roiCycle * 52 : null, roiSource });
         });
 
         // Perk stocks (no honest ROI) sort last, below everything ranked.
@@ -4944,41 +4930,11 @@
             const plan = buildStockPlan(stocksData, marketData, itemPrices);
             const stockStatusList = plan.rows;
 
-            // PORTFOLIO ANALYSIS: what you own, what it cost, what liquid cash
-            // you have (wallet + bank balance), and whether the next-best block
-            // is actually affordable right now.
-            const money = getStoredData('twa_cached_money', {});
-            const liquid = Math.max(0, (Number(money.wallet) || 0)) + Math.max(0, Number((money.bank && money.bank.balance) || 0));
-            const ownedBlocks = stockStatusList.filter(s => s.isOwned);
-            const holdings = stockStatusList.filter(s => s.ownedShares > 0);
-            const investedValue = holdings.reduce((sum, s) => sum + s.ownedShares * (s.price || 0), 0);
-            const holdingsLabel = holdings.length
-                ? holdings.map(s => s.isOwned
-                    ? `${s.acronym}${s.incrementsOwned > 1 ? '×' + s.incrementsOwned : ''} ✓`
-                    : `${s.acronym} (${(s.ownedShares / 1000).toFixed(0)}k/${(s.req / 1000).toFixed(0)}k sh)`).join(', ')
-                : 'no blocks yet';
-            const portfolioSummary = `Portfolio: ${holdingsLabel}${investedValue ? ' • ~$' + (investedValue / 1e6).toFixed(0) + 'M held' : ''} • $${(liquid / 1e6).toFixed(0)}M liquid`;
-
-            // Recommend the highest-ROI block you don't own, with affordability.
-            let nextStockToBuy = plan.next;
-            let bestAffordable = null;
-            if (nextStockToBuy) {
-                if (nextStockToBuy.nextIncrementCost && liquid >= nextStockToBuy.nextIncrementCost) {
-                    nextStockToBuy.affordable = true;
-                } else {
-                    bestAffordable = stockStatusList.find(s => !s.isOwned && !s.perkOnly && s.nextIncrementCost && s.nextIncrementCost <= liquid) || null;
-                }
-            }
-
-            const topBarRecommendation = portfolioSummary + ' — ' + (!nextStockToBuy
-                ? '<strong style="color:var(--accent-green, #4caf50);">All ROI Blocks Owned!</strong>'
-                : `<strong style="color:#ff9900;">${nextStockToBuy.acronym}</strong>` +
-                  (nextStockToBuy.nextIncrementCost ? ` ~$${(nextStockToBuy.nextIncrementCost / 1e6).toFixed(0)}M • ${(nextStockToBuy.roiAnnual * 100).toFixed(1)}%/yr ${nextStockToBuy.roiSource}` : ' (run Analyze for live cost)') +
-                  (nextStockToBuy.affordable
-                    ? ' <strong style="color:#4caf50;">✓ Affordable now</strong>'
-                    : ` <strong style="color:#ff8a80;">(need $${(((nextStockToBuy.nextIncrementCost || 0) - liquid) / 1e6).toFixed(0)}M more liquid)</strong>` +
-                      (bestAffordable ? ` • best affordable now: <strong style="color:#4caf50;">${bestAffordable.acronym}</strong> ~$${(bestAffordable.nextIncrementCost / 1e6).toFixed(0)}M @ ${(bestAffordable.roiAnnual * 100).toFixed(1)}%/yr` : '')) +
-                  (nextStockToBuy.isPartial ? ` • top-up: ${nextStockToBuy.ownedShares.toLocaleString('en-US')}/${nextStockToBuy.req.toLocaleString('en-US')} sh` : ''));
+            const topBarRecommendation = !nextStockToBuy
+                ? '<strong style="color:var(--accent-green, #4caf50);">All Core ROI Blocks Owned!</strong>'
+                : `Next Recommended Buy: <strong style="color:#ff9900;">${nextStockToBuy.acronym}</strong>` +
+                  (nextStockToBuy.blockCost ? ` (~$${(nextStockToBuy.blockCost / 1e6).toFixed(0)}M block, ${nextStockToBuy.isLive ? 'live price' : 'estimate'} • ${(nextStockToBuy.roiAnnual * 100).toFixed(2)}%/yr ${nextStockToBuy.roiSource})` : ' (run Analyze for live block cost)') +
+                  (nextStockToBuy.isPartial ? ` — <strong style="color:#ffb74d;">top-up: you own ${nextStockToBuy.ownedShares.toLocaleString('en-US')}/${nextStockToBuy.req.toLocaleString('en-US')} shares</strong>` : '');
 
             wrapper.innerHTML = `
                 <div style="background: #1c1c22; border: 1px solid #33333f; border-left: 3px solid #ff9900; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f0f0f5; font-size: 11px;">
@@ -5004,7 +4960,7 @@
                     <!-- Collapsible Stock Recommendations -->
                     <div id="twa-native-stocks-details" style="display: ${isExpanded ? 'block' : 'none'}; padding: 8px 10px; border-top: 1px solid #2a2a35; background: #17171d;">
                         <div style="background:rgba(255,153,0,0.08); border-left:3px solid #ff9900; padding:6px 8px; border-radius:3px; margin-bottom:8px; font-size:11px; color:#eee;">
-                            <strong>🎯 ROI Rankings:</strong> Stocks are ranked by <strong>annualized ROI = (benefit value ÷ block cost) × 52 weeks</strong> — TornStats-style methodology, computed from live official-API prices. <strong>"computed"</strong> = benefit priced from live market data; <strong>"value est."</strong> = community-researched annual benefit value (SYM ≈$2M/wk drug packs, HRG ≈$3.8M/wk property, etc.) ÷ live block cost. <strong>PERK</strong> stocks (TCI bank interest, IST education…) depend on your own usage, so they're listed unranked instead of getting fake percentages. Recommendations factor in your owned blocks AND your liquid cash (wallet + bank) — each extra block costs double.
+                            <strong>🎯 ROI Rankings:</strong> Stocks are ranked by <strong>annualized ROI = (benefit value ÷ block cost) × 52 weeks</strong> — the same annual-percentage methodology as TornStats' rankings, computed from live official-API prices. "computed" = priced from live market data; "est." = community tier estimate. Owned blocks are detected from your portfolio — a block needs the full share requirement.
                         </div>
 
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px;">
