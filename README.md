@@ -46,6 +46,13 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.5.5
+- **FFScouter-methodology alignment** (user-suggested source: ffscouter.com/investment-returns). Rather than hotlinking that site, its exact methodology is replicated through the official Torn API — verified line-by-line against their public table (TMI/TSB/CNC/GRN/IOU/TCT values match ours to the dollar).
+- **Item payouts now live-priced** (IDs verified via item gist + wiki): SYM Drug Pack (#370 — was a stale $100M/yr estimate, now ≈$225M/yr → **~60%/yr first block**, FFScouter agrees at 60.29%), MUN Six Pack of Energy Drink (#818 — the old value priced ONE can, 10× too low; now ≈$709M/yr), ASS Six Pack of Alcohol (#817), LSC Lottery Voucher (#369 — no longer a PERK, now computed at ~16.9%), plus new stocks **EWM** (Box of Grenades #364), **THS** (Medical Supplies #365), **LAG** (Lawyer Business Card #368) and **TCC** (Clothing Cache, community value).
+- **HRG resale haircut**: estate-price expectation × 0.75 (you get ~75% selling back to agents) ≈ $45.4M per 31-day payout → ≈ $535M/yr — matches FFScouter's $535,208,425 and explains TornStats' ~20-22% vs our previous 25%.
+- FFScouter leaves MCS energy value and PTS point value to manual user input; this script computes both live (cheapest energy can / points-market price) — kept, and still labeled `computed`.
+- Stocks now covered: 20 ranked + 3 perks, every row labeled computed / value est. / PERK.
+
 ### 5.5.4
 - **PTS now computes from the LIVE points market.** The official API exposes `market/?selections=pointsmarket` — the script now pulls the cheapest listing (price ÷ quantity, sanity-banded $5k–$1M/pt) on Analyze and prices PointLess's 100-points/week payout exactly, labeled **computed**. Example: 100 pts × $45k × 52 = $234M/yr ÷ a $767M block = **30.51%/yr** (was a static $500M/yr community estimate that could read as high as ~65% at cheap block prices). Falls back to the labeled estimate only before the first Analyze.
 
