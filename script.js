@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.0
+// @version      5.6.1
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.0';
+    const TWA_VERSION = '5.6.1';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -462,6 +462,7 @@
                     GM_setValue('twa_cached_item_prices', JSON.stringify(globalItemPrices));
                     GM_setValue('twa_cached_point_price', JSON.stringify(globalPointPrice));
                     GM_setValue('twa_cached_bars', JSON.stringify(globalBarsData || {}));
+                    GM_setValue('twa_cached_perks', JSON.stringify(data.perks || {}));
                     GM_setValue('twa_cached_battlestats', JSON.stringify(data.battlestats || {
                         strength: data.strength || 0,
                         defense: data.defense || 0,
@@ -3986,6 +3987,7 @@
             getStockMarket: () => globalStockMarket,
             getBars: () => globalBarsData || {},
             getBattlestats: () => (typeof GM_getValue === 'function' ? JSON.parse(GM_getValue('twa_cached_battlestats', '{}') || '{}') : {}),
+            getPerks: () => (globalPlayerData && globalPlayerData.perks ? globalPlayerData.perks : (typeof GM_getValue === 'function' ? JSON.parse(GM_getValue('twa_cached_perks', '{}') || '{}') : {})),
             openDashboard: (tab) => {
                 toggleModal();
                 if (tab) setTimeout(() => switchTwaTab(tab), 100);
@@ -5298,6 +5300,39 @@
             'Elites': x >= 1.25 * secondHigh
         };
     }
+    // Gym-gain modifiers from the API 'perks' selection. Torn exposes gym
+    // bonuses across several perk buckets: book (+20%/+30% gym books),
+    // education (Sports Science +1% courses, +2% all-gains), faction
+    // (Steadfast +1%/rank per stat), company (strip clubs +10%, Fitness
+    // Center +3% all), enhancer (Sports Sneakers +5% speed), merits (Brawn
+    // +1% STR per rank). Percentages stack additively per the community
+    // formula (Vladar V2.0 "extra modifiers" = summed %).
+    const GYM_PERK_SOURCE_LABELS = { book: '📚 Book', education: '🎓 Education', faction: '🛡️ Steadfast', company: '💼 Company', job: '💼 Job', merits: '🎖️ Merits', enhancer: '👟 Enhancer', property: '🏠 Property', hobby: '🎯 Hobby' };
+    function computeGymModifiers(perks) {
+        const res = { all: 0, str: 0, spd: 0, def: 0, dex: 0, chips: [], matched: false };
+        if (!perks || typeof perks !== 'object') return res;
+        Object.entries(perks).forEach(([bucket, list]) => {
+            if (!Array.isArray(list)) return;
+            list.forEach((raw) => {
+                const txt = String(raw || '');
+                if (!/gym/i.test(txt) || /experience/i.test(txt) || !/gains?/i.test(txt)) return;
+                const m = txt.match(/(\d+(?:\.\d+)?)\s*%/);
+                if (!m) return;
+                const pct = parseFloat(m[1]);
+                if (!Number.isFinite(pct) || pct === 0) return;
+                const lower = txt.toLowerCase();
+                let stat = null;
+                if (/strength/.test(lower)) stat = 'str';
+                else if (/speed/.test(lower)) stat = 'spd';
+                else if (/defense/.test(lower)) stat = 'def';
+                else if (/dexterity/.test(lower)) stat = 'dex';
+                if (stat) res[stat] += pct; else res.all += pct;
+                res.matched = true;
+                res.chips.push({ bucket, pct, stat, text: txt.length > 60 ? txt.slice(0, 57) + '…' : txt });
+            });
+        });
+        return res;
+    }
     function checkAndInjectGymAdvisor() {
         // Local short-number formatter — the global formatShortNumber const
         // lives in an inner scope (dashboard renderer) not visible here.
@@ -5335,6 +5370,8 @@
             const happyKnown = happyLive > 0;
             const energyNow = Number(bars && bars.energy && bars.energy.current) || 0;
             const energyMax = Number(bars && bars.energy && bars.energy.maximum) || 0;
+            const perks = (window.TornWarAdvisor && typeof window.TornWarAdvisor.getPerks === 'function') ? (window.TornWarAdvisor.getPerks() || {}) : {};
+            const mods = computeGymModifiers(perks);
 
             const selName = (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_gym_selected', "George's") : "George's");
             const gym = TORN_GYMS.find(g => g.name === selName) || TORN_GYMS.find(g => g.name === "George's");
@@ -5348,7 +5385,9 @@
                 { key: 'def', label: 'Defense', v: f, dots: gym.def },
                 { key: 'dex', label: 'Dexterity', v: x, dots: gym.dex }
             ].map(e => {
-                e.perTrain = (e.dots && e.v) ? computeGymGain(e.v, happyEff, e.dots, gym.ept) : null;
+                const modPct = mods.all + (e.key === 'str' ? mods.str : e.key === 'spd' ? mods.spd : e.key === 'def' ? mods.def : e.key === 'dex' ? mods.dex : 0);
+                e.mod = 1 + modPct / 100;
+                e.perTrain = (e.dots && e.v) ? computeGymGain(e.v, happyEff, e.dots, gym.ept) * e.mod : null;
                 e.per100E = e.perTrain != null ? e.perTrain * (100 / gym.ept) : null;
                 return e;
             });
@@ -5356,7 +5395,7 @@
             const focus = total > 0 ? entries.slice().sort((m, n) => m.v - n.v)[0] : null;
             const specQual = gymSpecialistQualification({ strength: s, speed: p, defense: f, dexterity: x });
             const trainsPerBar = gym.ept > 0 ? Math.floor(energyMax / gym.ept) : 0;
-            const monthlyFocus = (focus && focus.dots && energyMax > 0) ? computeGymGain(focus.v, happyEff, focus.dots, gym.ept) * trainsPerBar * 30 : null;
+            const monthlyFocus = (focus && focus.dots && energyMax > 0) ? computeGymGain(focus.v, happyEff, focus.dots, gym.ept) * (focus.mod || 1) * trainsPerBar * 30 : null;
 
             wrapper.innerHTML = `
                 <div style="background: #1c1c22; border: 1px solid #33333f; border-left: 3px solid #4caf50; border-radius: 4px; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f0f0f5; font-size: 11px;">
@@ -5379,7 +5418,13 @@
                     </div>
                     <div id="twa-native-gym-details" style="display: ${isExpanded ? 'block' : 'none'}; padding: 8px 10px; border-top: 1px solid #2a2a35; background: #17171d;">
                         <div style="background:rgba(76,175,80,0.08); border-left:3px solid #4caf50; padding:6px 8px; border-radius:3px; margin-bottom:8px; font-size:11px; color:#eee;">
-                            Estimated gains at <strong>${escapeHtml(gym.name)}</strong> (${gym.ept} energy/train, dots ${[gym.str, gym.spd, gym.def, gym.dex].filter(v => v != null).join('/')}) with happy at <strong>${happyLabel}</strong>: wiki formula, <strong>est.</strong> — books (+30%/+20%), steadfast, education &amp; company perks stack on top. Happy loss per train ≈ 40–60% of the energy used.${gym.spec ? ` Specialist gym — requires ${escapeHtml(gym.spec)} (plus its unlock prerequisites).` : ''}
+                            Estimated gains at <strong>${escapeHtml(gym.name)}</strong> (${gym.ept} energy/train, dots ${[gym.str, gym.spd, gym.def, gym.dex].filter(v => v != null).join('/')}) with happy at <strong>${happyLabel}</strong>: wiki formula, <strong>est.</strong> — includes your detected books / education / steadfast / company / merit / enhancer gym bonuses from the API (chips below); percentages stack additively. Happy loss per train ≈ 40–60% of the energy used.${gym.spec ? ` Specialist gym — requires ${escapeHtml(gym.spec)} (plus its unlock prerequisites).` : ''}
+                        </div>
+                        <div style="margin-bottom:8px; font-size:10px; color:#ccc; display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
+                            <strong style="color:#888; margin-right:2px;">Active gym factors:</strong>
+                            ${mods.matched
+                                ? mods.chips.slice(0, 10).map(c => `<span title="${escapeHtml(c.text)}" style="background:#23303a; border:1px solid #2e4453; color:#90caf9; border-radius:3px; padding:1px 6px; font-size:9px;">${GYM_PERK_SOURCE_LABELS[c.bucket] || 'Perk'} +${c.pct}% ${c.stat ? c.stat.toUpperCase() : 'all'}</span>`).join('')
+                                : '<span style="color:#888;">none detected — run Analyze to pull your API perks (books, steadfast, education, company…)</span>'}
                         </div>
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px;">
                             ${entries.map(e => `
