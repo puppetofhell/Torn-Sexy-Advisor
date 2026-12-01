@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://github.com/tdup-torn/userscripts
-// @version      5.3.1
+// @version      5.3.3
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -10,8 +10,11 @@
 // @grant        GM_getValue
 // @connect      api.torn.com
 // @connect      www.lol-manager.com
+// @connect      raw.githubusercontent.com
 // @noframes
 // @run-at       document-end
+// @updateURL    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
+// @downloadURL  https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
 // ==/UserScript==
 
 // PRIVACY NOTE: BSP target-stat lookups send your Torn API key to a third-party
@@ -23,7 +26,13 @@
 (function() {
     'use strict';
 
-    console.log('[TornWarAdvisor] Initializing All-in-One UserScript v5.3.2...');
+    // Single source of truth for the version, shown in the console, the
+    // dashboard badge, the update checker and the bridge. The @version line
+    // in the header must be bumped in lockstep (Tampermonkey reads only that
+    // one when deciding whether an update exists).
+    const TWA_VERSION = '5.3.3';
+
+    console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
     // Sanitize untrusted strings to prevent XSS.
     // NOTE: this lives at script scope ON PURPOSE — the native Torn-page embeds
@@ -96,7 +105,7 @@
         // Header bar with Close button
         const topBar = document.createElement('div');
         topBar.setAttribute('style', 'padding: 12px 20px; background: #18181d; border-bottom: 1px solid #2e2e38; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; box-sizing: border-box;');
-        topBar.innerHTML = '<div style="display:flex; align-items:center; gap:10px;"><span style="font-size:18px; font-weight:bold; color:#ff9900;">⚔️ Torn War & Combat Advisor</span><span style="font-size:11px; background:#222; border:1px solid #444; border-radius:12px; padding:2px 8px; color:#aaa;">v5.3.2</span></div><button id="twa-close-btn" style="background: transparent; border: none; color: #aaa; font-size: 26px; font-weight: bold; cursor: pointer; line-height: 1; padding: 4px 8px;">&times;</button>';
+        topBar.innerHTML = '<div style="display:flex; align-items:center; gap:10px;"><span style="font-size:18px; font-weight:bold; color:#ff9900;">⚔️ Torn War & Combat Advisor</span><span style="font-size:11px; background:#222; border:1px solid #444; border-radius:12px; padding:2px 8px; color:#aaa;">v' + TWA_VERSION + '</span><button id="twa-updateCheckBtn" title="Check GitHub for a newer version of this script" style="background:#222; border:1px solid #444; border-radius:12px; padding:2px 8px; color:#aaa; font-size:11px; cursor:pointer;">⟳ Update</button></div><button id="twa-close-btn" style="background: transparent; border: none; color: #aaa; font-size: 26px; font-weight: bold; cursor: pointer; line-height: 1; padding: 4px 8px;">&times;</button>';
 
         const scrollContent = document.createElement('div');
         scrollContent.id = 'twa-scroll-content';
@@ -3565,6 +3574,69 @@
         safeRender('Next buy', () => updateQuickNextBuy(globalPlayerData, globalEquipment));
     }
 
+    // =========================================================================
+    // Update check: compares the installed TWA_VERSION against the version in
+    // the GitHub-hosted script. Complements Tampermonkey's own updater, which
+    // reads @updateURL/@downloadURL from the header (Utilities → Trigger
+    // update, or the script's context menu → "Force update").
+    // =========================================================================
+    const TWA_SCRIPT_RAW_URL = 'https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js';
+
+    function compareVersions(a, b) {
+        const pa = String(a).split('.').map(Number);
+        const pb = String(b).split('.').map(Number);
+        for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+            const na = pa[i] || 0;
+            const nb = pb[i] || 0;
+            if (na > nb) return 1;
+            if (na < nb) return -1;
+        }
+        return 0;
+    }
+
+    function checkForScriptUpdate() {
+        const btn = twaEl('updateCheckBtn');
+        if (btn) btn.textContent = 'Checking…';
+        if (typeof GM_xmlhttpRequest !== 'function') {
+            if (btn) btn.textContent = '⟳ Update';
+            alert('Update check unavailable (GM_xmlhttpRequest missing). Compare your version badge against the GitHub README instead.');
+            return;
+        }
+        GM_xmlhttpRequest({
+            method: 'GET',
+            url: TWA_SCRIPT_RAW_URL + '?t=' + Date.now(),
+            headers: { 'Cache-Control': 'no-cache' },
+            timeout: 15000,
+            onload: function(res) {
+                if (btn) btn.textContent = '⟳ Update';
+                const m = /@version\s+(\S+)/.exec(String(res && res.responseText) || '');
+                if (!m) {
+                    alert('Could not read the latest version from GitHub. Check your connection, or compare versions in the README.');
+                    return;
+                }
+                const remote = m[1];
+                const cmp = compareVersions(remote, TWA_VERSION);
+                if (cmp > 0) {
+                    alert('Update available: v' + remote + ' (you have v' + TWA_VERSION + ').\n\n' +
+                        'To update: in Tampermonkey, use Utilities → Trigger update — or open this raw URL, select all, copy, and paste over your installed script:\n' +
+                        TWA_SCRIPT_RAW_URL);
+                } else if (cmp === 0) {
+                    alert('You are on the latest version (v' + TWA_VERSION + ').');
+                } else {
+                    alert('Installed v' + TWA_VERSION + ' is NEWER than GitHub (v' + remote + ') — you are on a dev copy.');
+                }
+            },
+            onerror: function() {
+                if (btn) btn.textContent = '⟳ Update';
+                alert('Update check failed (network error).');
+            },
+            ontimeout: function() {
+                if (btn) btn.textContent = '⟳ Update';
+                alert('Update check timed out.');
+            }
+        });
+    }
+
     // Attach listeners once. Works both in the standalone page and inside the
     // userscript sandbox, where inline onclick handlers cannot see our functions.
     let advisorUiReady = false;
@@ -3586,6 +3658,7 @@
             if (input) input.value = '';
             alert('Stored Torn API key cleared from Tampermonkey storage.');
         });
+        on('updateCheckBtn', 'click', (e) => { e.preventDefault(); checkForScriptUpdate(); });
         on('copyDiscordBtn', 'click', (e) => { e.preventDefault(); copyDiscordSummary(); });
         on('scanWarBtn', 'click', (e) => { e.preventDefault(); scanActiveWarRoster(); });
         on('scoutBtn', 'click', (e) => { e.preventDefault(); scoutEnemy(); });
@@ -3857,7 +3930,7 @@
         // exported: page scripts must not be able to spend the user's API key
         // or reach for the whole fetch pipeline via window.
         window.TornWarAdvisor = Object.freeze({
-            version: '5.3.2',
+            version: TWA_VERSION,
             getPlayerData: () => globalPlayerData,
             getEquipment: () => globalEquipment,
             getStocks: () => (globalPlayerData && globalPlayerData.stocks ? globalPlayerData.stocks : {}),
