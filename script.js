@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.2
+// @version      5.6.3
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.2';
+    const TWA_VERSION = '5.6.3';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -5451,7 +5451,7 @@
                     </div>
                     <div id="twa-native-gym-details" style="display: ${isExpanded ? 'block' : 'none'}; padding: 8px 10px; border-top: 1px solid #2a2a35; background: #17171d;">
                         <div style="background:rgba(76,175,80,0.08); border-left:3px solid #4caf50; padding:6px 8px; border-radius:3px; margin-bottom:8px; font-size:11px; color:#eee;">
-                            Estimated gains at <strong>${escapeHtml(gym.name)}</strong> (${gym.ept} energy/train, dots ${[gym.str, gym.spd, gym.def, gym.dex].filter(v => v != null).join('/')}) with happy at <strong>${happyLabel}</strong>: wiki formula, <strong>est.</strong> — includes your detected books / education / steadfast / company / merit / enhancer gym bonuses from the API (chips below); percentages stack additively. Happy loss per train ≈ 40–60% of the energy used.${gym.spec ? ` Specialist gym — requires ${escapeHtml(gym.spec)} (plus its unlock prerequisites).` : ''}
+                            Estimated gains at <strong>${escapeHtml(gym.name)}</strong> (${gym.ept} energy/train, dots ${[gym.str, gym.spd, gym.def, gym.dex].filter(v => v != null).join('/')}) with happy at <strong>${happyLabel}</strong>: wiki formula, <strong>est.</strong> — includes your detected books / education / steadfast / company / merit / enhancer gym bonuses from the API (chips below); percentages multiply per source (all-gains × stat-specific). Happy loss per train ≈ 40–60% of the energy used.${gym.spec ? ` Specialist gym — requires ${escapeHtml(gym.spec)} (plus its unlock prerequisites).` : ''}
                         </div>
                         <div style="margin-bottom:8px; font-size:10px; color:#ccc; display:flex; flex-wrap:wrap; gap:4px; align-items:center;">
                             <strong style="color:#888; margin-right:2px;">Active gym factors:</strong>
@@ -5477,7 +5477,7 @@
                         </div>
                         <div style="margin-top:8px; font-size:10px; color:#888; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px;">
                             <span>${energyMax ? `💡 Full bar (${energyMax.toLocaleString('en-US')}E ≈ ${trainsPerBar} trains)/day${monthlyFocus && focus ? ` ≈ <strong style="color:#4caf50;">+${formatShortNumber(Math.round(monthlyFocus))} ${focus.label}/month</strong>` : ''} (before refills/drugs).` : '💡 Run Analyze for live energy/happy values.'} Gains keep growing past the old 50M/stat cap, at a decreasing rate.</span>
-                            <span style="color:#aaa;">Next standard gym ≈ ${gym.cumE ? gym.cumE.toLocaleString('en-US') + 'E cumulative gym EXP (wiki est.)' : 'n/a'}.</span>
+                            <span style="color:#aaa;">${gym.cumE ? 'Next standard gym ≈ ' + gym.cumE.toLocaleString('en-US') + 'E cumulative gym EXP (wiki est.).' : (gym.name === "George's" ? "George's is the final standard gym — only specialists (★) go higher." : 'Specialist gym — no standard-gym EXP column.')}</span>
                         </div>
                         <div style="margin-top:6px; font-size:10px; color:#bbb; line-height:1.5;">
                             <strong>Specialist ratio checks</strong> (stats only — unlock prerequisites not checked):
@@ -5562,12 +5562,27 @@
         const cachedPlayer = (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_cached_merits', null) : null);
         const lastSync = Number((typeof GM_getValue !== 'undefined' ? GM_getValue('twa_last_sync', 0) : 0)) || 0;
         const SYNC_TTL_MS = 15 * 60 * 1000;
-        if (savedKey && !cachedPlayer && Date.now() - lastSync > SYNC_TTL_MS &&
+        // Trigger a background sync not only when player data is missing,
+        // but also when the gym-advisor caches (bars/perks/active gym) are
+        // missing — a key saved on an older script version leaves those
+        // empty, and entering a key alone never fetches anything.
+        const gymCachesMissing = (function () {
+            if (typeof GM_getValue !== 'function') return false;
+            return !GM_getValue('twa_cached_bars', null) ||
+                   !GM_getValue('twa_cached_perks', null) ||
+                   !GM_getValue('twa_cached_gym', null);
+        })();
+        if (savedKey && (gymCachesMissing || !cachedPlayer) && Date.now() - lastSync > SYNC_TTL_MS &&
             window.TornWarAdvisor && typeof window.TornWarAdvisor.refresh === 'function') {
             if (typeof GM_setValue !== 'undefined') GM_setValue('twa_last_sync', Date.now());
             const keyInput = document.getElementById('twa-apiKeyInput');
             if (keyInput) keyInput.value = savedKey;
-            window.TornWarAdvisor.refresh().catch(e => console.warn('[TornWarAdvisor] Initial background sync error:', e));
+            window.TornWarAdvisor.refresh().then(() => {
+                // Fresh caches landed → drop the stale gym panel so the embed
+                // observer rebuilds it with real happy/perks/gym data.
+                const staleGymPanel = document.getElementById('twa-native-gym-advisor');
+                if (staleGymPanel) staleGymPanel.remove();
+            }).catch(e => console.warn('[TornWarAdvisor] Initial background sync error:', e));
         }
 
         if (document.body) {
