@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.4.0
+// @version      5.4.1
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.4.0';
+    const TWA_VERSION = '5.4.1';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -686,7 +686,7 @@
             if (nb && nb.blockCost) {
                 iconEl.innerText = '📈';
                 titleEl.innerHTML = `${nb.acronym} Stock Block${nb.isPartial ? ' (Top-Up)' : ''} — ${nb.benefit.split('(')[0].trim()}`;
-                tagEl.innerText = `~$${formatShortNumber(nb.blockCost)} • ${(nb.roiCycle * 100).toFixed(1)}% / 7d ${nb.roiSource}`;
+                tagEl.innerText = `~$${formatShortNumber(nb.blockCost)} • ${(nb.roiAnnual * 100).toFixed(1)}%/yr ${nb.roiSource}`;
                 tagEl.style.background = 'var(--accent-green)';
                 tagEl.style.color = '#000';
                 return;
@@ -4346,7 +4346,7 @@
             if (roiCycle === null && TORN_STOCK_TIER_CYCLE_ROI[st.acronym]) {
                 roiCycle = TORN_STOCK_TIER_CYCLE_ROI[st.acronym];
             }
-            return Object.assign({}, st, { req, price, blockCost, isLive: price > 0, ownedShares, isOwned, isPartial, roiCycle, roiSource });
+            return Object.assign({}, st, { req, price, blockCost, isLive: price > 0, ownedShares, isOwned, isPartial, roiCycle, roiAnnual: roiCycle ? roiCycle * 52 : null, roiSource });
         });
 
         const sorted = rows.slice().sort((a, b) => (b.roiCycle || 0) - (a.roiCycle || 0));
@@ -4919,7 +4919,7 @@
             const topBarRecommendation = !nextStockToBuy
                 ? '<strong style="color:var(--accent-green, #4caf50);">All Core ROI Blocks Owned!</strong>'
                 : `Next Recommended Buy: <strong style="color:#ff9900;">${nextStockToBuy.acronym}</strong>` +
-                  (nextStockToBuy.blockCost ? ` (~$${(nextStockToBuy.blockCost / 1e6).toFixed(0)}M block, ${nextStockToBuy.isLive ? 'live price' : 'estimate'} • ${(nextStockToBuy.roiCycle * 100).toFixed(2)}% / 7d ${nextStockToBuy.roiSource})` : ' (run Analyze for live block cost)') +
+                  (nextStockToBuy.blockCost ? ` (~$${(nextStockToBuy.blockCost / 1e6).toFixed(0)}M block, ${nextStockToBuy.isLive ? 'live price' : 'estimate'} • ${(nextStockToBuy.roiAnnual * 100).toFixed(2)}%/yr ${nextStockToBuy.roiSource})` : ' (run Analyze for live block cost)') +
                   (nextStockToBuy.isPartial ? ` — <strong style="color:#ffb74d;">top-up: you own ${nextStockToBuy.ownedShares.toLocaleString('en-US')}/${nextStockToBuy.req.toLocaleString('en-US')} shares</strong>` : '');
 
             wrapper.innerHTML = `
@@ -4946,7 +4946,7 @@
                     <!-- Collapsible Stock Recommendations -->
                     <div id="twa-native-stocks-details" style="display: ${isExpanded ? 'block' : 'none'}; padding: 8px 10px; border-top: 1px solid #2a2a35; background: #17171d;">
                         <div style="background:rgba(255,153,0,0.08); border-left:3px solid #ff9900; padding:6px 8px; border-radius:3px; margin-bottom:8px; font-size:11px; color:#eee;">
-                            <strong>🎯 ROI Rankings:</strong> Stocks are ranked by <strong>benefit value ÷ block cost per 7-day cycle</strong> (same methodology as TornStats' rankings, computed from live official-API prices). "computed" = priced from live market data; "est." = community tier estimate. Owned blocks are detected from your portfolio — a block needs the full share requirement.
+                            <strong>🎯 ROI Rankings:</strong> Stocks are ranked by <strong>annualized ROI = (benefit value ÷ block cost) × 52 weeks</strong> — the same annual-percentage methodology as TornStats' rankings, computed from live official-API prices. "computed" = priced from live market data; "est." = community tier estimate. Owned blocks are detected from your portfolio — a block needs the full share requirement.
                         </div>
 
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px;">
@@ -4980,7 +4980,7 @@
                                             <div>${badgeHtml}</div>
                                         </div>
                                         <div style="font-size:10px; color:#ddd;">
-                                            Cost: ${s.blockCost ? `<strong>$${(s.blockCost / 1e6).toFixed(0)}M</strong> <span style="color:${s.isLive ? '#4caf50;' : '#888;'};">(${s.isLive ? 'live' : 'est.'})</span>` : '<strong>N/A</strong> <span style="color:#888;">(run Analyze)</span>'} (${s.req ? s.req.toLocaleString('en-US') : '?'} sh${ownedNote}) • ROI: <strong style="color:var(--accent-green, #4caf50);">${s.roiCycle ? (s.roiCycle * 100).toFixed(2) + '% / 7d' : '—'}</strong> <span style="color:${s.roiSource === 'computed' ? '#4caf50;' : '#888;'};">(${s.roiSource})</span>
+                                            Cost: ${s.blockCost ? `<strong>$${(s.blockCost / 1e6).toFixed(0)}M</strong> <span style="color:${s.isLive ? '#4caf50;' : '#888;'};">(${s.isLive ? 'live' : 'est.'})</span>` : '<strong>N/A</strong> <span style="color:#888;">(run Analyze)</span>'} (${s.req ? s.req.toLocaleString('en-US') : '?'} sh${ownedNote}) • ROI: <strong style="color:var(--accent-green, #4caf50);">${s.roiAnnual ? (s.roiAnnual * 100).toFixed(2) + '% / yr' : '—'}</strong> <span style="color:${s.roiSource === 'computed' ? '#4caf50;' : '#888;'};">(${s.roiSource})</span>
                                         </div>
                                         <div style="font-size:10px; color:#aaa; margin-top:2px; line-height:1.3;">
                                             Benefit: ${escapeHtml(s.benefit)}
