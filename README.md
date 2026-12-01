@@ -5,8 +5,16 @@ A single-file Tampermonkey userscript for [Torn City](https://www.torn.com): an 
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) (Chrome/Edge/Firefox).
-2. Create a new userscript and paste the contents of `script.js` (v5.3.2).
+2. Create a new userscript and paste the contents of `script.js` (v5.3.3) — or simply open the [raw script URL](https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js); Tampermonkey will offer a one-click install and remember the update source.
 3. Open Torn — an orange **⚔️ War Advisor** button appears bottom-right.
+
+### Updating
+
+The script declares `@updateURL` / `@downloadURL` pointing at this repo's `main` branch, so Tampermonkey can keep it current:
+
+- **Automatic:** Tampermonkey periodically re-checks the update URL (interval configurable in Tampermonkey settings) and updates on its own.
+- **Manual:** Tampermonkey dashboard → hover the script → ⋮ → *Force update*, or **Utilities → Trigger update**.
+- **From the dashboard:** click **⟳ Update** next to the version badge — it compares your installed version against GitHub and tells you whether you're current, behind, or ahead.
 
 ## API key guidance (important)
 
@@ -37,6 +45,10 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 `FF = 1 + 8/3 · (BSS_defender / BSS_attacker)` clamped to 1–3, where `BSS = √str + √def + √spd + √dex`. When only a target's total is known, the script assumes a balanced spread (`BSS = 2·√total`).
 
 ## Changelog
+
+### 5.3.3
+- **Auto-update support.** `@updateURL`/`@downloadURL` now point at the raw `main`-branch script, so Tampermonkey's updater (periodic checks, *Utilities → Trigger update*, or the script's ⋮ → *Force update*) keeps installs current. Added an **⟳ Update** button next to the dashboard version badge: it fetches the GitHub-hosted script, compares versions, and explains how to update when you're behind (`@connect raw.githubusercontent.com` added for this).
+- Version is now a single `TWA_VERSION` constant (console, badge, update checker, bridge share one source — the header `@version` must still be bumped in lockstep; a 5.3.2 header/body mismatch slipped in earlier and this prevents a repeat).
 
 ### 5.3.2
 - **Fixed: ammo, merits, items & stocks panels crashing on injection** — the shared `getDataAgeHtml()` helper (added in 5.2.0 for the freshness chips) had lost its definition, so every panel calling it threw `ReferenceError` and never rendered. The mods panel doesn't use the helper, which is why it alone kept working. Definition restored at top-level scope with a guard comment; verified by an automated jsdom injection harness (all 7 target pages now inject and render; non-target pages stay clean).
