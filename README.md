@@ -46,6 +46,17 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.5.1
+- **Critical hotfix: stocks panel not injecting.** The squash-merge of PR #13 landed a broken hybrid of `script.js` on `main` — the header said 5.5.0 but the body kept the old v5.4.1 `buildStockPlan` return line, which referenced `roiCycle` (no longer defined by the new code) → `ReferenceError` on every stocks-page load, so the Stock ROI Advisor panel (and the dashboard's next-buy tag) never rendered. This release ships the byte-identical, harness-verified v5.5.0 implementation with the version bumped so Tampermonkey offers the repair.
+
+### 5.5.0
+- **Value-based ROI (TornStats-grade).** Replaced the thin tier-percentage estimates with community-researched **annual benefit dollar values** (SYM ≈$2M/wk drug-pack value = $100M/yr, HRG ≈$3.8M/wk = $200M/yr, plus TCT/MUN/ASS/PTS — sourced from the open-source Torn Stock Advisor data + Torn wiki). ROI = annual benefit value ÷ live block cost, labeled **computed** (priced from live market: FHG/PRN/MCS) or **value est.**. SYM now computes ≈27%/yr at current prices instead of the old 19% guess.
+- **More stocks ranked**: TCT ($1M/31d), MUN (cans), ASS (six-pack), PTS (points) join the ROI ranking.
+- **Honest perk handling**: TCI (bank interest), IST (education), EVL (happy), LSC (lottery) have no single truthful ROI — shown as **PERK (value varies)**, unranked, instead of invented percentages.
+- **Portfolio-aware recommendations** (fixes "not analyzing my portfolio"): the stocks bar now shows your holdings (blocks ✓ with increment counts, partials with share progress, invested value) and your **liquid cash** (wallet + bank), then recommends the highest-ROI block you don't own **with an affordability verdict**: *✓ Affordable now* or *(need $X more liquid) + best affordable alternative*. Successive blocks cost double — owned stocks show their next-increment cost.
+- Dashboard "Recommended Next Buy" card now uses the same affordability logic (`money` selection added to the API pull).
+- TornStats' own API has no stocks endpoint (verified against their docs), so the numbers above are the closest local replication of their methodology.
+
 ### 5.4.1
 - **ROI now displayed as annual percentage** (matching TornStats' display): annualized as `(benefit value ÷ block cost) × 52 weeks`, simple non-compounded yield. Rankings are unchanged (annualization is linear); numbers are now directly comparable to community figures — e.g. at current prices FHG computes to ~41%/yr, SYM's tier estimate to ~19%/yr. Both the stocks panel and the dashboard next-buy card show `% / yr`.
 
