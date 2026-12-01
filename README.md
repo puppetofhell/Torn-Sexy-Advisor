@@ -1,1 +1,69 @@
-# Torn-Sexy-Advisor
+# Torn War & Combat Advisor (All-In-One)
+
+A single-file Tampermonkey userscript for [Torn City](https://www.torn.com): an in-game war & combat dashboard with a Fair Fight / respect target scanner, BSP stat prediction, gear & ammo audits, merit re-spec planning, training-economy ROI comparisons, and small advisor panels injected natively into several Torn pages.
+
+## Install
+
+1. Install [Tampermonkey](https://www.tampermonkey.net/) (Chrome/Edge/Firefox).
+2. Create a new userscript and paste the contents of `script.js` (v5.3.0).
+3. Open Torn — an orange **⚔️ War Advisor** button appears bottom-right.
+
+## API key guidance (important)
+
+- The dashboard needs a **Limited (Level 2)** key — nothing requires Full Access.
+- The gear/ammo audit uses API **v2** `/user/equipment`, which needs at least a **Minimal+** key.
+- **BSP target-stat lookups send your API key to a third-party service** (`www.lol-manager.com`, "TDup BSP") and require an active BSP subscription there. Use a dedicated limited key for this script; whoever operates that service receives the key you paste.
+- Your key is stored in Tampermonkey storage (`GM_setValue`), never in `localStorage`. Use the **Clear Key** button in the dashboard header to wipe it (e.g., before rotating keys).
+
+## What's included
+
+**Dashboard (8 tabs):** War & Targets (ranked-war roster scanner ranked by Fair Fight respect yield, enemy scout with BSP prediction + head-to-head log history), Gym & Build (Baldr/Hank/GymIQ ratio targets and deficits), Gear & Loadout, Merits & Discipline, Economy & Networth, Activity & Lifestyle, Property & Income, Missions.
+
+**Native Torn-page panels** (small info bars injected into the page itself):
+
+| Page | Panel |
+|---|---|
+| **Player profiles** (`profiles.php?XID=…`) | **Defeat-strategy bar** — BSP-predicted stats, stat ratio vs you, Fair Fight, threat verdict, concrete attack plan (temps/ammo/timing), head-to-head record, and a *Full Strategy* button that opens the dashboard scout |
+| Item Mods (`sid=itemsMods`) | Weapon-mod tier recommendations for your selected build |
+| Ammo locker (`sid=ammo`) | Per-weapon special-ammo matcher |
+| Merits (`merits.php`) | Wasted-merit audit & reinvest plan |
+| Items (`item.php`) | Inventory junk-cleaner / liquidation estimate |
+| Stock Exchange (`stockexchange.php`) | Dividend-block ROI roadmap (SYM → TCI → FHG → MCS) |
+
+Panels read cached data (written when you run **Analyze Combat Profile**), so run an analysis at least once for the ammo/merits/stocks panels to show live values.
+
+## Fair Fight math
+
+`FF = 1 + 8/3 · (BSS_defender / BSS_attacker)` clamped to 1–3, where `BSS = √str + √def + √spd + √dex`. When only a target's total is known, the script assumes a balanced spread (`BSS = 2·√total`).
+
+## Changelog
+
+### 5.3.0
+- **Live stock prices.** Analyze now also fetches `torn/?selections=stocks` (one extra API call, cached with the rest). The Stock Exchange panel and the dashboard's "next buy" recommendation compute real block costs (benefit share requirement × current price) instead of hard-coded estimates; rows are labeled **(live)** vs **(est.)** so you always know which numbers are real. Live data also supplies the true share requirement per benefit block.
+
+### 5.2.0
+- **War scanner caching:** "Scan War Targets" now serves a cached scan (30 min TTL) instantly and notes its age; clicking the button again forces a fresh scan. Saves ~1 BSP lookup per enemy member on repeat scans.
+- **Data-freshness chips:** the ammo, merits, items and stocks native panels show "data Xm ago" based on the last successful analysis, and the merits panel no longer shows a fake "Zero Wasted Merits" verdict when there's no cached data yet.
+- **Attack archive moved to GM storage** (sandboxed), with one-time migration from the old `localStorage` key.
+- Cosmetic: head-to-head "proven matchup" verdict now shows the real W/L denominator.
+
+### 5.1.0
+- **New: Profile defeat-strategy bar.** Visiting any player profile (`profiles.php?XID=…`) injects a bar with the target's BSP-predicted total stats, stat ratio vs you, estimated Fair Fight, a threat verdict (High Threat / Prime Respect Target / Easy Farm / Even Match), concrete strategy tips (temp openers, ammo choice, hospital timing, revivable flag, their career defend rate, your head-to-head record from the local attack archive), plus a *Full Strategy* button that opens the dashboard scout pre-filled with the target. Dismissable per profile (✕ hides it until reload). Runs on your cached data — no extra Torn API calls until you open the profile, and it never exposes the API fetcher to the page.
+
+### 5.0.1
+- **Fixed: Ammo & Stock Exchange native panels never appearing** — their renderers called `escapeHtml()` from a scope where it wasn't defined, throwing on every injection attempt. The helper now lives at script scope, and all embed renderers are error-isolated so one failure can't blank the others.
+- **Fixed:** "Recent 100 War Hits" card now counts only `ranked_war` hits (falls back to an all-attacks label when no war hits exist); defend-rate card shows `N/A` instead of a misleading 0% "Pinata" verdict for players with no defends on record.
+- **Fixed:** most-recent-war fallback now sorts wars by start date instead of relying on object key order; removed dead variable.
+- **Security:** removed broad `window.*` exports (raw fetcher, BSP requester, cached API data). Replaced with a single `window.TornWarAdvisor` bridge exposing only read-only getters + `openDashboard()`/`refresh()`. Removed unused `@connect lol-manager.com`.
+- **Privacy:** added Clear Key button; API key now saves on field change only; third-party key usage documented in header + README.
+- **Performance:** background auto-sync throttled to once per 15 minutes; the `document.body` MutationObserver is debounced (400 ms) and each page check is try/catch-isolated.
+- **Robustness:** embed guards rebuild panels whose nodes were wiped by page re-renders; ammo & stocks panels re-check briefly after injection to survive late SPA paints; content-container finder skips hidden containers; items-page match narrowed to `item.php`.
+
+### 5.0.0
+- Initial all-in-one release (dashboard, war scanner, BSP integration, native embeds).
+
+## Known limitations
+
+- Stock panel: the *recommendation order* (ROI tiers) is hard-coded; prices/share-requirements are live after the first Analyze, with labeled estimates as fallback. The stock-ID → acronym map for *your owned* stocks is hard-coded.
+- Education audit matches hard-coded course IDs / perk substrings.
+- The inventory "junk value" is a heuristic estimate (~$25M essentials + rest), not an itemized valuation.
