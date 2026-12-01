@@ -46,6 +46,9 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.4.1
+- **ROI now displayed as annual percentage** (matching TornStats' display): annualized as `(benefit value ÷ block cost) × 52 weeks`, simple non-compounded yield. Rankings are unchanged (annualization is linear); numbers are now directly comparable to community figures — e.g. at current prices FHG computes to ~41%/yr, SYM's tier estimate to ~19%/yr. Both the stocks panel and the dashboard next-buy card show `% / yr`.
+
 ### 5.4.0
 - **Fixed: stocks panel re-recommending owned blocks** (the reported bug). The stock-ID → acronym map was from the *old* pre-2019 stock market and wrong for every benefit stock (claimed SYM=11/FHG=19; real new-market IDs are **SYM=16/FHG=15/PRN=18/MCS=26/HRG=30**). Owned-block detection now resolves IDs against the **live** `torn/?selections=stocks` data (which includes acronyms), with the corrected map only as offline fallback.
 - **TornStats-style ROI rankings.** Benefit-block ROI is now **computed** as weekly benefit value ÷ block cost (requirement × live share price) — the same methodology as tornstats.com/stocks/rankings (login-gated, so replicated with official API data instead of scraping). FHG and PRN are priced from their payout items' market values (FHC/Erotic DVD), MCS from cached energy-can prices; remaining stocks use conservative labeled estimates. Panel and dashboard "next buy" now recommend the highest-ROI block you don't fully own — **partial blocks get a "TOP UP" state** (shares below the requirement no longer count as owned).
