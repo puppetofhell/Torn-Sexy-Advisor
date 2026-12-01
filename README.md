@@ -46,6 +46,12 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.4.0
+- **Fixed: stocks panel re-recommending owned blocks** (the reported bug). The stock-ID → acronym map was from the *old* pre-2019 stock market and wrong for every benefit stock (claimed SYM=11/FHG=19; real new-market IDs are **SYM=16/FHG=15/PRN=18/MCS=26/HRG=30**). Owned-block detection now resolves IDs against the **live** `torn/?selections=stocks` data (which includes acronyms), with the corrected map only as offline fallback.
+- **TornStats-style ROI rankings.** Benefit-block ROI is now **computed** as weekly benefit value ÷ block cost (requirement × live share price) — the same methodology as tornstats.com/stocks/rankings (login-gated, so replicated with official API data instead of scraping). FHG and PRN are priced from their payout items' market values (FHC/Erotic DVD), MCS from cached energy-can prices; remaining stocks use conservative labeled estimates. Panel and dashboard "next buy" now recommend the highest-ROI block you don't fully own — **partial blocks get a "TOP UP" state** (shares below the requirement no longer count as owned).
+- Corrected benefit requirements from the Torn wiki (TCI block is 1,500,000 shares, not 150k); live API `benefit.requirement` overrides.
+- Item market prices are now cached (`twa_cached_item_prices`) so panels compute ROI without re-fetching.
+
 ### 5.3.3
 - **Auto-update support.** `@updateURL`/`@downloadURL` now point at the raw `main`-branch script, so Tampermonkey's updater (periodic checks, *Utilities → Trigger update*, or the script's ⋮ → *Force update*) keeps installs current. Added an **⟳ Update** button next to the dashboard version badge: it fetches the GitHub-hosted script, compares versions, and explains how to update when you're behind (`@connect raw.githubusercontent.com` added for this).
 - Version is now a single `TWA_VERSION` constant (console, badge, update checker, bridge share one source — the header `@version` must still be bumped in lockstep; a 5.3.2 header/body mismatch slipped in earlier and this prevents a repeat).
@@ -85,6 +91,6 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Known limitations
 
-- Stock panel: the *recommendation order* (ROI tiers) is hard-coded; prices/share-requirements are live after the first Analyze, with labeled estimates as fallback. The stock-ID → acronym map for *your owned* stocks is hard-coded.
+- Stock panel: FHG/PRN/MCS ROI is **computed** from live market prices (benefit value ÷ block cost, TornStats methodology); the remaining benefit stocks use conservative tier estimates since their payouts aren't market-priced items (bank interest scales with your balance, education is a flat perk, etc.). Prices/requirements come from `torn/?selections=stocks` after the first Analyze. The stock-ID → acronym fallback map is verified against the new stock market (SYM=16, FHG=15, …); live API data always overrides it.
 - Education audit matches hard-coded course IDs / perk substrings.
 - The inventory "junk value" is a heuristic estimate (~$25M essentials + rest), not an itemized valuation.
