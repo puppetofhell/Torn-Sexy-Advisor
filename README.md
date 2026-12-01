@@ -46,6 +46,13 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.5.2
+- **Critical fix: owned benefits were never detected from real API data.** The Stocks 3.0 API carries your share count in `total_shares` (current) or `shares` (legacy) — and when both are missing, in the `transactions` history. The parser only read `shares`, so real portfolios scanned as empty ("no blocks yet", everything "Unowned", recommendations ignoring what you own). Now uses the same triple fallback as the open-source Torn Stock Advisor.
+- **Liquid cash fixed.** The `money` API selection returns flat fields (`money_onhand`, `vault_amount`, `city_bank{amount,time_left}`, `cayman_bank`) — not a `{wallet, bank}` object. Liquid now counts wallet + personal vault + matured city-bank terms; locked bank investments and Cayman (7-day withdrawal) are correctly excluded.
+- **Benefit type honored.** The API's `benefit.type` is used: *passive* benefits (most $-payout stocks) are binary — a completed block shows no "next buy" instead of a fake doubled price; *active* benefits stack with cumulative shares req×(2^N−1) and exact next-increment costs.
+- **Top-up costs are exact**: a partial block (e.g. SYM 100k/500k) now prices the *remainder* (400k × live price), not the whole block.
+- **Payout timers**: owned blocks show their 7-day dividend timer straight from your position (`payout timer: 3/7d`, "ready!" when collectable).
+
 ### 5.5.1
 - **Critical hotfix: stocks panel not injecting.** The squash-merge of PR #13 landed a broken hybrid of `script.js` on `main` — the header said 5.5.0 but the body kept the old v5.4.1 `buildStockPlan` return line, which referenced `roiCycle` (no longer defined by the new code) → `ReferenceError` on every stocks-page load, so the Stock ROI Advisor panel (and the dashboard's next-buy tag) never rendered. This release ships the byte-identical, harness-verified v5.5.0 implementation with the version bumped so Tampermonkey offers the repair.
 

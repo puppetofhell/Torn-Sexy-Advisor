@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.5.1
+// @version      5.5.2
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.5.1';
+    const TWA_VERSION = '5.5.2';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -422,7 +422,20 @@
                     GM_setValue('twa_cached_merits', JSON.stringify(data.merits || {}));
                     GM_setValue('twa_cached_networth', JSON.stringify(data.networth || {}));
                     GM_setValue('twa_cached_stocks', JSON.stringify(data.stocks || {}));
-                    GM_setValue('twa_cached_money', JSON.stringify(data.money || {}));
+                    // Torn's v1 'money' selection adds FLAT fields to the user
+                    // object (money_onhand, vault_amount, city_bank{amount,
+                    // time_left}, cayman_bank) — there is no data.money object.
+                    // Normalize here; computeLiquidCash() reads this shape (and
+                    // legacy fallbacks) everywhere money is displayed.
+                    GM_setValue('twa_cached_money', JSON.stringify({
+                        onhand: Number(data.money_onhand) || 0,
+                        vault: Number(data.vault_amount) || 0,
+                        cityBankAmount: Number(data.city_bank && data.city_bank.amount) || 0,
+                        cityBankTimeLeft: Number(data.city_bank && data.city_bank.time_left) || 0,
+                        cayman: (typeof data.cayman_bank === 'number') ? data.cayman_bank : (Number(data.cayman_bank && data.cayman_bank.balance) || 0),
+                        wallet: Number(data.money && data.money.wallet) || 0,
+                        bankBalance: Number(data.money && data.money.bank && data.money.bank.balance) || 0
+                    }));
                     GM_setValue('twa_cached_stock_market', JSON.stringify(globalStockMarket));
                     GM_setValue('twa_cached_item_prices', JSON.stringify(globalItemPrices));
                     GM_setValue('twa_cached_battlestats', JSON.stringify(data.battlestats || {
@@ -686,8 +699,7 @@
             const plan = buildStockPlan(d.stocks || {}, globalStockMarket, globalItemPrices);
             const nb = plan.next;
             if (nb && nb.blockCost) {
-                const money = d.money || {};
-                const liquid = Math.max(0, Number(money.wallet) || 0) + Math.max(0, Number((money.bank && money.bank.balance) || 0));
+                const liquid = computeLiquidCash({ onhand: d.money_onhand, vault: d.vault_amount, cityBankAmount: d.city_bank && d.city_bank.amount, cityBankTimeLeft: d.city_bank && d.city_bank.time_left, cayman: d.cayman_bank, wallet: d.money && d.money.wallet, bankBalance: d.money && d.money.bank && d.money.bank.balance });
                 const cost = nb.nextIncrementCost || nb.blockCost;
                 iconEl.innerText = '📈';
                 titleEl.innerHTML = `${nb.acronym} Stock Block${nb.isPartial ? ' (Top-Up)' : ''} — ${nb.benefit.split('(')[0].trim()}`;
@@ -4294,6 +4306,32 @@
         { acronym: 'LSC', name: 'Lucky Shots Casino', benefit: '1x Lottery Voucher every 7 days', perkOnly: true }
     ];
 
+    // ── Liquid cash ─────────────────────────────────────────
+    // Torn's v1 'money' selection adds FLAT fields to the user object
+    // (money_onhand, vault_amount, city_bank{amount, time_left}, cayman_bank);
+    // there is no {wallet, bank:{balance}} object — verified against the
+    // open-source Torn Stock Advisor's live parsing of the same API.
+    function pickMoneyNumber() {
+        for (let i = 0; i < arguments.length; i++) {
+            const n = Number(arguments[i]);
+            if (Number.isFinite(n) && n > 0) return n;
+        }
+        return 0;
+    }
+    function computeLiquidCash(money) {
+        if (!money || typeof money !== 'object') return 0;
+        const onhand = pickMoneyNumber(money.onhand, money.money_onhand, money.wallet);
+        const vault = pickMoneyNumber(money.vault, money.vault_amount);
+        const cityAmount = pickMoneyNumber(money.cityBankAmount, money.city_bank && money.city_bank.amount);
+        const cityTimeLeft = Number(money.cityBankTimeLeft != null ? money.cityBankTimeLeft : (money.city_bank && money.city_bank.time_left)) || 0;
+        const legacyBank = pickMoneyNumber(money.bankBalance, money.bank && money.bank.balance);
+        // Liquid = spendable right now: on-hand cash + personal vault + a
+        // MATURED city-bank investment (time_left 0). Locked city-bank terms
+        // and Cayman (7-day withdrawal delay) are capital but not spendable.
+        const maturedCity = (cityAmount > 0 && cityTimeLeft === 0) ? cityAmount : 0;
+        return onhand + vault + maturedCity + legacyBank;
+    }
+
     function buildStockPlan(userStocks, marketData, itemPrices) {
         const marketById = {};
         const marketByAcronym = {};
@@ -4316,20 +4354,37 @@
             }
         });
 
-        // Owned shares by acronym. User stocks come keyed by numeric stock ID
-        // (plus possible summary keys like "profit"/"total", which are skipped).
+        // Owned positions by acronym. User stocks come keyed by numeric stock
+        // ID (plus possible summary keys like "profit"/"total", which are
+        // skipped). Stocks 3.0 API entries carry 'total_shares' (current) or
+        // 'shares' (legacy) — when both are absent, fall back to summing the
+        // 'transactions' history. This triple fallback mirrors the open-source
+        // Torn Stock Advisor's battle-tested parsing of the same endpoint; a
+        // shares-only parser reads real portfolios as EMPTY ("no blocks yet").
         const sharesByAcronym = {};
-        const addShares = (acr, n) => {
-            if (!acr || !Number(n)) return;
+        const positionsByAcronym = {};
+        const addPosition = (acr, entry) => {
+            if (!acr || !entry || typeof entry !== 'object') return;
+            let txnShares = 0;
+            const txns = entry.transactions;
+            if (txns && typeof txns === 'object') {
+                Object.values(txns).forEach((t) => { txnShares += Number(t && t.shares) || 0; });
+            }
+            const direct = (entry.total_shares != null) ? Number(entry.total_shares)
+                : (entry.shares != null) ? Number(entry.shares)
+                : NaN;
+            const total = (Number.isFinite(direct) && direct > 0) ? direct : (txnShares > 0 ? txnShares : 0);
+            if (!total) return;
             const a = String(acr).toUpperCase();
-            sharesByAcronym[a] = (sharesByAcronym[a] || 0) + Number(n);
+            sharesByAcronym[a] = (sharesByAcronym[a] || 0) + total;
+            if (!positionsByAcronym[a]) positionsByAcronym[a] = entry;
         };
         if (Array.isArray(userStocks)) {
             userStocks.forEach((s) => {
                 if (!s) return;
-                if (s.acronym) addShares(s.acronym, s.shares);
+                if (s.acronym) addPosition(s.acronym, s);
                 else if (s.stock_id !== undefined) {
-                    addShares((marketById[String(s.stock_id)] || {}).acronym || TORN_STOCK_ID_FALLBACK[s.stock_id], s.shares);
+                    addPosition((marketById[String(s.stock_id)] || {}).acronym || TORN_STOCK_ID_FALLBACK[s.stock_id], s);
                 }
             });
         } else if (userStocks && typeof userStocks === 'object') {
@@ -4339,7 +4394,7 @@
                     || (marketById[k] || {}).acronym
                     || (marketById[String(s.stock_id)] || {}).acronym
                     || TORN_STOCK_ID_FALLBACK[s.stock_id] || TORN_STOCK_ID_FALLBACK[k];
-                addShares(acr, s.shares);
+                addPosition(acr, s);
             });
         }
 
@@ -4349,6 +4404,11 @@
             const req = (live && live.benefit && Number(live.benefit.requirement) > 0) ? Number(live.benefit.requirement)
                 : (TORN_BENEFIT_REQUIREMENTS[st.acronym] || 0);
             const blockCost = (price > 0 && req > 0) ? Math.round(req * price) : null;
+            const posEntry = positionsByAcronym[st.acronym] || null;
+            // 'active' benefits stack in doubling increments; 'passive' ones are
+            // binary — one block, extra shares earn nothing (API field
+            // benefit.type, Torn wiki).
+            const benefitType = (live && live.benefit && live.benefit.type === 'active') ? 'active' : 'passive';
             const ownedShares = sharesByAcronym[st.acronym] || 0;
             const isOwned = req > 0 && ownedShares >= req;
             const isPartial = !isOwned && ownedShares > 0 && req > 0;
@@ -4371,10 +4431,35 @@
             let roiAnnual = (blockCost && annualValue) ? annualValue / blockCost : (TORN_STOCK_FALLBACK_ANNUAL_ROI[st.acronym] || null);
             if (roiSource === 'est.' && !TORN_STOCK_FALLBACK_ANNUAL_ROI[st.acronym]) roiSource = 'perk';
             const roiCycle = roiAnnual ? roiAnnual / 52 : null;
-            const incrementsOwned = (req > 0 && ownedShares >= req) ? Math.floor(ownedShares / req) : 0;
-            // Successive benefit blocks cost double each time (Torn wiki).
-            const nextIncrementCost = blockCost && incrementsOwned > 0 ? blockCost * Math.pow(2, incrementsOwned) : blockCost;
-            return Object.assign({}, st, { req, price, blockCost, isLive: price > 0, ownedShares, isOwned, isPartial, incrementsOwned, nextIncrementCost, annualValue, roiCycle, roiAnnual, roiSource });
+            // Benefit stacking: for 'active' benefits the cumulative shares of N
+            // blocks = req × (2^N − 1), so bbCount = floor(log2(shares/req + 1));
+            // 'passive' benefits are binary (one block max).
+            let incrementsOwned = 0;
+            let sharesAboveBlock = 0;
+            if (req > 0 && ownedShares >= req) {
+                incrementsOwned = benefitType === 'active' ? Math.floor(Math.log2(ownedShares / req + 1)) : 1;
+                const cumulative = req * (Math.pow(2, incrementsOwned) - 1);
+                sharesAboveBlock = Math.max(0, ownedShares - cumulative);
+            }
+            // Next spend: the top-up REMAINDER for a partial block; the doubled
+            // next increment for a stackable (active) owned block, minus shares
+            // already banked toward it; nothing for a completed passive block
+            // (extra shares earn nothing — don't advertise a next buy).
+            let nextIncrementCost = null;
+            if (blockCost && !isOwned && isPartial) {
+                nextIncrementCost = Math.round((req - ownedShares) * price) || blockCost;
+            } else if (blockCost && isOwned && benefitType === 'active' && price > 0) {
+                const sharesToNext = req * Math.pow(2, incrementsOwned) - sharesAboveBlock;
+                nextIncrementCost = Math.round(sharesToNext * price) || null;
+            } else if (blockCost) {
+                nextIncrementCost = blockCost;
+            }
+            // 7-day dividend timer straight from the user's position entry
+            // (Stocks 3.0 user stocks carry dividend: {ready, progress, frequency}).
+            const div = posEntry && posEntry.dividend ? posEntry.dividend : null;
+            const dividendReady = div ? (Number(div.ready) || 0) : 0;
+            const dividendProgress = div ? `${Number(div.progress) || 0}/${Number(div.frequency) || 7}d` : null;
+            return Object.assign({}, st, { req, price, blockCost, isLive: price > 0, ownedShares, isOwned, isPartial, benefitType, incrementsOwned, sharesAboveBlock, nextIncrementCost, dividendReady, dividendProgress, annualValue, roiCycle, roiAnnual, roiSource });
         });
 
         // Perk stocks (no honest ROI) sort last, below everything ranked.
@@ -4948,15 +5033,15 @@
             // you have (wallet + bank balance), and whether the next-best block
             // is actually affordable right now.
             const money = getStoredData('twa_cached_money', {});
-            const liquid = Math.max(0, (Number(money.wallet) || 0)) + Math.max(0, Number((money.bank && money.bank.balance) || 0));
+            const liquid = computeLiquidCash(money);
             const ownedBlocks = stockStatusList.filter(s => s.isOwned);
             const holdings = stockStatusList.filter(s => s.ownedShares > 0);
             const investedValue = holdings.reduce((sum, s) => sum + s.ownedShares * (s.price || 0), 0);
             const holdingsLabel = holdings.length
                 ? holdings.map(s => s.isOwned
-                    ? `${s.acronym}${s.incrementsOwned > 1 ? '×' + s.incrementsOwned : ''} ✓`
+                    ? `${s.acronym}${s.incrementsOwned > 1 ? '×' + s.incrementsOwned : ''} ✓${s.dividendReady ? '★' : ''}`
                     : `${s.acronym} (${(s.ownedShares / 1000).toFixed(0)}k/${(s.req / 1000).toFixed(0)}k sh)`).join(', ')
-                : 'no blocks yet';
+                : 'no blocks yet (run Analyze)';
             const portfolioSummary = `Portfolio: ${holdingsLabel}${investedValue ? ' • ~$' + (investedValue / 1e6).toFixed(0) + 'M held' : ''} • $${(liquid / 1e6).toFixed(0)}M liquid`;
 
             // Recommend the highest-ROI block you don't own, with affordability.
@@ -5043,7 +5128,7 @@
                                             Cost: ${s.blockCost ? `<strong>$${(s.blockCost / 1e6).toFixed(0)}M</strong> <span style="color:${s.isLive ? '#4caf50;' : '#888;'};">(${s.isLive ? 'live' : 'est.'})</span>` : '<strong>N/A</strong> <span style="color:#888;">(run Analyze)</span>'} (${s.req ? s.req.toLocaleString('en-US') : '?'} sh${ownedNote}) • ROI: <strong style="color:var(--accent-green, #4caf50);">${s.roiAnnual ? (s.roiAnnual * 100).toFixed(2) + '% / yr' : '—'}</strong> <span style="color:${s.roiSource === 'computed' ? '#4caf50;' : '#888;'};">(${s.roiSource})</span>
                                         </div>
                                         <div style="font-size:10px; color:#aaa; margin-top:2px; line-height:1.3;">
-                                            Benefit: ${escapeHtml(s.benefit)}${s.valueNote ? ` <span style="color:#777;">[${escapeHtml(s.valueNote)}]</span>` : ''}${s.isOwned && s.incrementsOwned > 0 && s.nextIncrementCost ? ` • next block (×${s.incrementsOwned + 1}): <strong>$${(s.nextIncrementCost / 1e6).toFixed(0)}M</strong>` : ''}
+                                            ${s.isOwned ? `<span style="color:var(--accent-green, #4caf50); font-weight:bold;">Benefit ACTIVE</span>${s.benefitType === 'active' ? ' <span style="color:#888;">(stackable)</span>' : ' <span style="color:#888;">(passive — extra shares don&rsquo;t stack)</span>'}${s.dividendProgress ? ` • payout timer: <strong>${s.dividendProgress}</strong>${s.dividendReady ? ' — <strong style="color:#4caf50;">ready!</strong>' : ''}` : ''} • ` : ''}Benefit: ${escapeHtml(s.benefit)}${s.valueNote ? ` <span style="color:#777;">[${escapeHtml(s.valueNote)}]</span>` : ''}${s.isOwned && s.incrementsOwned > 0 && s.nextIncrementCost ? ` • next block (×${s.incrementsOwned + 1}): <strong>$${(s.nextIncrementCost / 1e6).toFixed(0)}M</strong>` : ''}${s.isPartial && s.nextIncrementCost ? ` • top-up cost: <strong style="color:#ffb74d;">$${(s.nextIncrementCost / 1e6).toFixed(1)}M</strong>` : ''}
                                         </div>
                                     </div>
                                 `;
