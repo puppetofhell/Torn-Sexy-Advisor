@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.5.4
+// @version      5.5.5
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.5.4';
+    const TWA_VERSION = '5.5.5';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -386,7 +386,7 @@
             const v1Url = `https://api.torn.com/user/?selections=profile,battlestats,personalstats,weaponexp,merits,perks,attacks,education,networth,bars,cooldowns,refills,travel,workstats,properties,missions,stocks,money&key=${key}`;
             const v2EquipUrl = `https://api.torn.com/v2/user/equipment?key=${key}`;
             const histXanUrl = `https://api.torn.com/user/?selections=personalstats&timestamp=${thirtyDaysAgo}&stat=xantaken&key=${key}`;
-            const marketItemsUrl = `https://api.torn.com/torn/530,532,533,553,554,555,985,986,987,367,206,366,197,330,331,329,106?selections=items&key=${key}`;
+            const marketItemsUrl = `https://api.torn.com/torn/530,532,533,553,554,555,985,986,987,367,206,366,197,330,331,329,106,364,365,368,369,370,817,818?selections=items&key=${key}`;
             // Live stock market: per-share prices + benefit share requirements,
             // so the stocks panel recommends real block costs instead of guesses.
             const stockMarketUrl = `https://api.torn.com/torn/?selections=stocks&key=${key}`;
@@ -4281,9 +4281,9 @@
     // than guessed.
     // =========================================================================
     const TORN_STOCK_ID_FALLBACK = {
-        2: 'TCI', 3: 'SYS', 4: 'LAG', 5: 'IOU', 6: 'GRN', 7: 'TCHS', 8: 'YAZ',
+        2: 'TCI', 3: 'SYS', 4: 'LAG', 5: 'IOU', 6: 'GRN', 7: 'THS', 8: 'YAZ',
         9: 'TCT', 10: 'CNC', 11: 'MSG', 12: 'TMI', 13: 'TCP', 14: 'IIL',
-        15: 'FHG', 16: 'SYM', 17: 'LSC', 18: 'PRN', 19: 'EWM', 20: 'TCB',
+        15: 'FHG', 16: 'SYM', 17: 'LSC', 18: 'PRN', 19: 'EWM', 20: 'TSB',
         21: 'MUN', 22: 'WSU', 23: 'IST', 24: 'BAG', 25: 'EVL', 26: 'MCS',
         27: 'WLT', 28: 'TNG', 29: 'TNE', 30: 'HRG', 31: 'TGP', 32: 'ASS', 35: 'PTS'
     };
@@ -4296,7 +4296,8 @@
         MCS: 350000, EVL: 100000, IST: 100000, TCT: 100000,
         PRN: 1000000, ASS: 1000000, MUN: 5000000, PTS: 10000000,
         HRG: 10000000, GRN: 500000, IOU: 3000000, TMI: 6000000,
-        CNC: 7500000, TSB: 3000000
+        CNC: 7500000, TSB: 3000000, EWM: 1000000, THS: 150000,
+        LAG: 750000, TCC: 7500000
     };
 
     // Offline fallback (%/yr) used ONLY before the first Analyze (no live
@@ -4317,24 +4318,28 @@
     //    bank/education/candy usage, so no honest single ROI exists — shown
     //    unranked as perks instead of fake percentages.
     const TORN_STOCK_BENEFITS = [
-        { acronym: 'MCS', name: 'Mc Smoogle Corporation', benefit: '+100 Energy every 7 days (accelerates training; caps at 10 blocks)', computed: 'energy' },
+        { acronym: 'MCS', name: 'Mc Smoogle Corporation', benefit: '+100 Energy every 7 days (accelerates training; caps at 10 blocks; valued via cheapest energy can, assumes Voracity +50%)', computed: 'energy' },
         { acronym: 'FHG', name: 'Feathery Hotels Group', benefit: '1x Feathery Hotel Coupon (FHC) every 7 days', computed: 367 },
-        { acronym: 'SYM', name: 'Symbiotic Ltd.', benefit: '1x Drug Pack every 7 days (Xanax/Speed/Ecstasy)', annualValue: 100000000, valueNote: '≈$2M/wk drug-pack value (community)' },
+        { acronym: 'SYM', name: 'Symbiotic Ltd.', benefit: '1x Drug Pack every 7 days (10x Xanax or 10x Vicodin)', computed: 370, annualValue: 225422019, valueNote: 'fallback est.; live Drug Pack price used after Analyze' },
         { acronym: 'PRN', name: 'Performance Ribaldry', benefit: '1x Erotic DVD every 7 days', computed: 366 },
         { acronym: 'TSB', name: 'Torn & Shanghai Banking', benefit: '$50,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 50000000 },
-        { acronym: 'HRG', name: 'Home Retail Group', benefit: '1x Random Property every 31 days (equal 1/13 chance: Trailer → Private Island)', annualValue: 713611229, valueNote: 'E≈$60.6M/payout = wiki estate prices ÷ 13 (≈75% if sold back to agents)' },
+        { acronym: 'HRG', name: 'Home Retail Group', benefit: '1x Random Property every 31 days (equal 1/13 chance: Trailer → Private Island)', annualValue: 535207398, valueNote: 'E[wiki estate prices]×0.75 resale ÷13 ≈ $45.4M per 31d payout' },
+        { acronym: 'THS', name: 'Torn City Health Service', benefit: '1x Box of Medical Supplies every 7 days', computed: 365 },
         { acronym: 'CNC', name: 'Crude & Co', benefit: '$80,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 80000000 },
         { acronym: 'GRN', name: 'Grain', benefit: '$4,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 4000000 },
         { acronym: 'TMI', name: 'TC Music Industries', benefit: '$25,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 25000000 },
+        { acronym: 'EWM', name: 'Eaglewood Mercenary', benefit: '1x Box of Grenades every 7 days', computed: 364 },
         { acronym: 'IOU', name: 'Insured On Us', benefit: '$12,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 12000000 },
         { acronym: 'TCT', name: 'The Torn City Times', benefit: '$1,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 1000000 },
-        { acronym: 'MUN', name: 'Munster Beverage Corp.', benefit: '1x Six Pack of Energy Drink every 7 days', annualValue: 70000000, valueNote: '≈$1.3M/wk pack value (community, conservative)' },
-        { acronym: 'ASS', name: 'Alcoholics Synonymous', benefit: '1x Six-Pack of Alcohol every 7 days', annualValue: 45170684, valueNote: '≈$868k/wk six-pack value (community)' },
+        { acronym: 'MUN', name: 'Munster Beverage Corp.', benefit: '1x Six Pack of Energy Drink every 7 days', computed: 818, annualValue: 708852161, valueNote: 'fallback est.; live six-pack price used after Analyze' },
+        { acronym: 'LSC', name: 'Lucky Shots Casino', benefit: '1x Lottery Voucher every 7 days', computed: 369, annualValue: 50685516, valueNote: 'valued at live voucher market price' },
+        { acronym: 'TCC', name: 'Torn City Clothing', benefit: '1x Clothing Cache every 31 days', annualValue: 53869716, valueNote: 'cache value (community/FFScouter-derived; not live-priced)' },
+        { acronym: 'ASS', name: 'Alcoholics Synonymous', benefit: '1x Six Pack of Alcohol every 7 days', computed: 817, annualValue: 36628584, valueNote: 'fallback est.; live six-pack price used after Analyze' },
         { acronym: 'PTS', name: 'PointLess', benefit: '100 Points every 7 days', computed: 'points', annualValue: 500000000, valueNote: 'fallback ≈$9.6M/wk @ ~$96k/point (community)' },
         { acronym: 'TCI', name: 'Torn City Investments', benefit: '+10% Bank Interest — worth 10% of YOUR bank interest/yr (max-bank ≈ $4.8M/yr)', perkOnly: true },
         { acronym: 'EVL', name: 'Evil Ducks Candy Corp', benefit: '1000 Happy every 7 days (random)', perkOnly: true },
         { acronym: 'IST', name: 'International School TC', benefit: 'All education courses free (constant)', perkOnly: true },
-        { acronym: 'LSC', name: 'Lucky Shots Casino', benefit: '1x Lottery Voucher every 7 days', perkOnly: true }
+        { acronym: 'LAG', name: 'Legal Authorities Group', benefit: '1x Lawyer Business Card every 7 days', computed: 368 }
     ];
 
     // ── Liquid cash ─────────────────────────────────────────
@@ -5132,7 +5137,7 @@
                     <!-- Collapsible Stock Recommendations -->
                     <div id="twa-native-stocks-details" style="display: ${isExpanded ? 'block' : 'none'}; padding: 8px 10px; border-top: 1px solid #2a2a35; background: #17171d;">
                         <div style="background:rgba(255,153,0,0.08); border-left:3px solid #ff9900; padding:6px 8px; border-radius:3px; margin-bottom:8px; font-size:11px; color:#eee;">
-                            <strong>🎯 ROI Rankings:</strong> Stocks are ranked by <strong>annualized ROI = (benefit value ÷ block cost) × 52 weeks</strong> — TornStats-style methodology, computed from live official-API prices. <strong>"computed"</strong> = benefit priced from live market data (item payouts, energy cans) or exact documented cash dividends; <strong>"value est."</strong> = researched benefit value ÷ live block cost (SYM ≈$2M/wk drug packs; HRG = expected value of a random property, wiki 1/13 Trailer→Private Island, E≈$60.6M per 31-day payout). <strong>PERK</strong> stocks (TCI bank interest, IST education…) depend on your own usage, so they're listed unranked instead of getting fake percentages. Recommendations factor in your owned blocks AND your liquid cash (wallet + bank) — each extra block costs double.
+                            <strong>🎯 ROI Rankings:</strong> Stocks are ranked by <strong>annualized ROI = (benefit value ÷ block cost) × 52 weeks</strong> — TornStats-style methodology, computed from live official-API prices. <strong>"computed"</strong> = benefit priced from live official-API data (item payouts: FHC/Drug Pack/six-packs/vouchers, energy cans, points market; or exact documented cash dividends); <strong>"value est."</strong> = researched value ÷ live block cost (HRG = expected value of a random property, wiki 1/13 Trailer→Private Island, ×0.75 estate-resale haircut ≈ $45.4M per 31-day payout — same methodology as FFScouter's investment-returns table). <strong>PERK</strong> stocks (TCI bank interest, IST education…) depend on your own usage, so they're listed unranked instead of getting fake percentages. Recommendations factor in your owned blocks AND your liquid cash (wallet + bank) — each extra block costs double.
                         </div>
 
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px;">
