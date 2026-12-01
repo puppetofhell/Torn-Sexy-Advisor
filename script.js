@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://github.com/tdup-torn/userscripts
-// @version      5.3.0
+// @version      5.3.1
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -23,7 +23,7 @@
 (function() {
     'use strict';
 
-    console.log('[TornWarAdvisor] Initializing All-in-One UserScript v5.3.0...');
+    console.log('[TornWarAdvisor] Initializing All-in-One UserScript v5.3.1...');
 
     // Sanitize untrusted strings to prevent XSS.
     // NOTE: this lives at script scope ON PURPOSE — the native Torn-page embeds
@@ -96,7 +96,7 @@
         // Header bar with Close button
         const topBar = document.createElement('div');
         topBar.setAttribute('style', 'padding: 12px 20px; background: #18181d; border-bottom: 1px solid #2e2e38; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; box-sizing: border-box;');
-        topBar.innerHTML = '<div style="display:flex; align-items:center; gap:10px;"><span style="font-size:18px; font-weight:bold; color:#ff9900;">⚔️ Torn War & Combat Advisor</span><span style="font-size:11px; background:#222; border:1px solid #444; border-radius:12px; padding:2px 8px; color:#aaa;">v5.3.0</span></div><button id="twa-close-btn" style="background: transparent; border: none; color: #aaa; font-size: 26px; font-weight: bold; cursor: pointer; line-height: 1; padding: 4px 8px;">&times;</button>';
+        topBar.innerHTML = '<div style="display:flex; align-items:center; gap:10px;"><span style="font-size:18px; font-weight:bold; color:#ff9900;">⚔️ Torn War & Combat Advisor</span><span style="font-size:11px; background:#222; border:1px solid #444; border-radius:12px; padding:2px 8px; color:#aaa;">v5.3.1</span></div><button id="twa-close-btn" style="background: transparent; border: none; color: #aaa; font-size: 26px; font-weight: bold; cursor: pointer; line-height: 1; padding: 4px 8px;">&times;</button>';
 
         const scrollContent = document.createElement('div');
         scrollContent.id = 'twa-scroll-content';
@@ -3857,7 +3857,7 @@
         // exported: page scripts must not be able to spend the user's API key
         // or reach for the whole fetch pipeline via window.
         window.TornWarAdvisor = Object.freeze({
-            version: '5.3.0',
+            version: '5.3.1',
             getPlayerData: () => globalPlayerData,
             getEquipment: () => globalEquipment,
             getStocks: () => (globalPlayerData && globalPlayerData.stocks ? globalPlayerData.stocks : {}),
@@ -4315,7 +4315,9 @@
 
     function checkAndInjectMeritsAdvisor() {
         const href = window.location.href.toLowerCase();
-        if (!href.includes('merits') && !href.includes('awards')) return;
+        // Merits live on awards.php (#merits tab); merit resets/purchases on
+        // points.php — the audit is most useful in both places.
+        if (!href.includes('merits') && !href.includes('awards') && !href.includes('points.php')) return;
         const existing = document.getElementById('twa-native-merits-advisor');
         if (existing) {
             if (existing.isConnected) return;
@@ -4519,9 +4521,10 @@
 
     function checkAndInjectInventoryCleaner() {
         const href = window.location.href.toLowerCase();
-        // Match item.php only: a bare '/item' check over-matched other pages
-        // (itemuse, itemslog, any URL/query containing "item").
-        if (!href.includes('item.php')) return;
+        // Inventory page: Torn uses item.php / items.php depending on layout —
+        // match both. (The v5.0.1 'item.php'-only check silently broke the
+        // panel on the plural URL.)
+        if (!/\/items?\.php/.test(href)) return;
         const existing = document.getElementById('twa-native-inventory-cleaner');
         if (existing) {
             if (existing.isConnected) return;
@@ -4955,7 +4958,7 @@
             try {
                 fn();
             } catch (err) {
-                console.error('[TornWarAdvisor] Embed check failed:', err);
+                console.error('[TornWarAdvisor] Embed check failed (' + (fn.name || 'anonymous') + '):', err);
             }
         });
         // Profile strategy bar (registered from inside initAdvisorLogic).
