@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.5.3
+// @version      5.5.4
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.5.3';
+    const TWA_VERSION = '5.5.4';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -327,6 +327,7 @@
     let globalRecentXan = null;
     let globalItemPrices = {};
     let globalStockMarket = {};
+    let globalPointPrice = 0;
     let globalBarsData = {};
     let globalCooldownsData = {};
     let globalRefillsData = {};
@@ -389,13 +390,17 @@
             // Live stock market: per-share prices + benefit share requirements,
             // so the stocks panel recommends real block costs instead of guesses.
             const stockMarketUrl = `https://api.torn.com/torn/?selections=stocks&key=${key}`;
+            // Live points market (lowest listing per point) — prices PTS's
+            // 100-point weekly payout exactly instead of a baked estimate.
+            const pointsMarketUrl = `https://api.torn.com/market/?selections=pointsmarket&key=${key}`;
 
-            const [data, equipData, histData, marketItemsData, stockMarketData] = await Promise.all([
+            const [data, equipData, histData, marketItemsData, stockMarketData, pointsMarketData] = await Promise.all([
                 fetchWithFallback(v1Url),
                 fetchWithFallback(v2EquipUrl).catch(() => ({ equipment: [] })),
                 fetchWithFallback(histXanUrl).catch(() => ({ personalstats: {} })),
                 fetchWithFallback(marketItemsUrl).catch(() => ({ items: {} })),
-                fetchWithFallback(stockMarketUrl).catch(() => ({ stocks: {} }))
+                fetchWithFallback(stockMarketUrl).catch(() => ({ stocks: {} })),
+                fetchWithFallback(pointsMarketUrl).catch(() => null)
             ]);
 
             if (data.error) {
@@ -408,6 +413,23 @@
             globalEquipment = equipData.equipment || [];
             globalItemPrices = marketItemsData.items || {};
             globalStockMarket = stockMarketData.stocks || {};
+            // Lowest live price per point from the points market listings
+            // (each listing = {price, quantity} bundle; divide to price/point,
+            // keep the cheapest, sanity-banded so a malformed response can
+            // never produce an absurd ROI).
+            globalPointPrice = (() => {
+                const listings = (pointsMarketData && Array.isArray(pointsMarketData.pointsmarket)) ? pointsMarketData.pointsmarket : [];
+                let best = 0;
+                listings.forEach((l) => {
+                    const q = Number(l && l.quantity) || 0;
+                    const p = Number(l && l.price) || 0;
+                    if (p > 0 && q > 0) {
+                        const per = p / q;
+                        if ((!best || per < best) && per >= 5000 && per <= 1000000) best = per;
+                    }
+                });
+                return best;
+            })();
             globalBarsData = data.bars || {};
             globalCooldownsData = data.cooldowns || {};
             globalRefillsData = data.refills || {};
@@ -438,6 +460,7 @@
                     }));
                     GM_setValue('twa_cached_stock_market', JSON.stringify(globalStockMarket));
                     GM_setValue('twa_cached_item_prices', JSON.stringify(globalItemPrices));
+                    GM_setValue('twa_cached_point_price', JSON.stringify(globalPointPrice));
                     GM_setValue('twa_cached_battlestats', JSON.stringify(data.battlestats || {
                         strength: data.strength || 0,
                         defense: data.defense || 0,
@@ -696,7 +719,7 @@
         // (buildStockPlan). Previously this hard-recommended SYM even when the
         // player already owned it.
         {
-            const plan = buildStockPlan(d.stocks || {}, globalStockMarket, globalItemPrices);
+            const plan = buildStockPlan(d.stocks || {}, globalStockMarket, globalItemPrices, globalPointPrice);
             const nb = plan.next;
             if (nb && nb.blockCost) {
                 const liquid = computeLiquidCash({ onhand: d.money_onhand, vault: d.vault_amount, cityBankAmount: d.city_bank && d.city_bank.amount, cityBankTimeLeft: d.city_bank && d.city_bank.time_left, cayman: d.cayman_bank, wallet: d.money && d.money.wallet, bankBalance: d.money && d.money.bank && d.money.bank.balance });
@@ -4307,7 +4330,7 @@
         { acronym: 'TCT', name: 'The Torn City Times', benefit: '$1,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 1000000 },
         { acronym: 'MUN', name: 'Munster Beverage Corp.', benefit: '1x Six Pack of Energy Drink every 7 days', annualValue: 70000000, valueNote: '≈$1.3M/wk pack value (community, conservative)' },
         { acronym: 'ASS', name: 'Alcoholics Synonymous', benefit: '1x Six-Pack of Alcohol every 7 days', annualValue: 45170684, valueNote: '≈$868k/wk six-pack value (community)' },
-        { acronym: 'PTS', name: 'PointLess', benefit: '100 Points every 7 days', annualValue: 500000000, valueNote: '≈$9.6M/wk @ ~$96k/point (community)' },
+        { acronym: 'PTS', name: 'PointLess', benefit: '100 Points every 7 days', computed: 'points', annualValue: 500000000, valueNote: 'fallback ≈$9.6M/wk @ ~$96k/point (community)' },
         { acronym: 'TCI', name: 'Torn City Investments', benefit: '+10% Bank Interest — worth 10% of YOUR bank interest/yr (max-bank ≈ $4.8M/yr)', perkOnly: true },
         { acronym: 'EVL', name: 'Evil Ducks Candy Corp', benefit: '1000 Happy every 7 days (random)', perkOnly: true },
         { acronym: 'IST', name: 'International School TC', benefit: 'All education courses free (constant)', perkOnly: true },
@@ -4340,7 +4363,7 @@
         return onhand + vault + maturedCity + legacyBank;
     }
 
-    function buildStockPlan(userStocks, marketData, itemPrices) {
+    function buildStockPlan(userStocks, marketData, itemPrices, pointPrice) {
         const marketById = {};
         const marketByAcronym = {};
         Object.entries(marketData || {}).forEach(([id, s]) => {
@@ -4433,6 +4456,11 @@
                     const freq = (live && live.benefit && Number(live.benefit.frequency) > 0) ? Number(live.benefit.frequency) : 31;
                     annualValue = st.cashPerCycle * (365 / freq);
                     roiSource = 'computed';
+                } else if (st.computed === 'points') {
+                    // PTS pays 100 points/week — price them at the live
+                    // points-market rate when available.
+                    const pp = Number(pointPrice) || 0;
+                    if (pp > 0) { annualValue = 100 * pp * 52; roiSource = 'computed'; }
                 } else if (Number(st.computed) > 0) {   // benefit item ID (FHC 367, EDVD 366 — verified)
                     const v = priceOf(Number(st.computed));
                     if (v) { annualValue = v * 52; roiSource = 'computed'; }
@@ -5041,7 +5069,7 @@
             const marketData = (runtimeMarket && Object.keys(runtimeMarket).length) ? runtimeMarket : getStoredData('twa_cached_stock_market', {});
 
             const itemPrices = getStoredData('twa_cached_item_prices', {});
-            const plan = buildStockPlan(stocksData, marketData, itemPrices);
+            const plan = buildStockPlan(stocksData, marketData, itemPrices, getStoredData('twa_cached_point_price', 0));
             const stockStatusList = plan.rows;
 
             // PORTFOLIO ANALYSIS: what you own, what it cost, what liquid cash

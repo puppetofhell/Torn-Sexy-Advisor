@@ -46,6 +46,9 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.5.4
+- **PTS now computes from the LIVE points market.** The official API exposes `market/?selections=pointsmarket` — the script now pulls the cheapest listing (price ÷ quantity, sanity-banded $5k–$1M/pt) on Analyze and prices PointLess's 100-points/week payout exactly, labeled **computed**. Example: 100 pts × $45k × 52 = $234M/yr ÷ a $767M block = **30.51%/yr** (was a static $500M/yr community estimate that could read as high as ~65% at cheap block prices). Falls back to the labeled estimate only before the first Analyze.
+
 ### 5.5.3
 - **HRG ROI corrected** (user caught it: showed ~7%, TornStats shows ~22%). The old baked value assumed a *weekly* payout on a *3M-share* block with a stale $200M/yr figure. The current wiki documents HRG as **10M shares, Active, every 31 days, 1× random property with an equal 1/13 chance of each property from Trailer ($5k) to Private Island ($500M)** — expected value ≈ **$60.6M/payout** at estate-agent prices (sum $787.9M ÷ 13), i.e. **≈$713.6M/yr** ÷ live block cost ≈ **25%/yr** at HRG ≈ $285.7/share (TornStats' ~22% likely includes an upkeep/liquidation haircut; the assumption is now printed on the row).
 - **Exact-cash dividend stocks added** (no estimation needed — wiki-documented cash payouts, annualized by the *live* API cycle length, labeled "computed"): **TSB** $50M/31d, **CNC** $80M/31d, **TMI** $25M/31d, **IOU** $12M/31d, **GRN** $4M/31d; **TCT** converted from estimate to exact cash ($1M/31d).
