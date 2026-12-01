@@ -46,6 +46,12 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.5.3
+- **HRG ROI corrected** (user caught it: showed ~7%, TornStats shows ~22%). The old baked value assumed a *weekly* payout on a *3M-share* block with a stale $200M/yr figure. The current wiki documents HRG as **10M shares, Active, every 31 days, 1× random property with an equal 1/13 chance of each property from Trailer ($5k) to Private Island ($500M)** — expected value ≈ **$60.6M/payout** at estate-agent prices (sum $787.9M ÷ 13), i.e. **≈$713.6M/yr** ÷ live block cost ≈ **25%/yr** at HRG ≈ $285.7/share (TornStats' ~22% likely includes an upkeep/liquidation haircut; the assumption is now printed on the row).
+- **Exact-cash dividend stocks added** (no estimation needed — wiki-documented cash payouts, annualized by the *live* API cycle length, labeled "computed"): **TSB** $50M/31d, **CNC** $80M/31d, **TMI** $25M/31d, **IOU** $12M/31d, **GRN** $4M/31d; **TCT** converted from estimate to exact cash ($1M/31d).
+- **Requirement fallbacks re-verified against the current wiki** (HRG 10M — was wrongly 3M; added PRN 1M, ASS 1M, MUN 5M, PTS 10M + the new stocks). MUN corrected to "1× Six Pack of Energy Drink / 7 days" (was "1 can"); MCS benefit notes its 10-block cap; PTS value note now states its $/point assumption.
+- Answering the standing question: **no 3rd-party data is pulled at runtime** — prices, requirements, benefit types and cycle lengths come from the *official* Torn API; only the dollar *value* of non-cash payouts (drug packs, properties, points) is researched data, and every row prints which kind it is.
+
 ### 5.5.2
 - **Critical fix: owned benefits were never detected from real API data.** The Stocks 3.0 API carries your share count in `total_shares` (current) or `shares` (legacy) — and when both are missing, in the `transactions` history. The parser only read `shares`, so real portfolios scanned as empty ("no blocks yet", everything "Unowned", recommendations ignoring what you own). Now uses the same triple fallback as the open-source Torn Stock Advisor.
 - **Liquid cash fixed.** The `money` API selection returns flat fields (`money_onhand`, `vault_amount`, `city_bank{amount,time_left}`, `cayman_bank`) — not a `{wallet, bank}` object. Liquid now counts wallet + personal vault + matured city-bank terms; locked bank investments and Cayman (7-day withdrawal) are correctly excluded.
