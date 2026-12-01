@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
-// @namespace    https://github.com/tdup-torn/userscripts
+// @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
 // @version      5.4.0
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
