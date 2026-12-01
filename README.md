@@ -26,8 +26,8 @@ A single-file Tampermonkey userscript for [Torn City](https://www.torn.com): an 
 | **Player profiles** (`profiles.php?XID=…`) | **Defeat-strategy bar** — BSP-predicted stats, stat ratio vs you, Fair Fight, threat verdict, concrete attack plan (temps/ammo/timing), head-to-head record, and a *Full Strategy* button that opens the dashboard scout |
 | Item Mods (`sid=itemsMods`) | Weapon-mod tier recommendations for your selected build |
 | Ammo locker (`sid=ammo`) | Per-weapon special-ammo matcher |
-| Merits (`merits.php`) | Wasted-merit audit & reinvest plan |
-| Items (`item.php`) | Inventory junk-cleaner / liquidation estimate |
+| Merits (`awards.php#merits`) & Points building (`points.php`) | Wasted-merit audit & reinvest plan |
+| Items (`item.php` / `items.php`) | Inventory junk-cleaner / liquidation estimate |
 | Stock Exchange (`stockexchange.php`) | Dividend-block ROI roadmap (SYM → TCI → FHG → MCS) |
 
 Panels read cached data (written when you run **Analyze Combat Profile**), so run an analysis at least once for the ammo/merits/stocks panels to show live values.
@@ -37,6 +37,12 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 `FF = 1 + 8/3 · (BSS_defender / BSS_attacker)` clamped to 1–3, where `BSS = √str + √def + √spd + √dex`. When only a target's total is known, the script assumes a balanced spread (`BSS = 2·√total`).
 
 ## Changelog
+
+### 5.3.1
+- **Fixed: Inventory Cleaner panel never appearing** — the v5.0.1 URL check required `item.php` while Torn's inventory page uses `item.php`/`items.php`; now matches both via `/\/items?\.php/`.
+- Merits panel now also injects on the Points building (`points.php`, where merit resets/purchases happen) in addition to `awards.php#merits`.
+- Embed errors now log the failing check's name for easier diagnosis.
+- *Note:* if the ammo/stocks panels still don't appear, make sure your installed copy is v5.3.1 (the dashboard header badge shows the version) — the v5.0.0 original had a scope bug that crashed exactly those two panels on injection.
 
 ### 5.3.0
 - **Live stock prices.** Analyze now also fetches `torn/?selections=stocks` (one extra API call, cached with the rest). The Stock Exchange panel and the dashboard's "next buy" recommendation compute real block costs (benefit share requirement × current price) instead of hard-coded estimates; rows are labeled **(live)** vs **(est.)** so you always know which numbers are real. Live data also supplies the true share requirement per benefit block.
