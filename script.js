@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.3
+// @version      5.6.4
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.3';
+    const TWA_VERSION = '5.6.4';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -5348,7 +5348,34 @@
         res.dexPct = sum(totals.dex);
         return res;
     }
+    // Live self-fetch for the gym panel: bars + perks + gym (+battlestats
+    // refresh) in ONE light user call. Deliberately independent of the big
+    // Analyze — if that chain fails for any reason (key level, transient API
+    // error, old caches), the panel recovers on its own and SURFACES errors
+    // instead of nagging "run Analyze" forever.
+    function fetchGymLive(onDone) {
+        const key = (typeof GM_getValue === 'function' ? GM_getValue('twa_torn_key', '') : '') || '';
+        if (!key) {
+            onDone({ error: 'no API key saved — open the advisor (⚙️) and save your key' });
+            return;
+        }
+        const url = 'https://api.torn.com/user/?selections=bars,perks,gym,battlestats&key=' + encodeURIComponent(key) + '&comment=TornWarAdvisor';
+        const handle = (data) => onDone(data && !data.error ? data : { error: (data && data.error && (data.error.error || data.error)) || 'unknown API error' });
+        if (typeof GM_xmlhttpRequest === 'function') {
+            GM_xmlhttpRequest({
+                method: 'GET', url, timeout: 15000,
+                onload: (r) => { try { handle(JSON.parse(r.responseText)); } catch (e) { onDone({ error: 'unreadable API response' }); } },
+                onerror: () => onDone({ error: 'network error' }),
+                ontimeout: () => onDone({ error: 'request timed out' })
+            });
+        } else {
+            fetch(url).then((r) => r.json()).then(handle).catch(() => onDone({ error: 'network error' }));
+        }
+    }
     function checkAndInjectGymAdvisor() {
+        // Per-injection state for the self-fetch (reset when the panel is
+        // rebuilt after Analyze / cache changes).
+        const gymLive = { attempted: false, error: null };
         // Local short-number formatter — the global formatShortNumber const
         // lives in an inner scope (dashboard renderer) not visible here.
         const formatShortNumber = (num) => {
@@ -5387,6 +5414,35 @@
             const energyMax = Number(bars && bars.energy && bars.energy.maximum) || 0;
             const perks = (window.TornWarAdvisor && typeof window.TornWarAdvisor.getPerks === 'function') ? (window.TornWarAdvisor.getPerks() || {}) : {};
             const mods = computeGymModifiers(perks);
+            const gymApi = (window.TornWarAdvisor && typeof window.TornWarAdvisor.getActiveGym === 'function') ? (window.TornWarAdvisor.getActiveGym() || {}) : {};
+
+            // Per-source data status, shown as chips so "run Analyze" nags
+            // become a precise, actionable diagnosis.
+            const statsOK = !!(stats && stats.strength);
+            const barsOK = !!(bars && bars.happy);
+            const perksOK = !!(perks && Object.keys(perks).length);
+            const gymOK = !!(gymApi && (gymApi.active_gym || gymApi.name));
+            const needFetch = !statsOK || !barsOK || !perksOK || !gymOK;
+            const hasKey = !!(typeof GM_getValue === 'function' && GM_getValue('twa_torn_key', ''));
+            if (needFetch && hasKey && !gymLive.attempted) {
+                gymLive.attempted = true;
+                fetchGymLive((data) => {
+                    if (!data.error) {
+                        if (typeof GM_setValue === 'function') {
+                            try {
+                                if (data.bars) GM_setValue('twa_cached_bars', JSON.stringify(data.bars));
+                                if (data.perks) GM_setValue('twa_cached_perks', JSON.stringify(data.perks));
+                                if (data.gym) GM_setValue('twa_cached_gym', JSON.stringify(data.gym));
+                                if (data.battlestats && data.battlestats.strength) GM_setValue('twa_cached_battlestats', JSON.stringify(data.battlestats));
+                            } catch (e) { /* storage full — status chips still show state */ }
+                        }
+                        gymLive.error = null;
+                    } else {
+                        gymLive.error = String(data.error);
+                    }
+                    renderGymCard();
+                });
+            }
 
             // Active gym from the API (user/?selections=gym): active_gym is a
             // 1-based index over the 24 standard gyms (community-verified); a
@@ -5394,11 +5450,10 @@
             // aliases. The user's manual pick (GM) always wins over detection.
             const normGymName = (s) => String(s).toLowerCase().replace(/^the\s+/, '').replace(/[^a-z0-9]/g, '');
             const detectedGym = (() => {
-                const g = (window.TornWarAdvisor && typeof window.TornWarAdvisor.getActiveGym === 'function') ? (window.TornWarAdvisor.getActiveGym() || {}) : {};
-                const idx = Number(g.active_gym);
+                const idx = Number(gymApi.active_gym);
                 if (idx >= 1 && idx <= 24 && TORN_GYMS[idx - 1] && !TORN_GYMS[idx - 1].spec) return TORN_GYMS[idx - 1].name;
-                if (g && g.name) {
-                    const n = normGymName(g.name);
+                if (gymApi && gymApi.name) {
+                    const n = normGymName(gymApi.name);
                     const hit = TORN_GYMS.find(x => normGymName(x.name) === n || normGymName(x.name).indexOf(n) === 0 || n.indexOf(normGymName(x.name)) === 0);
                     if (hit) return hit.name;
                 }
@@ -5437,7 +5492,14 @@
                             <span style="font-size:13px;">🏋️</span>
                             <strong style="color:#4caf50; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Gym Advisor:</strong>
                             <span style="color:#ddd; font-size:11px;">
-                                ${total ? `Total battle stats <strong style="color:#fff;">${formatShortNumber(total)}</strong>` : 'run Analyze for your stats'}${detectedGym ? ` — current gym (API): <strong style="color:#90caf9;">${escapeHtml(detectedGym)}</strong>${savedPref && savedPref !== detectedGym ? ` <span style="color:#888;">(you picked ${escapeHtml(savedPref)} — clear preference to follow the API)</span>` : ''}` : ''}${focus && topStat ? ` — furthest behind: <strong style="color:#ffb74d;">${focus.label}</strong> (${((focus.v / topStat) * 100).toFixed(0)}% of top stat)` : ''} ${getDataAgeHtml()}
+                                ${total ? `Total battle stats <strong style="color:#fff;">${formatShortNumber(total)}</strong>` : 'run Analyze for your stats'}${savedPref ? ` — gym preference saved: <strong style="color:#90caf9;">${escapeHtml(savedPref)}</strong>${detectedGym && detectedGym !== savedPref ? ` <span style="color:#888;">(API says ${escapeHtml(detectedGym)} — clear preference to follow it)</span>` : ''}` : (detectedGym ? ` — current gym (API): <strong style="color:#90caf9;">${escapeHtml(detectedGym)}</strong>` : '')}${focus && topStat ? ` — furthest behind: <strong style="color:#ffb74d;">${focus.label}</strong> (${((focus.v / topStat) * 100).toFixed(0)}% of top stat)` : ''} ${getDataAgeHtml()}
+                            </span>
+                            <span style="display:flex; align-items:center; gap:4px; font-size:9px; flex-wrap:wrap;">
+                                <span style="color:${statsOK ? '#4caf50' : '#ff8a80'};">Stats${statsOK ? '✓' : '✗'}</span>
+                                <span style="color:${barsOK ? '#4caf50' : '#ff8a80'};">Happy/E${barsOK ? '✓' : '✗'}</span>
+                                <span style="color:${perksOK ? '#4caf50' : '#ff8a80'};">Perks${perksOK ? '✓' : '✗'}</span>
+                                <span style="color:${gymOK ? '#4caf50' : '#ff8a80'};">Gym${gymOK ? '✓' : '✗'}</span>
+                                ${needFetch ? `<button id="twa-gym-fetch-btn" style="background:#2a2a36; color:#ccc; border:1px solid #444; border-radius:3px; padding:1px 6px; font-size:9px; cursor:pointer;">${gymLive.attempted && gymLive.error ? '↻ Retry fetch' : gymLive.attempted ? 'Fetching…' : '↻ Fetch live data'}</button>` : ''}
                             </span>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
@@ -5457,7 +5519,11 @@
                             <strong style="color:#888; margin-right:2px;">Active gym factors:</strong>
                             ${mods.matched
                                 ? mods.chips.slice(0, 10).map(c => `<span title="${escapeHtml(c.text)}" style="background:#23303a; border:1px solid #2e4453; color:#90caf9; border-radius:3px; padding:1px 6px; font-size:9px;">${GYM_PERK_SOURCE_LABELS[c.bucket] || 'Perk'} +${c.pct}% ${c.stat ? c.stat.toUpperCase() : 'all'}</span>`).join('')
-                                : '<span style="color:#888;">none detected — run Analyze to pull your API perks (books, steadfast, education, company…)</span>'}
+                                : (gymLive.error
+                                    ? `<span style="color:#ff8a80;">fetch failed: ${escapeHtml(gymLive.error)} — retry with the button above</span>`
+                                    : (!hasKey
+                                        ? '<span style="color:#888;">none detected — save your API key in the advisor (⚙️) so the panel can pull your perks</span>'
+                                        : (gymLive.attempted ? '<span style="color:#888;">fetching your perks…</span>' : '<span style="color:#888;">none detected in your API perks (no book/education/steadfast/company gym bonuses active)</span>')))}
                         </div>
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px;">
                             ${entries.map(e => `
@@ -5493,6 +5559,32 @@
                     e.preventDefault();
                     if (typeof GM_setValue !== 'undefined') GM_setValue('twa_gym_selected', e.target.value);
                     renderGymCard();
+                });
+            }
+            const fetchBtn = wrapper.querySelector('#twa-gym-fetch-btn');
+            if (fetchBtn) {
+                fetchBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    gymLive.attempted = true;
+                    gymLive.error = null;
+                    fetchBtn.textContent = 'Fetching…';
+                    fetchGymLive((data) => {
+                        if (!data.error) {
+                            if (typeof GM_setValue === 'function') {
+                                try {
+                                    if (data.bars) GM_setValue('twa_cached_bars', JSON.stringify(data.bars));
+                                    if (data.perks) GM_setValue('twa_cached_perks', JSON.stringify(data.perks));
+                                    if (data.gym) GM_setValue('twa_cached_gym', JSON.stringify(data.gym));
+                                    if (data.battlestats && data.battlestats.strength) GM_setValue('twa_cached_battlestats', JSON.stringify(data.battlestats));
+                                } catch (err) { /* ignore */ }
+                            }
+                            gymLive.error = null;
+                            gymLive.attempted = false; // success → allow future auto-refresh
+                        } else {
+                            gymLive.error = String(data.error);
+                        }
+                        renderGymCard();
+                    });
                 });
             }
             const toggleBtn = wrapper.querySelector('#twa-toggle-gym-btn');

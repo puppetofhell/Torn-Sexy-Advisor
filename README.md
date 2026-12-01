@@ -46,6 +46,11 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.6.4
+- **The gym panel is now self-sufficient — it no longer depends on Analyze at all.** When bars/perks/active-gym data is missing, the panel fires its own single light API call (`user/?selections=bars,perks,gym,battlestats`), caches it, and re-renders with your real happiness, perk factors and current gym — automatically, using your saved key.
+- **Precise per-source status chips** replace vague nags: `Stats✓ Happy/E✗ Perks✗ Gym✗` with a **↻ Fetch live data / ↻ Retry fetch** button. API failures are shown *in the panel* (e.g. "Incorrect Key") instead of being swallowed.
+- **Gym dropdown persistence is now visible**: the top bar shows "gym preference saved: X" (plus "(API says Y — clear preference to follow it)" when they differ) — previously with no API gym detected, a saved pick showed no confirmation at all, which read as "it doesn't save".
+
 ### 5.6.3
 - **Entering your API key is now enough.** The background auto-sync used to fire only when the *old* player cache was missing — if you'd Analyzed on an earlier version, the new gym caches (bars/perks/active gym) stayed empty and the panel kept saying "run Analyze" forever. It now also triggers whenever any gym cache is missing, then rebuilds the gym panel with the fresh data (once per 15-min TTL, as before).
 - Explainer wording corrected: perk percentages **multiply per source** (all-gains × stat-specific, Vladar V2.0) — the text still said "stack additively" from v5.6.1.
