@@ -23,7 +23,7 @@
 (function() {
     'use strict';
 
-    console.log('[TornWarAdvisor] Initializing All-in-One UserScript v5.3.1...');
+    console.log('[TornWarAdvisor] Initializing All-in-One UserScript v5.3.2...');
 
     // Sanitize untrusted strings to prevent XSS.
     // NOTE: this lives at script scope ON PURPOSE — the native Torn-page embeds
@@ -96,7 +96,7 @@
         // Header bar with Close button
         const topBar = document.createElement('div');
         topBar.setAttribute('style', 'padding: 12px 20px; background: #18181d; border-bottom: 1px solid #2e2e38; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; box-sizing: border-box;');
-        topBar.innerHTML = '<div style="display:flex; align-items:center; gap:10px;"><span style="font-size:18px; font-weight:bold; color:#ff9900;">⚔️ Torn War & Combat Advisor</span><span style="font-size:11px; background:#222; border:1px solid #444; border-radius:12px; padding:2px 8px; color:#aaa;">v5.3.1</span></div><button id="twa-close-btn" style="background: transparent; border: none; color: #aaa; font-size: 26px; font-weight: bold; cursor: pointer; line-height: 1; padding: 4px 8px;">&times;</button>';
+        topBar.innerHTML = '<div style="display:flex; align-items:center; gap:10px;"><span style="font-size:18px; font-weight:bold; color:#ff9900;">⚔️ Torn War & Combat Advisor</span><span style="font-size:11px; background:#222; border:1px solid #444; border-radius:12px; padding:2px 8px; color:#aaa;">v5.3.2</span></div><button id="twa-close-btn" style="background: transparent; border: none; color: #aaa; font-size: 26px; font-weight: bold; cursor: pointer; line-height: 1; padding: 4px 8px;">&times;</button>';
 
         const scrollContent = document.createElement('div');
         scrollContent.id = 'twa-scroll-content';
@@ -3857,7 +3857,7 @@
         // exported: page scripts must not be able to spend the user's API key
         // or reach for the whole fetch pipeline via window.
         window.TornWarAdvisor = Object.freeze({
-            version: '5.3.1',
+            version: '5.3.2',
             getPlayerData: () => globalPlayerData,
             getEquipment: () => globalEquipment,
             getStocks: () => (globalPlayerData && globalPlayerData.stocks ? globalPlayerData.stocks : {}),
@@ -4126,6 +4126,19 @@
             }
         }
         return fallback;
+    }
+
+    // "Data X ago" chip for native panels: they render from the GM cache, so
+    // users should know how old that data is (and when to re-run Analyze).
+    // NOTE: must stay at TOP-LEVEL scope — the native panels (ammo, merits,
+    // items, stocks) call this from outside the dashboard closure. Losing this
+    // definition made exactly those four panels crash on injection.
+    function getDataAgeHtml() {
+        const ts = Number((typeof GM_getValue !== 'undefined' ? GM_getValue('twa_last_analysis', 0) : 0)) || 0;
+        if (!ts) return '<span style="color:#777; font-size:10px;">• no data yet — run Analyze in dashboard</span>';
+        const mins = Math.round((Date.now() - ts) / 60000);
+        const label = mins < 1 ? 'just now' : (mins < 60 ? mins + 'm ago' : Math.round(mins / 60) + 'h ago');
+        return '<span style="color:#777; font-size:10px;">• data ' + label + '</span>';
     }
 
     // Bulletproof container locator across all Torn layouts & SPA views

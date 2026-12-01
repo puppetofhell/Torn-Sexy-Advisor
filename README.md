@@ -5,7 +5,7 @@ A single-file Tampermonkey userscript for [Torn City](https://www.torn.com): an 
 ## Install
 
 1. Install [Tampermonkey](https://www.tampermonkey.net/) (Chrome/Edge/Firefox).
-2. Create a new userscript and paste the contents of `script.js` (v5.3.0).
+2. Create a new userscript and paste the contents of `script.js` (v5.3.2).
 3. Open Torn — an orange **⚔️ War Advisor** button appears bottom-right.
 
 ## API key guidance (important)
@@ -38,11 +38,14 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.3.2
+- **Fixed: ammo, merits, items & stocks panels crashing on injection** — the shared `getDataAgeHtml()` helper (added in 5.2.0 for the freshness chips) had lost its definition, so every panel calling it threw `ReferenceError` and never rendered. The mods panel doesn't use the helper, which is why it alone kept working. Definition restored at top-level scope with a guard comment; verified by an automated jsdom injection harness (all 7 target pages now inject and render; non-target pages stay clean).
+
 ### 5.3.1
 - **Fixed: Inventory Cleaner panel never appearing** — the v5.0.1 URL check required `item.php` while Torn's inventory page uses `item.php`/`items.php`; now matches both via `/\/items?\.php/`.
 - Merits panel now also injects on the Points building (`points.php`, where merit resets/purchases happen) in addition to `awards.php#merits`.
 - Embed errors now log the failing check's name for easier diagnosis.
-- *Note:* if the ammo/stocks panels still don't appear, make sure your installed copy is v5.3.1 (the dashboard header badge shows the version) — the v5.0.0 original had a scope bug that crashed exactly those two panels on injection.
+- *Note:* if the ammo/stocks panels still don't appear, make sure your installed copy is v5.3.2 (the dashboard header badge shows the version) — the v5.0.0 original had a scope bug that crashed exactly those two panels on injection.
 
 ### 5.3.0
 - **Live stock prices.** Analyze now also fetches `torn/?selections=stocks` (one extra API call, cached with the rest). The Stock Exchange panel and the dashboard's "next buy" recommendation compute real block costs (benefit share requirement × current price) instead of hard-coded estimates; rows are labeled **(live)** vs **(est.)** so you always know which numbers are real. Live data also supplies the true share requirement per benefit block.
