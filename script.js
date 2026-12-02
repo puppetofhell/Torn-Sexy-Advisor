@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.5
+// @version      5.6.6
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.5';
+    const TWA_VERSION = '5.6.6';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -5357,7 +5357,7 @@
     // diagnostics) and adds a watchdog: if the GM bridge never calls back
     // (permission prompt pending, manager quirk), the UI recovers instead of
     // showing "Fetching…" eternally.
-    const GYM_FETCH_WATCHDOG_MS = (typeof window !== 'undefined' && window.TWA_GYM_WATCHDOG_MS) || 12000;
+    const GYM_FETCH_WATCHDOG_MS = (typeof window !== 'undefined' && window.TWA_GYM_WATCHDOG_MS) || 8000;
     function fetchGymLive(onDone) {
         const key = (typeof GM_getValue === 'function' ? GM_getValue('twa_torn_key', '') : '') || '';
         if (!key) {
@@ -5366,32 +5366,49 @@
         }
         const url = 'https://api.torn.com/user/?selections=bars,perks,gym,battlestats&key=' + encodeURIComponent(key) + '&comment=TornWarAdvisor';
         let settled = false;
+        let gmTimer = null;
         const finish = (payload) => {
             if (settled) return;
             settled = true;
+            if (gmTimer) clearTimeout(gmTimer);
+            if (payload && payload.error) console.warn('[TornWarAdvisor] Gym panel fetch failed:', payload.error);
+            else console.log('[TornWarAdvisor] Gym panel fetch OK');
             try { onDone(payload); } catch (e) {
                 console.error('[TornWarAdvisor] Gym panel callback failed:', e);
             }
         };
         const handle = (data) => finish(data && !data.error ? data : { error: (data && data.error && (data.error.error || data.error)) || 'unknown API error' });
-        const watchdog = setTimeout(() => {
-            if (!settled) finish({ error: 'no response from the request bridge — click Retry, or run Analyze from the advisor (⚙️)' });
-        }, GYM_FETCH_WATCHDOG_MS);
-        const clearWatchdog = () => clearTimeout(watchdog);
+        const viaPageFetch = () => {
+            // api.torn.com serves permissive CORS headers (browser tools like
+            // FFScouter fetch it page-side), so when the GM bridge is wedged
+            // the page's own fetch recovers the call.
+            try {
+                if (typeof fetch !== 'function') throw new Error('fetch unavailable');
+                fetch(url, { headers: { 'Accept': 'application/json' } })
+                    .then((r) => r.json())
+                    .then((data) => handle(data))
+                    .catch(() => finish({ error: 'request bridge silent AND page fetch failed — run Analyze from the advisor (⚙️), or check your connection' }));
+            } catch (e) {
+                finish({ error: 'request bridge silent AND page fetch unavailable — run Analyze from the advisor (⚙️)' });
+            }
+        };
         if (typeof GM_xmlhttpRequest === 'function') {
             console.log('[TornWarAdvisor] Gym panel requesting via GM_xmlhttpRequest');
+            gmTimer = setTimeout(() => {
+                if (!settled) {
+                    console.warn('[TornWarAdvisor] Gym panel: GM bridge silent — falling back to page fetch…');
+                    viaPageFetch();
+                }
+            }, GYM_FETCH_WATCHDOG_MS);
             GM_xmlhttpRequest({
                 method: 'GET', url, timeout: 20000,
                 headers: { 'Accept': 'application/json' },
-                onload: (r) => { clearWatchdog(); try { handle(JSON.parse(r.responseText)); } catch (e) { finish({ error: 'unreadable API response' }); } },
-                onerror: () => { clearWatchdog(); finish({ error: 'network error — check connection, or run Analyze from the advisor (⚙️)' }); },
-                ontimeout: () => { clearWatchdog(); finish({ error: 'request timed out — click Retry, or run Analyze from the advisor (⚙️)' }); }
+                onload: (r) => { try { handle(JSON.parse(r.responseText)); } catch (e) { finish({ error: 'unreadable API response' }); } },
+                onerror: () => { if (!settled) { console.warn('[TornWarAdvisor] Gym panel: GM bridge error — falling back to page fetch…'); viaPageFetch(); } },
+                ontimeout: () => { if (!settled) { console.warn('[TornWarAdvisor] Gym panel: GM bridge timeout — falling back to page fetch…'); viaPageFetch(); } }
             });
         } else {
-            fetch(url, { headers: { 'Accept': 'application/json' } })
-                .then((r) => r.json())
-                .then((data) => { clearWatchdog(); handle(data); })
-                .catch(() => { clearWatchdog(); finish({ error: 'network error — check connection, or run Analyze from the advisor (⚙️)' }); });
+            viaPageFetch();
         }
     }
     function checkAndInjectGymAdvisor() {
@@ -5442,7 +5459,10 @@
             // become a precise, actionable diagnosis.
             const statsOK = !!(stats && stats.strength);
             const barsOK = !!(bars && bars.happy);
-            const perksOK = !!(perks && Object.keys(perks).length);
+            // Perks count as present once the cache key exists — an API-fetch
+            // that legitimately returns no perk buckets must not re-trigger
+            // fetching on every render.
+            const perksOK = (typeof GM_getValue === 'function' && GM_getValue('twa_cached_perks', null) != null);
             const gymOK = !!(gymApi && (gymApi.active_gym || gymApi.name));
             const needFetch = !statsOK || !barsOK || !perksOK || !gymOK;
             const hasKey = !!(typeof GM_getValue === 'function' && GM_getValue('twa_torn_key', ''));
