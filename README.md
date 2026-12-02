@@ -46,6 +46,11 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.6.5
+- **Fixed: "Fetching…" stuck forever.** If the GM request bridge never calls back (Tampermonkey permission prompt pending, manager quirk, dropped request), a **12-second watchdog** now ends the spinner and surfaces an actionable message ("no response from the request bridge — click Retry, or run Analyze") instead of hanging eternally.
+- The self-fetch now **mirrors the battle-tested `twaFetch` transport exactly** (Accept: application/json header, 20s timeout, console diagnostics on request and failure) — the same transport the working Analyze uses.
+- Errors during render callbacks are contained and logged, so a rendering hiccup can never wedge the panel back into a stuck state.
+
 ### 5.6.4
 - **The gym panel is now self-sufficient — it no longer depends on Analyze at all.** When bars/perks/active-gym data is missing, the panel fires its own single light API call (`user/?selections=bars,perks,gym,battlestats`), caches it, and re-renders with your real happiness, perk factors and current gym — automatically, using your saved key.
 - **Precise per-source status chips** replace vague nags: `Stats✓ Happy/E✗ Perks✗ Gym✗` with a **↻ Fetch live data / ↻ Retry fetch** button. API failures are shown *in the panel* (e.g. "Incorrect Key") instead of being swallowed.
