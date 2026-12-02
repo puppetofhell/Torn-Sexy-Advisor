@@ -46,6 +46,12 @@ Panels read cached data (written when you run **Analyze Combat Profile**), so ru
 
 ## Changelog
 
+### 5.6.6
+- **Fixed: "Fetching…" stuck even after the watchdog — the GM request bridge can fail *silently* (no success/error/timeout event ever fires, e.g. pending Tampermonkey permission prompt or a dropped request).** The gym self-fetch now **auto-falls back to a direct page-side `fetch()`** — api.torn.com serves CORS headers (browser tools like FFScouter fetch it exactly this way), so the call recovers without any user action. Only if *both* transports fail does the panel show an error.
+- Outcome is now logged to the console (`Gym panel fetch OK` / failure reason) and the fallback is announced (`GM bridge silent — falling back to page fetch…`) so silent failures are diagnosable from F12.
+- Watchdog shortened to 8s (fallback fires sooner); GM-error/timeout paths also try the page fetch before giving up.
+- Guarded against pathological loops: an empty payload can never cause endless re-fetching (fetches stay bounded per page load).
+
 ### 5.6.5
 - **Fixed: "Fetching…" stuck forever.** If the GM request bridge never calls back (Tampermonkey permission prompt pending, manager quirk, dropped request), a **12-second watchdog** now ends the spinner and surfaces an actionable message ("no response from the request bridge — click Retry, or run Analyze") instead of hanging eternally.
 - The self-fetch now **mirrors the battle-tested `twaFetch` transport exactly** (Accept: application/json header, 20s timeout, console diagnostics on request and failure) — the same transport the working Analyze uses.
