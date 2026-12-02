@@ -1,13 +1,14 @@
 # Torn Sexy Advisor — Gym Panel Bug Fixes
 
 Patched copy of [`puppetofhell/Torn-Sexy-Advisor`](https://github.com/puppetofhell/Torn-Sexy-Advisor)
-**v5.6.9**, plus a self-contained test harness that proves the Gym Advisor panel can
+**v5.6.10**, plus a self-contained test harness that proves the Gym Advisor panel can
 fetch a real API key and render live data.
 
 Four real bugs were found and fixed. All four are present in upstream v5.6.6.
-Two further changes landed in v5.6.9: native panel sync and a full retheme.
+Three further changes landed locally: native panel sync (v5.6.9), a full retheme
+(v5.6.9), and tab removal plus a palette completion pass (v5.6.10).
 
-> Version history: upstream **v5.6.6** → patched **v5.6.9**. Because the local
+> Version history: upstream **v5.6.6** → patched **v5.6.10**. Because the local
 > version now exceeds GitHub's, the in-dashboard *⟳ Update* button correctly
 > reports *"you are on a dev copy"* rather than prompting a downgrade.
 
@@ -207,6 +208,69 @@ for a BOM, CRLF drift and line count.
 
 ---
 
+## v5.6.10 — removed tabs, and the palette pass the retheme needed
+
+### Two tabs removed
+
+**Activity & Lifestyle** (`twa-tab-activity`) and **Property & Income**
+(`twa-tab-property`) are gone, with everything they dragged along:
+
+| Removed | Where |
+|---|---|
+| 2 tab buttons | `TWA_EMBEDDED_HTML` tab-bar |
+| 2 tab panes + their `TAB 6`/`TAB 7` comments | `TWA_EMBEDDED_HTML` |
+| 2 `safeRender(...)` calls | render pipeline |
+| `renderActivityAndLifestyle()` (128 lines) | closure scope |
+| `renderPropertyAndIncome()` (71 lines) | closure scope |
+
+Pre-flight asserted each identifier existed exactly where expected before any cut
+(renderers ×2 = call + definition, pane/button ids ×1, inner ids ×1), and that the
+only `openDashboard(...)` callers are `gear`, `merits` and `economy` — so nothing
+could navigate to a pane that no longer exists. `switchTwaTab()` is guarded with
+`if (targetBtn)` / `if (targetTab)`, so a stale caller degrades instead of
+throwing. The 5 inner container ids (`twa-activityBars`, `twa-propertyBreakdown`,
+…) had no references outside their own panes.
+
+The removed block was verified to contain **no closure-level declarations other
+than the two functions** — every `const` inside was function-scoped, so no shared
+helper was lost. `escapeHtml` (line 42) was never inside it.
+
+**Verified:** 6 buttons ↔ 6 panes one-to-one, every tab switches to its own
+non-empty pane, 0 errors.
+
+### Tab bar overflow
+
+Six tabs still measured **1010px inside a 950px bar**, so *Missions* was clipped
+behind a horizontal scrollbar. `.tab-btn` padding went `10px 18px → 10px 12px`;
+the bar now measures **950 / 950 — exact fit**.
+
+> Note: the `padding: 8px 12px` rule that looks like a fix is inside
+> `@media (max-width: 640px)` and never applied on desktop.
+
+### Palette completion pass
+
+The v5.6.9 retheme had been driven by a hand-enumerated token list, which
+**missed a whole second family** — 24 bluish dark surfaces from the original
+Material palette (`#17171d`, `#2a2a35`, `#282833`, `#3e3e4e`, …).
+
+Because the correct target depends on the property, the pass is **role-aware**:
+
+- **border** declarations → `#444444` (matched *inside* `border…:` only, so a
+  token used as both border and background maps correctly — `#2a2a35` is
+  9 borders + 2 backgrounds)
+- native-panel header gradients `#282833 → #1e1e26` → `#6d6d6d → #494949`,
+  matching the modal header
+- remaining surfaces → neutral ladder `#2a2a2a` / `#383838` (same lightness,
+  blue cast removed)
+- bluish text `#9a9aa5`, `#b0b0c0` → `#d5d5d5`
+
+Distinct hex tokens went **80 → 53**, residue check clean.
+
+> Trap: `#039` is **not a colour** — it is the `&#039;` HTML entity inside
+> `escapeHtml`. The pass asserts its count is exactly 1 and leaves it alone.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -216,7 +280,7 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim-live.html` | **Use this one.** Real `fetch()` pass-through to `api.torn.com`. Enter your own Limited (Level 2) key. |
 | `gym-sim.html` | Scenario A — mock API, deterministic, for verifying the render math. |
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
-| `script.js` | The patched v5.6.9 userscript under test. |
+| `script.js` | The patched v5.6.10 userscript under test. |
 
 ### How to run
 
@@ -250,8 +314,8 @@ Gain math independently re-derived outside the script:
 
 ## Notes
 
-- `sim/script.js` is **5,931 lines** — upstream v5.6.6 (5,747 lines) plus these fixes
-  and the v5.6.9 sync/retheme work.
+- `sim/script.js` is **5,730 lines** — upstream v5.6.6 (5,747 lines) plus the fixes,
+  less the two removed tab renderers.
 - No diagnostic/`console.error` scaffolding remains.
 - Files are UTF-8 **without BOM**. (Windows PowerShell 5.1 `Get-Content` reads
   no-BOM files as ANSI and will *display* them as mojibake — the bytes are fine.)
