@@ -1,12 +1,13 @@
 # Torn Sexy Advisor — Gym Panel Bug Fixes
 
 Patched copy of [`puppetofhell/Torn-Sexy-Advisor`](https://github.com/puppetofhell/Torn-Sexy-Advisor)
-**v5.6.8**, plus a self-contained test harness that proves the Gym Advisor panel can
+**v5.6.9**, plus a self-contained test harness that proves the Gym Advisor panel can
 fetch a real API key and render live data.
 
 Four real bugs were found and fixed. All four are present in upstream v5.6.6.
+Two further changes landed in v5.6.9: native panel sync and a full retheme.
 
-> Version history: upstream **v5.6.6** → patched **v5.6.8**. Because the local
+> Version history: upstream **v5.6.6** → patched **v5.6.9**. Because the local
 > version now exceeds GitHub's, the in-dashboard *⟳ Update* button correctly
 > reports *"you are on a dev copy"* rather than prompting a downgrade.
 
@@ -146,6 +147,66 @@ Every one matches an independent recomputation of the GymIQ formula.
 
 ---
 
+## v5.6.9 — native panels follow the main advisor
+
+`runEmbedChecks()` only ran on load and on SPA navigation, so after a
+re-analysis or a goal-ratio change the main advisor updated while the five
+non-gym native panels kept whatever they had first rendered.
+
+Added a top-level `twaNativePanelsRefresh()` that:
+
+1. removes the five wrapper nodes — `twa-native-mods-advisor`, `-ammo-`,
+   `-merits-`, `-inventory-cleaner`, `-stocks-`
+2. refreshes the gym panel **in place** via `twaGymPanelRefresh()` rather than
+   re-injecting it — re-injection would reset the per-injection `gymLive` latch
+   and trigger a second, unnecessary API fetch
+3. re-runs `runEmbedChecks()`
+
+It is called from `startAnalysis` (immediately after `GM_setValue('twa_last_analysis', …)`)
+and from the `#goalSelector` change handler, where it replaces the older
+gym-only hook.
+
+**Verified live:** status chips `✗✗✗✗ → ✓✓✓✓`, FOCUS tracked `baldr_dex → hank_str`
+(Defense → Strength), **6 API calls total = Analyze's own batch**, 0 gym
+self-fetches, 0 console errors.
+
+---
+
+## v5.6.9 — retheme to Torn's own visual language
+
+Applied to every surface: the modal, all six native panels, and the launcher.
+
+| Token | Before (Material-ish) | After (Torn) |
+|---|---|---|
+| Corner radius | 3–30px, 114 sites | `border-radius:0` — Torn panels are flat |
+| Body / window | `#121214` near-black | `#121212` |
+| Panel shell | `#1c1c22` | `#5a5a5a` |
+| Recessed block | `#1f1f27`, `#15151a`, … (13 tokens) | `#383838` |
+| Border | `#2e2e38` | `#444444` |
+| Accent | `#ff9900` orange (50 sites) | `#cc0000` fill / `#ff5252` text |
+| Font | `-apple-system, "Segoe UI", Roboto` | `Verdana, Arial, Helvetica, sans-serif` |
+| Header bar | flat grey | `linear-gradient(#6d6d6d → #494949)` |
+
+Three details worth knowing:
+
+- **The accent is split by role.** `--accent-orange` was one token used as
+  *fill* (26 sites) and as *text* (45 sites). A single value cannot serve both —
+  red text on a red fill is invisible. The variable now holds `#cc0000`
+  (fills, borders) and every `color: var(--accent-orange)` was rewritten to the
+  lighter `#ff5252`, which stays readable on `#121212` and on grey.
+- **Torn's signature red top edge.** All six panel shells and the modal got
+  `border-top: 3px solid #cc0000` in place of a coloured left border.
+  (A `border-left` on `.advice-item` was deliberately left alone — it is a
+  quote marker paired with `padding-left`, not a shell.)
+- **Contrast flip.** 13 sites that set `background:#ff9900; color:#000` were
+  rewritten to `background:#cc0000; color:#fff` so no red fill kept black text.
+
+The pass was scripted rather than hand-edited, and reported its own counts
+(114 radii, 49 accent-text rewrites, 6 shells, 0 leftovers), then re-checked
+for a BOM, CRLF drift and line count.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -155,7 +216,7 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim-live.html` | **Use this one.** Real `fetch()` pass-through to `api.torn.com`. Enter your own Limited (Level 2) key. |
 | `gym-sim.html` | Scenario A — mock API, deterministic, for verifying the render math. |
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
-| `script.js` | The patched v5.6.8 userscript under test. |
+| `script.js` | The patched v5.6.9 userscript under test. |
 
 ### How to run
 
@@ -189,7 +250,8 @@ Gain math independently re-derived outside the script:
 
 ## Notes
 
-- `sim/script.js` is **5,902 lines** — upstream v5.6.6 (5,747 lines) plus these fixes.
+- `sim/script.js` is **5,931 lines** — upstream v5.6.6 (5,747 lines) plus these fixes
+  and the v5.6.9 sync/retheme work.
 - No diagnostic/`console.error` scaffolding remains.
 - Files are UTF-8 **without BOM**. (Windows PowerShell 5.1 `Get-Content` reads
   no-BOM files as ANSI and will *display* them as mojibake — the bytes are fine.)
