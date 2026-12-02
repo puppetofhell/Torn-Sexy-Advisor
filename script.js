@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.7
+// @version      5.6.6
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -3396,35 +3396,31 @@
         // =========================================================================
         // GymIQ Mathematical Engine: Dynamic Deficit, Ratio Targets & "Train Next"
         // =========================================================================
-        let targetPercents = { str: 0.25, def: 0.25, spd: 0.25, dex: 0.25 };
+        const targetPercents = getGoalTargetPercents(goal, { str, def, spd, dex });
         let ratioLabel = '';
         let gymPathText = '';
         let specialNotes = '';
 
         if (goal === 'baldr_dex') {
             titleEl.innerHTML = '💨 Baldr\'s Dex Whore (100 Dex : 80 Def : 72 Str : 72 Spd — ~30.9% / ~24.7% / ~22.2% / ~22.2%)';
-            targetPercents = { dex: 100/324, def: 80/324, str: 72/324, spd: 72/324 };
             ratioLabel = '100 (Dex) : 80 (Def) : 72 (Str) : 72 (Spd)';
             gymPathText = '• Dex Primary in The Elites (8.0 dots) • Def + Dex Combo in Balboa\'s Gym (7.5 dots) • Str & Spd in George\'s Gym (7.3 dots).';
             specialNotes = 'Dex Whore with Baldr safety: Unlocks The Elites (Dex >= 1.25x Def) AND Balboa\'s Gym ((Def+Dex) >= 1.25x (Str+Spd)). High evasion with high defense baseline.';
 
         } else if (goal === 'baldr_def') {
             titleEl.innerHTML = '🛡️ Baldr\'s Defense Tank (100 Def : 80 Dex : 72 Str : 72 Spd — ~30.9% / ~24.7% / ~22.2% / ~22.2%)';
-            targetPercents = { def: 100/324, dex: 80/324, str: 72/324, spd: 72/324 };
             ratioLabel = '100 (Def) : 80 (Dex) : 72 (Str) : 72 (Spd)';
             gymPathText = '• Def Primary in Mr. Isoyama\'s (8.0 dots) • Def + Dex Combo in Balboa\'s Gym (7.5 dots) • Str & Spd in George\'s Gym (7.3 dots).';
             specialNotes = 'Def Tank with Baldr safety: Unlocks Mr. Isoyama\'s (Def >= 1.25x Dex) AND Balboa\'s Gym ((Def+Dex) >= 1.25x (Str+Spd)). Heavy damage mitigation.';
 
         } else if (goal === 'baldr_str') {
             titleEl.innerHTML = '🏋️ Baldr\'s Strength Whore (100 Str : 80 Spd : 72 Def : 72 Dex — ~30.9% / ~24.7% / ~22.2% / ~22.2%)';
-            targetPercents = { str: 100/324, spd: 80/324, def: 72/324, dex: 72/324 };
             ratioLabel = '100 (Str) : 80 (Spd) : 72 (Def) : 72 (Dex)';
             gymPathText = '• Str Primary in Gym 3000 (8.0 dots) • Str + Spd Combo in Frontline Fitness (7.5 dots) • Def & Dex in George\'s Gym (7.3 dots).';
             specialNotes = 'Knockout damage with Baldr safety: Unlocks Gym 3000 (Str >= 1.25x Spd) AND Frontline Fitness ((Str+Spd) >= 1.25x (Def+Dex)). Huge punch with high speed.';
 
         } else if (goal === 'baldr_spd') {
             titleEl.innerHTML = '⚡ Baldr\'s Speed Whore (100 Spd : 80 Str : 72 Def : 72 Dex — ~30.9% / ~24.7% / ~22.2% / ~22.2%)';
-            targetPercents = { spd: 100/324, str: 80/324, def: 72/324, dex: 72/324 };
             ratioLabel = '100 (Spd) : 80 (Str) : 72 (Def) : 72 (Dex)';
             gymPathText = '• Spd Primary in Total Rebound (8.0 dots) • Str + Spd Combo in Frontline Fitness (7.5 dots) • Def & Dex in George\'s Gym (7.3 dots).';
             specialNotes = 'Anti-Dex assassin with Baldr safety: Unlocks Total Rebound (Spd >= 1.25x Str) AND Frontline Fitness ((Str+Spd) >= 1.25x (Def+Dex)). Guaranteed 100% Turn 1 hit rate.';
@@ -3439,10 +3435,6 @@
                 { name: 'Dexterity', key: 'dex', val: dex }
             ].sort((a, b) => b.val - a.val);
 
-            targetPercents[statPairs[0].key] = 100/324;
-            targetPercents[statPairs[1].key] = 80/324;
-            targetPercents[statPairs[2].key] = 72/324;
-            targetPercents[statPairs[3].key] = 72/324;
 
             ratioLabel = `100 (${statPairs[0].name}) : 80 (${statPairs[1].name}) : 72 (${statPairs[2].name}) : 72 (${statPairs[3].name})`;
             gymPathText = `1. Primary (${statPairs[0].name}) in 8.0-dot specialist gym • 2. Secondary (${statPairs[1].name}) in matching combo gym • 3. Lower stats in George's Gym (7.3 dots).`;
@@ -3450,7 +3442,6 @@
 
         } else if (goal === 'pure_balanced') {
             titleEl.innerHTML = '🛡️ Pure Balanced Titan (1 : 1 : 1 : 1 — Equal 25% All Stats)';
-            targetPercents = { str: 0.25, def: 0.25, spd: 0.25, dex: 0.25 };
             ratioLabel = '1 : 1 : 1 : 1 (Equal 25% across all 4 stats)';
             gymPathText = 'Train all stats in George\'s Gym (7.3 dots) or highest available multi-stat gym.';
             specialNotes = 'Sacrifices specialist gym access in exchange for having zero stat liabilities in Ranked Wars.';
@@ -3464,10 +3455,6 @@
                 { name: 'Dexterity', key: 'dex', val: dex }
             ].sort((a, b) => b.val - a.val);
 
-            targetPercents[statPairs[0].key] = 0.322;
-            targetPercents[statPairs[1].key] = 0.226;
-            targetPercents[statPairs[2].key] = 0.226;
-            targetPercents[statPairs[3].key] = 0.226;
 
             ratioLabel = `100 (${statPairs[0].name}) : 70 : 70 : 70`;
             gymPathText = `Primary (${statPairs[0].name}) in 8.0-dot specialist gym (requires 1.25x ratio over second-highest). Others in George's Gym.`;
@@ -3475,28 +3462,24 @@
 
         } else if (goal === 'hank_dex') {
             titleEl.innerHTML = '💨 Hank\'s Dex Whore (100 : 80 : 80 : 28 Max — ~35% Dex / 28% Spd / 28% Str / ~9% Def)';
-            targetPercents = { dex: 0.35, spd: 0.28, str: 0.28, def: 0.09 };
             ratioLabel = '100 (Dex) : 80 (Spd) : 80 (Str) : 28 max (Def dump)';
             gymPathText = '• Dex in The Elites (8.0 dots) • Str & Spd in Frontline Fitness (7.5 dots) • Def dumped at George\'s.';
             specialNotes = 'Unlocks THREE high-dot specialist gyms! Defense is dumped, so you rely on evasion and high-armor sets.';
 
         } else if (goal === 'hank_def') {
             titleEl.innerHTML = '🛡️ Hank\'s Defense Tank (100 : 80 : 80 : 28 Max — ~35% Def / 28% Str / 28% Spd / ~9% Dex)';
-            targetPercents = { def: 0.35, str: 0.28, spd: 0.28, dex: 0.09 };
             ratioLabel = '100 (Def) : 80 (Str) : 80 (Spd) : 28 max (Dex dump)';
             gymPathText = '• Def in Mr. Isoyama\'s (8.0 dots) • Str & Spd in Frontline Fitness (7.5 dots) • Dex dumped at George\'s.';
             specialNotes = 'Unlocks Isoyama + Frontline. Extreme damage mitigation: enemy hits deal chip damage, breaking chains in Ranked Wars.';
 
         } else if (goal === 'hank_str') {
             titleEl.innerHTML = '🏋️ Hank\'s Strength Whore (100 : 80 : 80 : 28 Max — ~35% Str / 28% Def / 28% Dex / ~9% Spd)';
-            targetPercents = { str: 0.35, def: 0.28, dex: 0.28, spd: 0.09 };
             ratioLabel = '100 (Str) : 80 (Def) : 80 (Dex) : 28 max (Spd dump)';
             gymPathText = '• Str in Gym 3000 (8.0 dots) • Def & Dex in Balboa\'s Gym (7.5 dots) • Spd dumped at George\'s.';
             specialNotes = 'Unlocks Gym 3000 + Balboa\'s. One-punch armor shredder. Pair with Tracer Ammo or Flash/Tear Gas to offset low Speed.';
 
         } else if (goal === 'hank_spd') {
             titleEl.innerHTML = '⚡ Hank\'s Speed Demon (100 : 80 : 80 : 28 Max — ~35% Spd / 28% Def / 28% Dex / ~9% Str)';
-            targetPercents = { spd: 0.35, def: 0.28, dex: 0.28, str: 0.09 };
             ratioLabel = '100 (Spd) : 80 (Def) : 80 (Dex) : 28 max (Str dump)';
             gymPathText = '• Spd in Total Rebound (8.0 dots) • Def & Dex in Balboa\'s Gym (7.5 dots) • Str dumped at George\'s.';
             specialNotes = 'Unlocks Total Rebound + Balboa\'s. Guaranteed 100% accuracy, extreme stealth, and anti-Dex assassin capability.';
@@ -3723,7 +3706,12 @@
         on('copyDiscordBtn', 'click', (e) => { e.preventDefault(); copyDiscordSummary(); });
         on('scanWarBtn', 'click', (e) => { e.preventDefault(); scanActiveWarRoster(); });
         on('scoutBtn', 'click', (e) => { e.preventDefault(); scoutEnemy(); });
-        on('goalSelector', 'change', () => updateGoalRoadmap());
+        on('goalSelector', 'change', () => {
+            updateGoalRoadmap();
+            // Keep the Gym Advisor panel's FOCUS in step with the ratio.
+            // twaGymPanelRefresh is a no-op until the panel is injected.
+            if (typeof twaGymPanelRefresh === 'function') twaGymPanelRefresh();
+        });
 
         app.querySelectorAll('.tab-btn').forEach(btn => {
             btn.addEventListener('click', (e) => {
@@ -4220,6 +4208,9 @@
                     const newGoal = e.target.value;
                     if (typeof GM_setValue !== 'undefined') GM_setValue('twa_selected_goal', newGoal);
                     renderNativeAdvisor(newGoal);
+                    // Same as #goalSelector: the Gym Advisor panel reads the
+                    // goal for FOCUS, so it must re-render on this path too.
+                    if (typeof twaGymPanelRefresh === 'function') twaGymPanelRefresh();
                 });
             }
 
@@ -4264,6 +4255,78 @@
             }
         }
         return fallback;
+    }
+
+    // =========================================================================
+    // =========================================================================
+    // Re-render hook for the Gym Advisor panel.
+    //
+    // renderGymCard() is declared INSIDE checkAndInjectGymAdvisor(), so the
+    // dashboard's goal/ratio change handler (initAdvisorUI) cannot call it
+    // directly — it is simply not in scope there. The panel registers itself
+    // here instead; this binding is top-level so both sides can see it.
+    // Stays null until the panel has been injected (e.g. off the gym page).
+    // =========================================================================
+    let twaGymPanelRefresh = null;
+
+    // Goal -> target stat percentages. SINGLE SOURCE OF TRUTH shared by the
+    // GymIQ engine (advisor "Train Next") and the Gym Advisor panel (FOCUS),
+    // so the two can never disagree about which stat is most behind.
+    //
+    // MUST stay at TOP-LEVEL scope: the gym panel lives outside the dashboard
+    // closure (same trap as normalizeTornUserPayload / getDataAgeHtml below).
+    //
+    // bs = { str, def, spd, dex } current values. Unknown or empty goal falls
+    // back to equal 25%, which reproduces the old "lowest raw stat" behaviour.
+    // =========================================================================
+    function getGoalTargetPercents(goal, bs) {
+        const str = Number(bs && bs.str) || 0;
+        const def = Number(bs && bs.def) || 0;
+        const spd = Number(bs && bs.spd) || 0;
+        const dex = Number(bs && bs.dex) || 0;
+        const equal = { str: 0.25, def: 0.25, spd: 0.25, dex: 0.25 };
+
+        switch (String(goal || '')) {
+            // Baldr 100 : 80 : 72 : 72  ->  /324
+            case 'baldr_dex':  return { dex: 100/324, def: 80/324, str: 72/324, spd: 72/324 };
+            case 'baldr_def':  return { def: 100/324, dex: 80/324, str: 72/324, spd: 72/324 };
+            case 'baldr_str':  return { str: 100/324, spd: 80/324, def: 72/324, dex: 72/324 };
+            case 'baldr_spd':  return { spd: 100/324, str: 80/324, def: 72/324, dex: 72/324 };
+
+            case 'pure_balanced': return equal;
+
+            // Hank 100 : 80 : 80 : 28 max (dump stat at 9%)
+            case 'hank_dex':   return { dex: 0.35, spd: 0.28, str: 0.28, def: 0.09 };
+            case 'hank_def':   return { def: 0.35, str: 0.28, spd: 0.28, dex: 0.09 };
+            case 'hank_str':   return { str: 0.35, def: 0.28, dex: 0.28, spd: 0.09 };
+            case 'hank_spd':   return { spd: 0.35, def: 0.28, dex: 0.28, str: 0.09 };
+
+            // Goals whose primary/secondary follow the player's own stat order.
+            case 'baldr_ratio':
+            case 'gymi_heavy_specialist': {
+                const pairs = [
+                    { key: 'str', val: str }, { key: 'def', val: def },
+                    { key: 'spd', val: spd }, { key: 'dex', val: dex }
+                ].sort((a, b) => b.val - a.val);
+                if (String(goal) === 'baldr_ratio') {
+                    equal[pairs[0].key] = 100/324;
+                    equal[pairs[1].key] = 80/324;
+                    equal[pairs[2].key] = 72/324;
+                    equal[pairs[3].key] = 72/324;
+                } else {
+                    equal[pairs[0].key] = 0.322;
+                    equal[pairs[1].key] = 0.226;
+                    equal[pairs[2].key] = 0.226;
+                    equal[pairs[3].key] = 0.226;
+                }
+                return equal;
+            }
+
+            // 'se_rush' and anything unrecognised: single-stat advice lives in
+            // updateGoalRoadmap's own branch, so keep the neutral default here.
+            default:
+                return equal;
+        }
     }
 
     // Torn's v1 user endpoint returns bars/perks/gym/workstats/battlestats as
@@ -5502,6 +5565,16 @@
         console.log('[TornWarAdvisor] Detected gym page. Injecting Gym Advisor...');
         let isExpanded = (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_gym_expanded', false) : false);
 
+        // Publish the re-render hook so the advisor's ratio selector can
+        // refresh FOCUS. renderGymCard is hoisted within this function, so it
+        // is safe to bind here even though its declaration sits further down.
+        // Guarded so a stale hook (panel detached after navigating away) is a
+        // no-op rather than a crash.
+        twaGymPanelRefresh = function () {
+            if (!document.getElementById('twa-native-gym-advisor')) return;
+            renderGymCard();
+        };
+
         const wrapper = document.createElement('div');
         wrapper.id = 'twa-native-gym-advisor';
         wrapper.setAttribute('style', 'margin: 6px 0 10px 0; font-family: Arial, sans-serif; box-sizing: border-box;');
@@ -5588,7 +5661,21 @@
                 return e;
             });
             const topStat = Math.max(s, p, f, x);
-            const focus = total > 0 ? entries.slice().sort((m, n) => m.v - n.v)[0] : null;
+            // Focus follows the SELECTED RATIO, using the same engine as the
+            // GymIQ "Train Next" card in the advisor. Previously this was just
+            // `sort by lowest raw stat`, which ignored goalSelector entirely
+            // and so always recommended the smallest-numbered stat (Defense for
+            // most builds) no matter which ratio was chosen.
+            // No/empty saved goal -> equal 25% -> largest deficit == lowest raw
+            // stat, i.e. the old behaviour is preserved as the fallback.
+            const focusGoal = (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_selected_goal', '') : '');
+            const focusTargets = getGoalTargetPercents(focusGoal, { str: s, def: f, spd: p, dex: x });
+            const focus = total > 0
+                ? entries.slice().map(e => {
+                    e.deficit = (total * focusTargets[e.key]) - e.v; // >0 = behind target
+                    return e;
+                }).sort((m, n) => n.deficit - m.deficit)[0]
+                : null;
             const specQual = gymSpecialistQualification({ strength: s, speed: p, defense: f, dexterity: x });
             const trainsPerBar = gym.ept > 0 ? Math.floor(energyMax / gym.ept) : 0;
             const monthlyFocus = (focus && focus.dots && energyMax > 0) ? computeGymGain(focus.v, happyEff, focus.dots, gym.ept) * (focus.mod || 1) * trainsPerBar * 30 : null;
