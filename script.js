@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.4
+// @version      5.6.5
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.4';
+    const TWA_VERSION = '5.6.5';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -5352,7 +5352,12 @@
     // refresh) in ONE light user call. Deliberately independent of the big
     // Analyze — if that chain fails for any reason (key level, transient API
     // error, old caches), the panel recovers on its own and SURFACES errors
-    // instead of nagging "run Analyze" forever.
+    // instead of nagging "run Analyze" forever. Mirrors the battle-tested
+    // twaFetch transport exactly (Accept header, 20s timeout, console
+    // diagnostics) and adds a watchdog: if the GM bridge never calls back
+    // (permission prompt pending, manager quirk), the UI recovers instead of
+    // showing "Fetching…" eternally.
+    const GYM_FETCH_WATCHDOG_MS = (typeof window !== 'undefined' && window.TWA_GYM_WATCHDOG_MS) || 12000;
     function fetchGymLive(onDone) {
         const key = (typeof GM_getValue === 'function' ? GM_getValue('twa_torn_key', '') : '') || '';
         if (!key) {
@@ -5360,16 +5365,33 @@
             return;
         }
         const url = 'https://api.torn.com/user/?selections=bars,perks,gym,battlestats&key=' + encodeURIComponent(key) + '&comment=TornWarAdvisor';
-        const handle = (data) => onDone(data && !data.error ? data : { error: (data && data.error && (data.error.error || data.error)) || 'unknown API error' });
+        let settled = false;
+        const finish = (payload) => {
+            if (settled) return;
+            settled = true;
+            try { onDone(payload); } catch (e) {
+                console.error('[TornWarAdvisor] Gym panel callback failed:', e);
+            }
+        };
+        const handle = (data) => finish(data && !data.error ? data : { error: (data && data.error && (data.error.error || data.error)) || 'unknown API error' });
+        const watchdog = setTimeout(() => {
+            if (!settled) finish({ error: 'no response from the request bridge — click Retry, or run Analyze from the advisor (⚙️)' });
+        }, GYM_FETCH_WATCHDOG_MS);
+        const clearWatchdog = () => clearTimeout(watchdog);
         if (typeof GM_xmlhttpRequest === 'function') {
+            console.log('[TornWarAdvisor] Gym panel requesting via GM_xmlhttpRequest');
             GM_xmlhttpRequest({
-                method: 'GET', url, timeout: 15000,
-                onload: (r) => { try { handle(JSON.parse(r.responseText)); } catch (e) { onDone({ error: 'unreadable API response' }); } },
-                onerror: () => onDone({ error: 'network error' }),
-                ontimeout: () => onDone({ error: 'request timed out' })
+                method: 'GET', url, timeout: 20000,
+                headers: { 'Accept': 'application/json' },
+                onload: (r) => { clearWatchdog(); try { handle(JSON.parse(r.responseText)); } catch (e) { finish({ error: 'unreadable API response' }); } },
+                onerror: () => { clearWatchdog(); finish({ error: 'network error — check connection, or run Analyze from the advisor (⚙️)' }); },
+                ontimeout: () => { clearWatchdog(); finish({ error: 'request timed out — click Retry, or run Analyze from the advisor (⚙️)' }); }
             });
         } else {
-            fetch(url).then((r) => r.json()).then(handle).catch(() => onDone({ error: 'network error' }));
+            fetch(url, { headers: { 'Accept': 'application/json' } })
+                .then((r) => r.json())
+                .then((data) => { clearWatchdog(); handle(data); })
+                .catch(() => { clearWatchdog(); finish({ error: 'network error — check connection, or run Analyze from the advisor (⚙️)' }); });
         }
     }
     function checkAndInjectGymAdvisor() {
