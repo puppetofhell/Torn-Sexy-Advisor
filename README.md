@@ -1,10 +1,14 @@
 # Torn Sexy Advisor — Gym Panel Bug Fixes
 
 Patched copy of [`puppetofhell/Torn-Sexy-Advisor`](https://github.com/puppetofhell/Torn-Sexy-Advisor)
-**v5.6.6**, plus a self-contained test harness that proves the Gym Advisor panel can
+**v5.6.8**, plus a self-contained test harness that proves the Gym Advisor panel can
 fetch a real API key and render live data.
 
-Two real bugs were found and fixed. Both are present in upstream v5.6.6.
+Four real bugs were found and fixed. All four are present in upstream v5.6.6.
+
+> Version history: upstream **v5.6.6** → patched **v5.6.8**. Because the local
+> version now exceeds GitHub's, the in-dashboard *⟳ Update* button correctly
+> reports *"you are on a dev copy"* rather than prompting a downgrade.
 
 ---
 
@@ -93,6 +97,55 @@ Worth flagging for any future contributor:
 
 ---
 
+## Bug 4 — Gym panel FOCUS ignored the selected ratio
+
+Two different code paths both claimed to answer *"which stat should I train?"*,
+using **independent algorithms**, and neither knew about the other:
+
+| | Where | Algorithm |
+|---|---|---|
+| GymIQ "Train Next" (advisor) | `updateGoalRoadmap()` | largest **deficit vs the selected goal's target %** |
+| `FOCUS` (gym panel) | line 5591 | **lowest raw stat value** |
+
+```js
+// old gym panel
+const focus = entries.slice().sort((m, n) => m.v - n.v)[0];  // lowest number wins
+```
+
+The gym panel never read `goalSelector` or the persisted `twa_selected_goal` at
+all, so changing the ratio re-rendered the advisor card but left the panel
+permanently pointing at the smallest-numbered stat (Defense for most builds).
+
+Both paths now call one shared top-level helper:
+
+```js
+getGoalTargetPercents(goal, { str, def, spd, dex })
+```
+
+- Defined at **top level** — same scope rule as `normalizeTornUserPayload`;
+  `renderGymCard` lives inside `checkAndInjectGymAdvisor` and would otherwise
+  throw `ReferenceError`.
+- `updateGoalRoadmap()` had **17 inline `targetPercents = …` assignments removed**
+  so the mapping exists in exactly one place and cannot drift.
+- The gym panel re-rendered via a new `twaGymPanelRefresh` hook, because
+  `renderGymCard()` is **not in scope** from the ratio-change handlers (two of
+  them: `#goalSelector` and `#twa-native-goal-select`).
+- **No goal saved → equal 25% targets → largest deficit == lowest raw stat**,
+  so the previous behaviour is preserved exactly as the fallback.
+
+### Verified (all 12 goal ids, 0 console errors)
+
+`baldr_dex`/`baldr_def`/`baldr_ratio`/`pure_balanced`/`gymi_heavy_specialist`/
+`hank_def`/`hank_spd`/`se_rush` → **Defense** ·
+`baldr_str`/`baldr_spd`/`hank_dex`/`hank_str` → **Strength**
+
+Every one matches an independent recomputation of the GymIQ formula.
+
+> Known limitation: `se_rush` is a single-stat milestone mode rather than a
+> ratio, so the panel falls back to the neutral equal-25% default.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -102,7 +155,7 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim-live.html` | **Use this one.** Real `fetch()` pass-through to `api.torn.com`. Enter your own Limited (Level 2) key. |
 | `gym-sim.html` | Scenario A — mock API, deterministic, for verifying the render math. |
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
-| `script.js` | The patched v5.6.6 userscript under test. |
+| `script.js` | The patched v5.6.8 userscript under test. |
 
 ### How to run
 
@@ -136,7 +189,7 @@ Gain math independently re-derived outside the script:
 
 ## Notes
 
-- `sim/script.js` is **5,815 lines** — upstream v5.6.6 plus these fixes.
+- `sim/script.js` is **5,902 lines** — upstream v5.6.6 (5,747 lines) plus these fixes.
 - No diagnostic/`console.error` scaffolding remains.
 - Files are UTF-8 **without BOM**. (Windows PowerShell 5.1 `Get-Content` reads
   no-BOM files as ANSI and will *display* them as mojibake — the bytes are fine.)
