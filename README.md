@@ -1,16 +1,30 @@
 # Torn Sexy Advisor — Gym Panel Bug Fixes
 
 Patched copy of [`puppetofhell/Torn-Sexy-Advisor`](https://github.com/puppetofhell/Torn-Sexy-Advisor)
-**v5.6.10**, plus a self-contained test harness that proves the Gym Advisor panel can
+**v5.6.11**, plus a self-contained test harness that proves the Gym Advisor panel can
 fetch a real API key and render live data.
 
 Four real bugs were found and fixed. All four are present in upstream v5.6.6.
 Three further changes landed locally: native panel sync (v5.6.9), a full retheme
-(v5.6.9), and tab removal plus a palette completion pass (v5.6.10).
+(v5.6.9), and tab removal plus a palette completion pass (v5.6.10). v5.6.11 is a
+version bump only — it exists so Tampermonkey's updater has a higher remote
+`@version` to detect.
 
-> Version history: upstream **v5.6.6** → patched **v5.6.10**. Because the local
-> version now exceeds GitHub's, the in-dashboard *⟳ Update* button correctly
-> reports *"you are on a dev copy"* rather than prompting a downgrade.
+> Version history: upstream **v5.6.6** → GitHub **v5.6.10** → local **v5.6.11**.
+> GitHub currently serves a blob byte-identical to our v5.6.10 build
+> (`02646df7fba1a3927964ce61782d449e848b19cb`, 397,065 bytes).
+>
+> Two different update paths, two different messages:
+>
+> - **Tampermonkey** compares the remote `@version` against the *installed* one.
+>   Equal → *"No update found"* (correct — nothing newer exists). Higher → it
+>   offers the update.
+> - **The in-dashboard ⟳ Update button** compares remote against `TWA_VERSION`.
+>   Equal → *"You are on the latest version"*. Remote lower → *"you are on a dev
+>   copy"*. Higher → *"Update available"*.
+>
+> With local at v5.6.11 and GitHub at v5.6.10, both correctly report no update
+> / dev copy until GitHub is pushed the newer file.
 
 ---
 
@@ -280,7 +294,7 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim-live.html` | **Use this one.** Real `fetch()` pass-through to `api.torn.com`. Enter your own Limited (Level 2) key. |
 | `gym-sim.html` | Scenario A — mock API, deterministic, for verifying the render math. |
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
-| `script.js` | The patched v5.6.10 userscript under test. |
+| `script.js` | The patched v5.6.11 userscript under test. |
 
 ### How to run
 
