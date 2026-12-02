@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.6
+// @version      5.6.7
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -408,6 +408,10 @@
                 twaEl('loading').style.display = 'none';
                 return;
             }
+
+            // Flatten->nested normalization BEFORE any consumer reads the
+            // bars/perks/gym/battlestats/workstats keys off `data`.
+            normalizeTornUserPayload(data);
 
             globalPlayerData = data;
             globalEquipment = equipData.equipment || [];
@@ -4262,6 +4266,64 @@
         return fallback;
     }
 
+    // Torn's v1 user endpoint returns bars/perks/gym/workstats/battlestats as
+    // FLAT top-level fields (energy, happy, active_gym, education_perks,
+    // manual_labor, strength, ...), NOT nested under data.bars / data.perks /
+    // data.gym / data.workstats / data.battlestats. Both the dashboard and the
+    // gym panel read the nested shape, so normalize once at the transport
+    // boundary - the money selection already needed this (see the
+    // money_onhand comment in startAnalysis), and these five did not get it.
+    // Idempotent: never overwrites a response that already carries the key.
+    // MUST stay at TOP-LEVEL scope: fetchGymLive (gym panel) lives outside the
+    // dashboard closure and would throw ReferenceError otherwise.
+    function normalizeTornUserPayload(data) {
+        if (!data || typeof data !== 'object' || data.error) return data;
+        if (!data.bars && (data.energy || data.nerve || data.happy || data.life)) {
+            data.bars = {
+                energy: data.energy || {},
+                nerve: data.nerve || {},
+                happy: data.happy || {},
+                life: data.life || {}
+            };
+        }
+        if (!data.battlestats && (data.strength != null || data.dexterity != null)) {
+            data.battlestats = {
+                strength: data.strength || 0,
+                defense: data.defense || 0,
+                speed: data.speed || 0,
+                dexterity: data.dexterity || 0
+            };
+        }
+        if (!data.gym && data.active_gym != null) {
+            data.gym = { active_gym: data.active_gym };
+        }
+        if (!data.perks) {
+            // Flat <bucket>_perks arrays -> one buckets object keyed the way
+            // computeGymModifiers / GYM_PERK_SOURCE_LABELS expect.
+            const PERK_BUCKETS = {
+                book_perks: 'book', education_perks: 'education',
+                enhancer_perks: 'enhancer', faction_perks: 'faction',
+                job_perks: 'job', merit_perks: 'merits',
+                property_perks: 'property', hobby_perks: 'hobby',
+                stock_perks: 'stock'
+            };
+            const perks = {};
+            let any = false;
+            Object.entries(PERK_BUCKETS).forEach(([flatKey, bucket]) => {
+                if (Array.isArray(data[flatKey])) { perks[bucket] = data[flatKey]; any = true; }
+            });
+            if (any) data.perks = perks;
+        }
+        if (!data.workstats && (data.manual_labor != null || data.intelligence != null || data.endurance != null)) {
+            data.workstats = {
+                manual_labor: data.manual_labor || 0,
+                intelligence: data.intelligence || 0,
+                endurance: data.endurance || 0
+            };
+        }
+        return data;
+    }
+
     // "Data X ago" chip for native panels: they render from the GM cache, so
     // users should know how old that data is (and when to re-run Analyze).
     // NOTE: must stay at TOP-LEVEL scope — the native panels (ammo, merits,
@@ -5377,7 +5439,9 @@
                 console.error('[TornWarAdvisor] Gym panel callback failed:', e);
             }
         };
-        const handle = (data) => finish(data && !data.error ? data : { error: (data && data.error && (data.error.error || data.error)) || 'unknown API error' });
+        // Same flat→nested normalization as startAnalysis: the panel reads
+        // data.bars / data.perks / data.gym / data.battlestats off this payload.
+        const handle = (data) => finish(data && !data.error ? normalizeTornUserPayload(data) : { error: (data && data.error && (data.error.error || data.error)) || 'unknown API error' });
         const viaPageFetch = () => {
             // api.torn.com serves permissive CORS headers (browser tools like
             // FFScouter fetch it page-side), so when the GM bridge is wedged
@@ -5414,7 +5478,7 @@
     function checkAndInjectGymAdvisor() {
         // Per-injection state for the self-fetch (reset when the panel is
         // rebuilt after Analyze / cache changes).
-        const gymLive = { attempted: false, error: null };
+        const gymLive = { attempted: false, error: null, fetching: false };
         // Local short-number formatter — the global formatShortNumber const
         // lives in an inner scope (dashboard renderer) not visible here.
         const formatShortNumber = (num) => {
@@ -5468,6 +5532,7 @@
             const hasKey = !!(typeof GM_getValue === 'function' && GM_getValue('twa_torn_key', ''));
             if (needFetch && hasKey && !gymLive.attempted) {
                 gymLive.attempted = true;
+                gymLive.fetching = true;
                 fetchGymLive((data) => {
                     if (!data.error) {
                         if (typeof GM_setValue === 'function') {
@@ -5482,6 +5547,7 @@
                     } else {
                         gymLive.error = String(data.error);
                     }
+                    gymLive.fetching = false;
                     renderGymCard();
                 });
             }
@@ -5541,7 +5607,7 @@
                                 <span style="color:${barsOK ? '#4caf50' : '#ff8a80'};">Happy/E${barsOK ? '✓' : '✗'}</span>
                                 <span style="color:${perksOK ? '#4caf50' : '#ff8a80'};">Perks${perksOK ? '✓' : '✗'}</span>
                                 <span style="color:${gymOK ? '#4caf50' : '#ff8a80'};">Gym${gymOK ? '✓' : '✗'}</span>
-                                ${needFetch ? `<button id="twa-gym-fetch-btn" style="background:#2a2a36; color:#ccc; border:1px solid #444; border-radius:3px; padding:1px 6px; font-size:9px; cursor:pointer;">${gymLive.attempted && gymLive.error ? '↻ Retry fetch' : gymLive.attempted ? 'Fetching…' : '↻ Fetch live data'}</button>` : ''}
+                                ${needFetch ? `<button id="twa-gym-fetch-btn" style="background:#2a2a36; color:#ccc; border:1px solid #444; border-radius:3px; padding:1px 6px; font-size:9px; cursor:pointer;">${gymLive.fetching ? 'Fetching…' : gymLive.error ? '↻ Retry fetch' : '↻ Fetch live data'}</button>` : ''}
                             </span>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
@@ -5565,7 +5631,7 @@
                                     ? `<span style="color:#ff8a80;">fetch failed: ${escapeHtml(gymLive.error)} — retry with the button above</span>`
                                     : (!hasKey
                                         ? '<span style="color:#888;">none detected — save your API key in the advisor (⚙️) so the panel can pull your perks</span>'
-                                        : (gymLive.attempted ? '<span style="color:#888;">fetching your perks…</span>' : '<span style="color:#888;">none detected in your API perks (no book/education/steadfast/company gym bonuses active)</span>')))}
+                                        : (gymLive.fetching ? '<span style="color:#888;">fetching your perks…</span>' : '<span style="color:#888;">none detected in your API perks (no book/education/steadfast/company gym bonuses active)</span>')))}
                         </div>
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px;">
                             ${entries.map(e => `
@@ -5609,6 +5675,7 @@
                     e.preventDefault();
                     gymLive.attempted = true;
                     gymLive.error = null;
+                    gymLive.fetching = true;
                     fetchBtn.textContent = 'Fetching…';
                     fetchGymLive((data) => {
                         if (!data.error) {
@@ -5625,6 +5692,7 @@
                         } else {
                             gymLive.error = String(data.error);
                         }
+                        gymLive.fetching = false;
                         renderGymCard();
                     });
                 });
