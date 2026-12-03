@@ -1,0 +1,468 @@
+# Torn Sexy Advisor — Gym Panel Bug Fixes
+
+Patched copy of [`puppetofhell/Torn-Sexy-Advisor`](https://github.com/puppetofhell/Torn-Sexy-Advisor)
+**v5.6.14**, plus a self-contained test harness that proves the Gym Advisor panel can
+fetch a real API key and render live data.
+
+Four real bugs were found and fixed. All four are present in upstream v5.6.6.
+Six further changes landed locally: native panel sync (v5.6.9), a full retheme
+(v5.6.9), tab removal plus a palette completion pass (v5.6.10), the
+torn.com-verified dark theme (v5.6.12), a text-density pass that cuts the
+first-read prose (v5.6.13), and a native Mission Shop buy advisor on the
+Missions page (v5.6.14). v5.6.11 is a version bump only — it
+exists so Tampermonkey's updater has a higher remote `@version` to detect.
+
+> Version history: upstream **v5.6.6** → GitHub **v5.6.11** → local **v5.6.14**.
+>
+> Two different update paths, two different messages:
+>
+> - **Tampermonkey** compares the remote `@version` against the *installed* one.
+>   Equal → *"No update found"* (correct — nothing newer exists). Higher → it
+>   offers the update.
+> - **The in-dashboard ⟳ Update button** compares remote against `TWA_VERSION`.
+>   Equal → *"You are on the latest version"*. Remote lower → *"you are on a dev
+>   copy"*. Higher → *"Update available"*.
+>
+> With local and GitHub both at v5.6.14, both correctly report no update.
+
+---
+
+## Bug 1 — API response shape mismatch (panel never got data)
+
+Torn's `v1/user` endpoint returns `bars`, `perks`, `gym`, `workstats` and
+`battlestats` as **flat top-level fields**. The script reads them **nested**.
+
+| Upstream line | Code | Real API actually sends |
+|---|---|---|
+| 433 | `globalBarsData = data.bars \|\| {}` | `energy`, `nerve`, `happy`, `life` |
+| 437 | `globalWorkStatsData = data.workstats \|\| {}` | `manual_labor`, `intelligence`, `endurance` |
+| 465 | `data.perks \|\| {}` | `education_perks[]`, `faction_perks[]`, … |
+| 466 | `data.gym \|\| {}` | `active_gym: 24` |
+| 467 | battlestats | `strength`, `defense`, `speed`, `dexterity` |
+
+### Symptoms
+
+- All four status chips showed `✗` — except `Stats✓`, which was a **false
+  positive**: battlestats has a flat fallback the other four lack.
+- `Perks✓` was *also* a false positive. Upstream only checked that the key
+  **exists**, so the string `'{}'` passed the check.
+- Caches were literally written as `'{}'`, so nothing downstream could render.
+
+### Fix
+
+Added `normalizeTornUserPayload()` — flattens the flat response into the nested
+shape every consumer expects. It is **idempotent** (never overwrites a response
+that already carries the key) and is called at both transport boundaries:
+
+- `startAnalysis` (dashboard path)
+- `fetchGymLive` → `handle()` (gym panel path)
+
+---
+
+## Bug 2 — "Fetching…" locked forever
+
+The auto-fetch path set `gymLive.attempted = true` but **never reset it on
+success**, while the manual-button path *did* reset it (upstream line 5624).
+The two paths disagreed, and the label keyed off the wrong flag.
+
+Upstream line 5544:
+
+```js
+gymLive.attempted && gymLive.error ? '↻ Retry fetch'
+: gymLive.attempted                ? 'Fetching…'
+: '↻ Fetch live data'
+```
+
+After one auto-fetch, `attempted` is permanently `true`, so the label locks to
+**"Fetching…"** even on success. Line 5568 had the same flaw for the status
+line ("fetching your perks…").
+
+### Fix
+
+Introduced an explicit `gymLive.fetching` flag, set and cleared on **both**
+paths. The label now reads:
+
+```
+fetching ? 'Fetching…' : error ? '↻ Retry fetch' : '↻ Fetch live data'
+```
+
+---
+
+## Bug 3 (hazard) — scope, and a `catch` that lies
+
+Worth flagging for any future contributor:
+
+1. **`fetchGymLive` lives outside the dashboard closure.** A helper placed at
+   4-space indent inside `initAdvisorLogic` *looks* top-level but is not —
+   calling it from `fetchGymLive` throws
+   `ReferenceError: normalizeTornUserPayload is not defined`.
+
+   The upstream author already documented this exact trap at line 4270:
+
+   > *must stay at TOP-LEVEL scope — the native panels call this from outside
+   > the dashboard closure. Losing this definition made exactly those four
+   > panels crash on injection.*
+
+   Indentation is a reliable-looking liar in this file; brace-depth analysis is
+   what proves scope. The helper now sits at **true top level**.
+
+2. **The `onload` `catch` wraps both `JSON.parse` and `handle()`**, so *any*
+   downstream error is mislabelled as `"unreadable API response"`. That
+   swallowed the `ReferenceError` above and cost several debugging cycles.
+
+---
+
+## Bug 4 — Gym panel FOCUS ignored the selected ratio
+
+Two different code paths both claimed to answer *"which stat should I train?"*,
+using **independent algorithms**, and neither knew about the other:
+
+| | Where | Algorithm |
+|---|---|---|
+| GymIQ "Train Next" (advisor) | `updateGoalRoadmap()` | largest **deficit vs the selected goal's target %** |
+| `FOCUS` (gym panel) | line 5591 | **lowest raw stat value** |
+
+```js
+// old gym panel
+const focus = entries.slice().sort((m, n) => m.v - n.v)[0];  // lowest number wins
+```
+
+The gym panel never read `goalSelector` or the persisted `twa_selected_goal` at
+all, so changing the ratio re-rendered the advisor card but left the panel
+permanently pointing at the smallest-numbered stat (Defense for most builds).
+
+Both paths now call one shared top-level helper:
+
+```js
+getGoalTargetPercents(goal, { str, def, spd, dex })
+```
+
+- Defined at **top level** — same scope rule as `normalizeTornUserPayload`;
+  `renderGymCard` lives inside `checkAndInjectGymAdvisor` and would otherwise
+  throw `ReferenceError`.
+- `updateGoalRoadmap()` had **17 inline `targetPercents = …` assignments removed**
+  so the mapping exists in exactly one place and cannot drift.
+- The gym panel re-rendered via a new `twaGymPanelRefresh` hook, because
+  `renderGymCard()` is **not in scope** from the ratio-change handlers (two of
+  them: `#goalSelector` and `#twa-native-goal-select`).
+- **No goal saved → equal 25% targets → largest deficit == lowest raw stat**,
+  so the previous behaviour is preserved exactly as the fallback.
+
+### Verified (all 12 goal ids, 0 console errors)
+
+`baldr_dex`/`baldr_def`/`baldr_ratio`/`pure_balanced`/`gymi_heavy_specialist`/
+`hank_def`/`hank_spd`/`se_rush` → **Defense** ·
+`baldr_str`/`baldr_spd`/`hank_dex`/`hank_str` → **Strength**
+
+Every one matches an independent recomputation of the GymIQ formula.
+
+> Known limitation: `se_rush` is a single-stat milestone mode rather than a
+> ratio, so the panel falls back to the neutral equal-25% default.
+
+---
+
+## v5.6.9 — native panels follow the main advisor
+
+`runEmbedChecks()` only ran on load and on SPA navigation, so after a
+re-analysis or a goal-ratio change the main advisor updated while the five
+non-gym native panels kept whatever they had first rendered.
+
+Added a top-level `twaNativePanelsRefresh()` that:
+
+1. removes the five wrapper nodes — `twa-native-mods-advisor`, `-ammo-`,
+   `-merits-`, `-inventory-cleaner`, `-stocks-`
+2. refreshes the gym panel **in place** via `twaGymPanelRefresh()` rather than
+   re-injecting it — re-injection would reset the per-injection `gymLive` latch
+   and trigger a second, unnecessary API fetch
+3. re-runs `runEmbedChecks()`
+
+It is called from `startAnalysis` (immediately after `GM_setValue('twa_last_analysis', …)`)
+and from the `#goalSelector` change handler, where it replaces the older
+gym-only hook.
+
+**Verified live:** status chips `✗✗✗✗ → ✓✓✓✓`, FOCUS tracked `baldr_dex → hank_str`
+(Defense → Strength), **6 API calls total = Analyze's own batch**, 0 gym
+self-fetches, 0 console errors.
+
+---
+
+## v5.6.9 — retheme to Torn's own visual language
+
+Applied to every surface: the modal, all six native panels, and the launcher.
+
+| Token | Before (Material-ish) | After (Torn) |
+|---|---|---|
+| Corner radius | 3–30px, 114 sites | `border-radius:0` — Torn panels are flat |
+| Body / window | `#121214` near-black | `#121212` |
+| Panel shell | `#1c1c22` | `#5a5a5a` |
+| Recessed block | `#1f1f27`, `#15151a`, … (13 tokens) | `#383838` |
+| Border | `#2e2e38` | `#444444` |
+| Accent | `#ff9900` orange (50 sites) | `#cc0000` fill / `#ff5252` text |
+| Font | `-apple-system, "Segoe UI", Roboto` | `Verdana, Arial, Helvetica, sans-serif` |
+| Header bar | flat grey | `linear-gradient(#6d6d6d → #494949)` |
+
+Three details worth knowing:
+
+- **The accent is split by role.** `--accent-orange` was one token used as
+  *fill* (26 sites) and as *text* (45 sites). A single value cannot serve both —
+  red text on a red fill is invisible. The variable now holds `#cc0000`
+  (fills, borders) and every `color: var(--accent-orange)` was rewritten to the
+  lighter `#ff5252`, which stays readable on `#121212` and on grey.
+- **Torn's signature red top edge.** All six panel shells and the modal got
+  `border-top: 3px solid #cc0000` in place of a coloured left border.
+  (A `border-left` on `.advice-item` was deliberately left alone — it is a
+  quote marker paired with `padding-left`, not a shell.)
+- **Contrast flip.** 13 sites that set `background:#ff9900; color:#000` were
+  rewritten to `background:#cc0000; color:#fff` so no red fill kept black text.
+
+The pass was scripted rather than hand-edited, and reported its own counts
+(114 radii, 49 accent-text rewrites, 6 shells, 0 leftovers), then re-checked
+for a BOM, CRLF drift and line count.
+
+---
+
+## v5.6.10 — removed tabs, and the palette pass the retheme needed
+
+### Two tabs removed
+
+**Activity & Lifestyle** (`twa-tab-activity`) and **Property & Income**
+(`twa-tab-property`) are gone, with everything they dragged along:
+
+| Removed | Where |
+|---|---|
+| 2 tab buttons | `TWA_EMBEDDED_HTML` tab-bar |
+| 2 tab panes + their `TAB 6`/`TAB 7` comments | `TWA_EMBEDDED_HTML` |
+| 2 `safeRender(...)` calls | render pipeline |
+| `renderActivityAndLifestyle()` (128 lines) | closure scope |
+| `renderPropertyAndIncome()` (71 lines) | closure scope |
+
+Pre-flight asserted each identifier existed exactly where expected before any cut
+(renderers ×2 = call + definition, pane/button ids ×1, inner ids ×1), and that the
+only `openDashboard(...)` callers are `gear`, `merits` and `economy` — so nothing
+could navigate to a pane that no longer exists. `switchTwaTab()` is guarded with
+`if (targetBtn)` / `if (targetTab)`, so a stale caller degrades instead of
+throwing. The 5 inner container ids (`twa-activityBars`, `twa-propertyBreakdown`,
+…) had no references outside their own panes.
+
+The removed block was verified to contain **no closure-level declarations other
+than the two functions** — every `const` inside was function-scoped, so no shared
+helper was lost. `escapeHtml` (line 42) was never inside it.
+
+**Verified:** 6 buttons ↔ 6 panes one-to-one, every tab switches to its own
+non-empty pane, 0 errors.
+
+### Tab bar overflow
+
+Six tabs still measured **1010px inside a 950px bar**, so *Missions* was clipped
+behind a horizontal scrollbar. `.tab-btn` padding went `10px 18px → 10px 12px`;
+the bar now measures **950 / 950 — exact fit**.
+
+> Note: the `padding: 8px 12px` rule that looks like a fix is inside
+> `@media (max-width: 640px)` and never applied on desktop.
+
+### Palette completion pass
+
+The v5.6.9 retheme had been driven by a hand-enumerated token list, which
+**missed a whole second family** — 24 bluish dark surfaces from the original
+Material palette (`#17171d`, `#2a2a35`, `#282833`, `#3e3e4e`, …).
+
+Because the correct target depends on the property, the pass is **role-aware**:
+
+- **border** declarations → `#444444` (matched *inside* `border…:` only, so a
+  token used as both border and background maps correctly — `#2a2a35` is
+  9 borders + 2 backgrounds)
+- native-panel header gradients `#282833 → #1e1e26` → `#6d6d6d → #494949`,
+  matching the modal header
+- remaining surfaces → neutral ladder `#2a2a2a` / `#383838` (same lightness,
+  blue cast removed)
+- bluish text `#9a9aa5`, `#b0b0c0` → `#d5d5d5`
+
+Distinct hex tokens went **80 → 53**, residue check clean.
+
+> Trap: `#039` is **not a colour** — it is the `&#039;` HTML entity inside
+> `escapeHtml`. The pass asserts its count is exactly 1 and leaves it alone.
+
+---
+
+## v5.6.12 — torn.com-verified dark theme
+
+Every colour in this pass was taken from torn.com's own stylesheets (fetched
+`dark_mode/vars.css` + 12 further sheets), not pixel-guessed.
+
+| Role | Was | Now (torn source) |
+|---|---|---|
+| Page background | `#121212` | `#191919` |
+| Panel / card | `#5a5a5a` | `#333333` (`--card-bg`) |
+| Borders | `#444444` | `#444444` (unchanged) |
+| Title gradients | `#6d6d6d → #494949` | `#555555 → #333333` |
+| Inset / track | `#2a2a2a` | `#242424` (torn header bar) |
+| Accent (`--accent-orange`, primary buttons, borders) | `#cc0000` red | `#82c91e` (torn `--default-green-color`) |
+| Status / health green | `#4caf50` | `#82c91e` (torn `--user-status-green-color`) |
+
+Key rules applied:
+
+- **Semantic split.** `#cc0000` red stayed only where it means *danger*:
+  OFFENSE badge, hospital/error/warning text, verdict default, top-up cost,
+  live-BSP border. Primary buttons, launcher, panel border-tops and S-TIER
+  badges went green.
+- **The 4 warning sites** were re-pointed to `var(--accent-red)` *before* the
+  accent var flipped, so they stay red.
+- **Contrast rule:** light fills (`#82c91e`) get `color:#000`; dark fills keep
+  white. The verdict badge derives its text from the fill colour at render time.
+- **Recorded-but-rejected:** `#00ff00`, `#363f36` and `#2a2a2a` do not exist
+  anywhere in torn's CSS — `#2a2a2a` had been TWA's own invention (13 sites)
+  and was replaced with torn's verified `#242424`.
+- Retired tokens now count **0** across the file: `#4caf50`, `#2a2a2a`,
+  `#121212`, `#5a5a5a`, `#6d6d6d`, `#494949`, `rgba(76,175,80…)`,
+  `rgba(204,0,0…)`.
+
+---
+
+## v5.6.13 — readability pass (takeaway first, prose on demand)
+
+The panel had accumulated self-explanatory text that users read once and then
+skip forever. This pass trims first-read volume without losing information.
+
+| Site | Was | Now |
+|---|---|---|
+| Header subtitle | 100-char feature list | `Ranked War Optimizer for Torn City.` |
+| War Scanner description | 2-line "what this box does" div | removed (heading + button already say it) |
+| Gym Ratio description | "Calculates exact stat targets…" div | removed |
+| Enemy Scout description | "…directly from your installed BSP userscript cache or mathematical energy model:" | `Enter an enemy Torn User ID for their Predicted Total Battle Stats (TBS).` |
+| Training Economy description | 3-stage paragraph | one-line `Stage roadmap:` chain |
+| Defend Win Rate explainer | 3–4 sentence essay always visible | verdict + numbers stay; the essay is collapsed behind a `<details>` "Why?" toggle (all 4 branches) |
+
+Rules applied:
+
+- **Delete** a description when the heading and button already imply the action.
+- **Trim to the instruction** when the user must act (enter an ID).
+- **Collapse, don't delete**, explanatory prose — one click away instead of zero.
+- Verdict lines, numbers, tables, badges and data-driven advice items are
+  untouched; only static first-read prose changed.
+
+Verified: `SYNTAX_OK` (headless Chrome `new Function()`), UTF-8 no BOM,
+LF-only, forbidden colours still 0, `#cc0000` still exactly 8 danger sites.
+
+---
+
+## v5.6.14 — Mission Shop buy advisor (native Missions-page panel)
+
+A seventh native embed, injected on `page.php?sid=missions` **between Duke's
+mission list (`#missionsMainContainer`) and the buyable-items shop
+(`#viewMissionsRewardsContainer`)**. It scans every reward row Torn renders,
+cross-references what we already own, and gives one verdict per row:
+**BUY / MAYBE / SKIP / AVOID**.
+
+### What it reads
+
+| Source | How | Why |
+|---|---|---|
+| Shop rows | DOM `.rewards-list > li` + `data-ammo-info` JSON, plus `.title` cost, `.tt-mission-reward-owned`, `.tt-mission-reward-total/-points`, `.short-time` | the offers themselves |
+| Credit balance | `#viewMissionsRewardsContainer .title-black` → `Available Rewards N` | blocks a BUY we cannot afford |
+| Owned items | `POST /item.php` `step=getNotAllItemsListWithoutGroups` (paginated 100/page) | "you already hold 192" |
+| Owned mods | `GET /page.php?sid=itemsModsData&step=getUserUpgrades` | which mod is on the slot now |
+| Mod catalogue | `GET /page.php?sid=itemsModsData&step=getAllUpgrades` | `stage`/`effectDesc` for the tier test |
+
+The last two need the `rfc_v` cookie forwarded as an `rfcv` query token **and**
+an `X-Requested-With: XMLHttpRequest` header — without the header Torn answers
+`"This page is not available on direct request"`. The inventory POST needs
+neither. All same-origin: **no API key, no third party.** Inventory/mod
+responses are cached in GM storage (15 min / 24 h for the static catalogue) and
+the panel's own **Refresh** button clears them.
+
+### Verdict rules
+
+- **Ammo** — same fit rules as the Ammo Locker: Strength→Tracer,
+  Speed/Dex→Hollow Point on primaries and Piercing on secondaries,
+  Defense→Piercing. Then: skip if the equipped guns cannot fire it, skip above
+  1,000 rounds already owned, and Incendiary (flat damage + burn) is never in
+  the fit trio.
+- **Weapon mod** — must pass **all three**: it fits a gun we actually have
+  equipped (the shop row lists compatible weapons); it sits in the current
+  build's S or A tier from `getModSynergyData` (Avoid tier → red **AVOID**);
+  and it is **strictly better than the mod we already own on that line**
+  (`type × subType`).
+- **Item** — ranked by Torn's own `Credit value` (market value ÷ credits);
+  skip once we already hold 100+, buy at the top of the shop, MAYBE when we own
+  none and the rate is fair.
+
+The tier test uses **`stage`, not `value`**: value is only populated for some
+lines (brakes, suppressors, lights and grips all store `0`, every sight stores
+`1`), so it cannot order a line. `stage` is Torn's own tier counter and rises
+with quality — `Standard Brake` stage 1 → `Heavy Duty Brake` stage 2 →
+`Tactical Brake` stage 3.
+
+### Verified (live DOM shape + stubbed endpoints, headless assertions)
+
+Injected after `missionsMainContainer`, 6 rows, summary
+`2 of 6 worth buying • 1 maybe • 13,432 cr available`:
+
+| Row (Strength build) | Verdict |
+|---|---|
+| 12 Gauge Incendiary | SKIP — off-plan, build wants Tracer |
+| Morphine ×25 | SKIP — already stocked, 192 on hand |
+| Flexible Body Armor | MAYBE — own none, $12,064 per credit |
+| First Aid Kit ×50 | SKIP — already stocked, 196 on hand |
+| 12 Gauge Tracer ×250 | **BUY** — fits: Benelli M4 Super |
+| Standard Brake | **BUY** — fills an empty slot, S-tier |
+
+Branch coverage also asserted: gear-fit failure → *no gun you have equipped
+takes this mod*; already owned → skip; higher tier owned → *your Heavy Duty
+Brake is at least as good*; better tier on offer → *beats your Standard Brake*;
+switching the goal selector to Defense Tank re-renders (brake → *no synergy*,
+tracer → *wants Piercing*), persists `twa_selected_goal`, and Refresh reloads
+without error.
+
+---
+
+## Test harness
+
+No Tampermonkey install required — the three GM APIs are stubbed.
+
+| File | What it does |
+|---|---|
+| `gym-sim-live.html` | **Use this one.** Real `fetch()` pass-through to `api.torn.com`. Enter your own Limited (Level 2) key. |
+| `gym-sim.html` | Scenario A — mock API, deterministic, for verifying the render math. |
+| `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
+| `shop-sim.html` | Mission Shop buy advisor on a replica of Torn's Missions DOM. Stubs `fetch` (inventory / owned mods / mod catalogue) so every BUY / MAYBE / SKIP branch renders offline. **Needs `?sid=missions` in the URL** — the panel gates on it, so open `shop-sim.html?sid=missions`. |
+| `script.js` | The patched v5.6.14 userscript under test. |
+
+### How to run
+
+1. Open `gym-sim-live.html` in a browser.
+2. Paste your key into the panel input and press **Enter** (the key saves on
+   `change` — Enter or blur — not per keystroke).
+3. Click **Analyze Combat Profile**, or let the panel auto-fetch.
+
+Expected: four green chips, fetch button disappears, live gains rendered.
+
+### Verified results
+
+Against a real key, with **0 console errors**:
+
+| Cache | Result |
+|---|---|
+| `twa_cached_bars` | 4 keys — energy 85/150, happy 4957/5025 |
+| `twa_cached_perks` | 8 buckets — education 60, faction 21, merits 17, enhancer 15, job 7, property 4, stock 2 |
+| `twa_cached_gym` | `active_gym: 24` → George's (auto-detected) |
+| `twa_cached_battlestats` | 4 stats, 2.51B total |
+
+Gain math independently re-derived outside the script:
+
+- `per100E ÷ perTrain = 10` exactly, for every stat
+- Monthly = `250,000 × 15 trains × 30 days = 112.5M` vs panel's **112.48M**
+  (rounding)
+- Focus = lowest stat = Defense; `468M ÷ 783M = 59.8%` → panel's
+  "60% of top stat"
+
+---
+
+## Notes
+
+- `sim/script.js` is **6,336 lines** — upstream v5.6.6 (5,747 lines) plus the fixes,
+  less the two removed tab renderers, plus the native embeds added since.
+- No diagnostic/`console.error` scaffolding remains.
+- Files are UTF-8 **without BOM**. (Windows PowerShell 5.1 `Get-Content` reads
+  no-BOM files as ANSI and will *display* them as mojibake — the bytes are fine.)
+- The API key is sent in the URL path to `www.lol-manager.com` on some paths —
+  a pre-existing upstream concern, not introduced here.
