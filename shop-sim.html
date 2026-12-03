@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Missions | TORN (harness)</title>
+<script>
+// ---- Tampermonkey shims (run before the userscript) ---------------------
+window.__twaStore = {
+    twa_selected_goal: 'baldr_str',
+    twa_cached_equipment: JSON.stringify([
+        { name: 'Benelli M4 Super', type: 'Weapon', sub_type: 'Primary' },
+        { name: 'Glock 17', type: 'Weapon', sub_type: 'Secondary' }
+    ])
+};
+window.GM_getValue = function (k, d) { return (k in window.__twaStore) ? window.__twaStore[k] : d; };
+window.GM_setValue = function (k, v) { window.__twaStore[k] = v; };
+</script>
+</head>
+<body>
+
+<!-- Mirrors torn.com/page.php?sid=missions: content-wrapper.autumn holds the
+     Duke mission list, then the buyable-items shop, then a clear div. -->
+<div class="content-wrapper autumn">
+    <div class="content-title m-bottom10">Missions</div>
+    <div id="missionsMainContainer">
+        <div class="giver-cont">Duke &mdash; mission list placeholder</div>
+    </div>
+    <div id="viewMissionsRewardsContainer">
+        <div class="title-black">Available Rewards
+ 13,432
+You have 13,432 mission credits. Credits can be acquired by completing missions and contracts, and can be spent on special items, ammunition and attachments.</div>
+        <div class="rewards-slider-underlayer"></div>
+        <ul class="rewards-slider" id="harnessRewards"></ul>
+    </div>
+    <div class="clear"></div>
+</div>
+
+<script>
+// ---- Shop rows (verbatim data-ammo-info shape from the live page) -------
+var ROWS = [
+    { list: 0, info: { type: 'incendiary', basicType: 'Ammo',
+        weapons: [{ ID: 22, name: 'Sawed-Off Shotgun' }, { ID: 28, name: 'Benelli M4 Super' }, { ID: 223, name: 'Jackhammer' }],
+        name: '12 Gauge Cartridge', title: '12 Gauge Cartridge', nameShort: '12 Gauge',
+        amount: 250, image: 'ammo-icon-large-12-gauge-cartridge', ammoType: 'Incendiary', id: 0, points: 136 },
+      cost: 136, owned: 1940, time: '4d' },
+
+    { list: 0, info: { type: 'medical', basicType: 'Item', image: 66, name: 'Morphine', title: 'Morphine',
+        aan: 'Some', plural: 'singular', amount: 25, label: 'special-offer', id: 1, points: 28 },
+      cost: 28, total: 'Total value: $412,400', credit: 'Credit value: $14,729', time: '4d' },
+
+    { list: 0, info: { type: 'armour', basicType: 'Item', image: 334, name: 'Flexible Body Armor', title: 'Flexible Body Armor',
+        aan: 'Some', plural: 'singular', amount: 1, label: 'highquality', id: 2, points: 973 },
+      cost: 973, total: 'Total value: $11.738m', credit: 'Credit value: $12,064', time: '5d' },
+
+    { list: 1, info: { type: 'medical', basicType: 'Item', image: 67, name: 'First Aid Kit', title: 'First Aid Kit',
+        aan: 'A', plural: 'singular', amount: 50, label: 'special-offer', id: 3, points: 37 },
+      cost: 37, total: 'Total value: $529,700', credit: 'Credit value: $14,316', time: '14h' },
+
+    { list: 1, info: { type: 'tracer', basicType: 'Ammo',
+        weapons: [{ ID: 22, name: 'Sawed-Off Shotgun' }, { ID: 28, name: 'Benelli M4 Super' }, { ID: 223, name: 'Jackhammer' }],
+        name: '12 Gauge Cartridge', title: '12 Gauge Cartridge', nameShort: '12 Gauge',
+        amount: 250, image: 'ammo-icon-large-12-gauge-cartridge', ammoType: 'Tracer', id: 4, points: 108 },
+      cost: 108, owned: 699, time: '4d' },
+
+    { list: 1, info: { type: 'weaponUpgrade', basicType: 'Upgrade', className: 'standard-break',
+        name: 'Standard Brake', title: 'Standard Brake', desc: 'Standard Brake',
+        effectDesc: '+1.00 Accuracy -3 stealth', exclusions: 'None', compatibility: 'MCG, PST, RFL, SMG',
+        weapons: [{ ID: 12, name: 'Glock 17' }, { ID: 13, name: 'Raven MP25' }, { ID: 15, name: 'Beretta M9' }, { ID: 17, name: 'Beretta 92FS' }],
+        id: 5, amount: 1, points: 579 },
+      cost: 579, time: '2d' }
+];
+
+(function buildShop() {
+    var lists = [];
+    for (var i = 0; i < 2; i++) {
+        var ul = document.createElement('ul');
+        ul.className = 'rewards-list';
+        document.getElementById('harnessRewards').appendChild(ul);
+        lists.push(ul);
+    }
+    ROWS.forEach(function (r) {
+        var li = document.createElement('li');
+        li.className = r.info.basicType === 'Ammo' ? 'ammo-wrap tt-modified' : 'tt-modified';
+        li.setAttribute('data-ammo-info', JSON.stringify(r.info));
+
+        var title = document.createElement('div');
+        title.className = 'title';
+        title.innerHTML = '<i class="mission-points-icon"></i><span class="visually-hidden">cost&nbsp;</span> ' +
+            r.cost + ' <span class="visually-hidden">&nbsp;credits</span>';
+        li.appendChild(title);
+
+        if (r.owned != null) {
+            var o = document.createElement('div');
+            o.className = 'tt-mission-reward-owned';
+            o.textContent = 'Owned: ' + r.owned.toLocaleString('en-US');
+            li.appendChild(o);
+        }
+        if (r.total) {
+            var t = document.createElement('div');
+            t.className = 'tt-mission-reward-total';
+            t.textContent = r.total;
+            li.appendChild(t);
+        }
+        if (r.credit) {
+            var c = document.createElement('div');
+            c.className = 'tt-mission-reward-points';
+            c.textContent = r.credit;
+            li.appendChild(c);
+        }
+        var tm = document.createElement('div');
+        tm.className = 'time';
+        tm.innerHTML = '<span class="short-time">' + r.time + '</span>';
+        li.appendChild(tm);
+
+        lists[r.list].appendChild(li);
+    });
+})();
+
+// ---- Stubbed same-origin endpoints --------------------------------------
+window.__INV_HTML = [
+    '<li data-item="66" data-sort="Morphine" data-qty="192" data-category="Medical"></li>',
+    '<li data-item="67" data-sort="First Aid Kit" data-qty="196" data-category="Medical"></li>',
+    '<li data-item="532" data-sort="Can of Red Cow" data-qty="7" data-category="Booster"></li>'
+].join('');
+
+// [ID, title, type, subType, stage, value, effectDesc] — real getAllUpgrades shape
+window.__CATALOG = [
+    [4,'Thermal Sight',1,2,4,1,'+1.75 Accuracy'], [11,'Large Suppressor',3,5,3,0,'+5 stealth, -5% damage'],
+    [8,'100mW Laser',2,6,4,5,'+5% critical hit rate'], [35,'Tactical Illuminator',12,5,3,0,'-5.00 Opp Acc -3 Opp stealth'],
+    [3,'ACOG Sight',1,2,3,1,'+1.50 Accuracy'], [28,'Full Choke',9,7,3,10,'+10% damage'],
+    [7,'30mW Laser',2,6,3,4,'+4% critical hit rate'], [24,'Hair Trigger',6,2,2,7,'+7.50 Accuracy on first turn'],
+    [13,'High Capacity Mags',4,3,2,30,'+30% ammo per mag'], [32,'Tactical Brake',11,5,3,0,'+1.50 Accuracy -3 stealth'],
+    [2,'Holographic Sight',1,2,2,1,'+1.25 Accuracy'], [22,'Tripod',7,5,2,0,'+2.00 Accuracy -30% Dexterity'],
+    [10,'Standard Suppressor',3,5,2,0,'+4 stealth, -5% damage'], [27,'Improved Choke',9,7,2,8,'+8% damage'],
+    [6,'5mW Laser',2,6,2,3,'+3% critical hit rate'], [31,'Heavy Duty Brake',11,5,2,0,'+1.25 Accuracy -3 stealth'],
+    [34,'Precision Light',12,5,2,0,'-4.00 Opp Acc -2.5 Opp stealth'], [1,'Reflex Sight',1,2,1,1,'+1.00 Accuracy'],
+    [15,'Extra Magazines x2',5,4,2,4,'+2 extra magazines'], [9,'Small Suppressor',3,5,1,0,'+3 stealth, -5% damage'],
+    [26,'Skeet Choke',9,7,1,6,'+6% damage'], [29,'Recoil Pad',10,12,1,-25,'+25% ammo conservation'],
+    [5,'1mW Laser',2,6,1,2,'+2% critical hit rate'], [23,'Adjustable Trigger',6,2,1,5,'+5.00 Accuracy on first turn'],
+    [12,'Extended Mags',4,3,1,20,'+20% ammo per mag'], [33,'Small Light',12,5,1,0,'-3.00 Opp Acc -2 Opp stealth'],
+    [30,'Standard Brake',11,5,1,0,'+1.00 Accuracy -3 stealth'], [21,'Bipod',7,5,1,0,'+1.75 Accuracy -30% Dexterity'],
+    [14,'Extra Magazine',5,4,1,3,'+1 extra magazine'], [25,'Custom Grip',8,2,1,0,'+0.75 Accuracy'],
+    [19,'Test mod with many effects',1,5,0,0,'Test mod'], [17,'Extra Magazines x25',5,4,0,25,'+25 extra magazines'],
+    [16,'Extra Magazines x3',5,4,3,5,'+3 extra magazines']
+].map(function (t) {
+    return { ID: t[0], title: t[1], type: t[2], subType: t[3], stage: t[4], value: t[5], effectDesc: t[6] };
+});
+
+// Real getUserUpgrades payload for this account (4 owned mods).
+window.__OWNED_MODS = [
+    { upgradeID: 26, ID: 26, title: 'Skeet Choke', value: 6, stage: 1, effectDesc: '+6% damage', armoury: [{ type: 'Benelli M4 Super' }], attached: 'false' },
+    { upgradeID: 27, ID: 27, title: 'Improved Choke', value: 8, stage: 2, effectDesc: '+8% damage', armoury: [{ type: 'Benelli M4 Super' }], attached: 'true' },
+    { upgradeID: 33, ID: 33, title: 'Small Light', value: 0, stage: 1, effectDesc: '-3.00 Opp Acc -2 Opp stealth', armoury: [{ type: 'Benelli M4 Super' }, { type: 'BT MP9' }], attached: 'true' },
+    { upgradeID: 14, ID: 14, title: 'Extra Magazine', value: 3, stage: 1, effectDesc: '+1 extra magazine', armoury: [{ type: 'Benelli M4 Super' }, { type: 'BT MP9' }], attached: 'true' }
+];
+
+window.fetch = function (url) {
+    var u = String(url);
+    var body;
+    if (u.indexOf('/item.php') !== -1) {
+        body = { html: window.__INV_HTML, count: 3, start: 0, queue: 'All' };
+    } else if (u.indexOf('getUserUpgrades') !== -1) {
+        body = window.__OWNED_MODS;
+    } else if (u.indexOf('getAllUpgrades') !== -1) {
+        body = window.__CATALOG;
+    } else {
+        return Promise.reject(new Error('harness: unexpected fetch ' + u));
+    }
+    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(JSON.parse(JSON.stringify(body))); } });
+};
+</script>
+
+<!-- The userscript gates on `sid=missions`, so make that true even when the
+     file is opened plainly from disk. -->
+<script>
+try {
+    if (location.search.indexOf('sid=missions') === -1) {
+        history.replaceState(null, '', location.pathname + '?sid=missions');
+    }
+} catch (e) { /* file:// may refuse — open shop-sim.html?sid=missions instead */ }
+</script>
+
+<!-- Loads script.js (the real userscript, same directory) with the GM APIs and
+     Torn's three same-origin endpoints stubbed, so the Mission Shop advisor
+     renders offline. -->
+<script src="script.js"></script>
+</body>
+</html>

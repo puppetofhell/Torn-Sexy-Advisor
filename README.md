@@ -1,17 +1,18 @@
 # Torn Sexy Advisor — Gym Panel Bug Fixes
 
 Patched copy of [`puppetofhell/Torn-Sexy-Advisor`](https://github.com/puppetofhell/Torn-Sexy-Advisor)
-**v5.6.13**, plus a self-contained test harness that proves the Gym Advisor panel can
+**v5.6.14**, plus a self-contained test harness that proves the Gym Advisor panel can
 fetch a real API key and render live data.
 
 Four real bugs were found and fixed. All four are present in upstream v5.6.6.
-Five further changes landed locally: native panel sync (v5.6.9), a full retheme
+Six further changes landed locally: native panel sync (v5.6.9), a full retheme
 (v5.6.9), tab removal plus a palette completion pass (v5.6.10), the
-torn.com-verified dark theme (v5.6.12), and a text-density pass that cuts the
-first-read prose (v5.6.13). v5.6.11 is a version bump only — it
+torn.com-verified dark theme (v5.6.12), a text-density pass that cuts the
+first-read prose (v5.6.13), and a native Mission Shop buy advisor on the
+Missions page (v5.6.14). v5.6.11 is a version bump only — it
 exists so Tampermonkey's updater has a higher remote `@version` to detect.
 
-> Version history: upstream **v5.6.6** → GitHub **v5.6.11** → local **v5.6.13**.
+> Version history: upstream **v5.6.6** → GitHub **v5.6.11** → local **v5.6.14**.
 >
 > Two different update paths, two different messages:
 >
@@ -22,7 +23,7 @@ exists so Tampermonkey's updater has a higher remote `@version` to detect.
 >   Equal → *"You are on the latest version"*. Remote lower → *"you are on a dev
 >   copy"*. Higher → *"Update available"*.
 >
-> With local and GitHub both at v5.6.13, both correctly report no update.
+> With local and GitHub both at v5.6.14, both correctly report no update.
 
 ---
 
@@ -344,6 +345,76 @@ LF-only, forbidden colours still 0, `#cc0000` still exactly 8 danger sites.
 
 ---
 
+## v5.6.14 — Mission Shop buy advisor (native Missions-page panel)
+
+A seventh native embed, injected on `page.php?sid=missions` **between Duke's
+mission list (`#missionsMainContainer`) and the buyable-items shop
+(`#viewMissionsRewardsContainer`)**. It scans every reward row Torn renders,
+cross-references what we already own, and gives one verdict per row:
+**BUY / MAYBE / SKIP / AVOID**.
+
+### What it reads
+
+| Source | How | Why |
+|---|---|---|
+| Shop rows | DOM `.rewards-list > li` + `data-ammo-info` JSON, plus `.title` cost, `.tt-mission-reward-owned`, `.tt-mission-reward-total/-points`, `.short-time` | the offers themselves |
+| Credit balance | `#viewMissionsRewardsContainer .title-black` → `Available Rewards N` | blocks a BUY we cannot afford |
+| Owned items | `POST /item.php` `step=getNotAllItemsListWithoutGroups` (paginated 100/page) | "you already hold 192" |
+| Owned mods | `GET /page.php?sid=itemsModsData&step=getUserUpgrades` | which mod is on the slot now |
+| Mod catalogue | `GET /page.php?sid=itemsModsData&step=getAllUpgrades` | `stage`/`effectDesc` for the tier test |
+
+The last two need the `rfc_v` cookie forwarded as an `rfcv` query token **and**
+an `X-Requested-With: XMLHttpRequest` header — without the header Torn answers
+`"This page is not available on direct request"`. The inventory POST needs
+neither. All same-origin: **no API key, no third party.** Inventory/mod
+responses are cached in GM storage (15 min / 24 h for the static catalogue) and
+the panel's own **Refresh** button clears them.
+
+### Verdict rules
+
+- **Ammo** — same fit rules as the Ammo Locker: Strength→Tracer,
+  Speed/Dex→Hollow Point on primaries and Piercing on secondaries,
+  Defense→Piercing. Then: skip if the equipped guns cannot fire it, skip above
+  1,000 rounds already owned, and Incendiary (flat damage + burn) is never in
+  the fit trio.
+- **Weapon mod** — must pass **all three**: it fits a gun we actually have
+  equipped (the shop row lists compatible weapons); it sits in the current
+  build's S or A tier from `getModSynergyData` (Avoid tier → red **AVOID**);
+  and it is **strictly better than the mod we already own on that line**
+  (`type × subType`).
+- **Item** — ranked by Torn's own `Credit value` (market value ÷ credits);
+  skip once we already hold 100+, buy at the top of the shop, MAYBE when we own
+  none and the rate is fair.
+
+The tier test uses **`stage`, not `value`**: value is only populated for some
+lines (brakes, suppressors, lights and grips all store `0`, every sight stores
+`1`), so it cannot order a line. `stage` is Torn's own tier counter and rises
+with quality — `Standard Brake` stage 1 → `Heavy Duty Brake` stage 2 →
+`Tactical Brake` stage 3.
+
+### Verified (live DOM shape + stubbed endpoints, headless assertions)
+
+Injected after `missionsMainContainer`, 6 rows, summary
+`2 of 6 worth buying • 1 maybe • 13,432 cr available`:
+
+| Row (Strength build) | Verdict |
+|---|---|
+| 12 Gauge Incendiary | SKIP — off-plan, build wants Tracer |
+| Morphine ×25 | SKIP — already stocked, 192 on hand |
+| Flexible Body Armor | MAYBE — own none, $12,064 per credit |
+| First Aid Kit ×50 | SKIP — already stocked, 196 on hand |
+| 12 Gauge Tracer ×250 | **BUY** — fits: Benelli M4 Super |
+| Standard Brake | **BUY** — fills an empty slot, S-tier |
+
+Branch coverage also asserted: gear-fit failure → *no gun you have equipped
+takes this mod*; already owned → skip; higher tier owned → *your Heavy Duty
+Brake is at least as good*; better tier on offer → *beats your Standard Brake*;
+switching the goal selector to Defense Tank re-renders (brake → *no synergy*,
+tracer → *wants Piercing*), persists `twa_selected_goal`, and Refresh reloads
+without error.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -353,7 +424,8 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim-live.html` | **Use this one.** Real `fetch()` pass-through to `api.torn.com`. Enter your own Limited (Level 2) key. |
 | `gym-sim.html` | Scenario A — mock API, deterministic, for verifying the render math. |
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
-| `script.js` | The patched v5.6.13 userscript under test. |
+| `shop-sim.html` | Mission Shop buy advisor on a replica of Torn's Missions DOM. Stubs `fetch` (inventory / owned mods / mod catalogue) so every BUY / MAYBE / SKIP branch renders offline. **Needs `?sid=missions` in the URL** — the panel gates on it, so open `shop-sim.html?sid=missions`. |
+| `script.js` | The patched v5.6.14 userscript under test. |
 
 ### How to run
 
@@ -387,8 +459,8 @@ Gain math independently re-derived outside the script:
 
 ## Notes
 
-- `sim/script.js` is **5,730 lines** — upstream v5.6.6 (5,747 lines) plus the fixes,
-  less the two removed tab renderers.
+- `sim/script.js` is **6,336 lines** — upstream v5.6.6 (5,747 lines) plus the fixes,
+  less the two removed tab renderers, plus the native embeds added since.
 - No diagnostic/`console.error` scaffolding remains.
 - Files are UTF-8 **without BOM**. (Windows PowerShell 5.1 `Get-Content` reads
   no-BOM files as ANSI and will *display* them as mojibake — the bytes are fine.)

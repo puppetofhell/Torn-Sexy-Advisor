@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.13
+// @version      5.6.14
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.13';
+    const TWA_VERSION = '5.6.14';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -4632,6 +4632,612 @@
         }, 800);
     }
 
+    // =========================================================================
+    // Mission Shop Buy Advisor (page.php?sid=missions)
+    //
+    // Sits between Duke's mission list (#missionsMainContainer) and the
+    // buyable-items shop (#viewMissionsRewardsContainer) and gives ONE verdict
+    // per reward row — BUY / MAYBE / SKIP / AVOID:
+    //   • Ammo        playstyle fit (same rules as the Ammo Locker) + rounds we
+    //                 already hold + does it even fit the guns we have out
+    //   • Weapon mod  playstyle tier (getModSynergyData) AND strictly better
+    //                 stats than the mod we already own on that line + gear fit
+    //   • Item        market value per credit vs. how many we already own
+    //
+    // Everything is same-origin — no API key, no third party:
+    //   shop rows    DOM   .rewards-list > li + data-ammo-info JSON
+    //   owned items  POST  /item.php step=getNotAllItemsListWithoutGroups
+    //   owned mods   GET   /page.php?sid=itemsModsData&step=getUserUpgrades
+    //   mod catalog  GET   /page.php?sid=itemsModsData&step=getAllUpgrades
+    // The last two need the rfc_v cookie forwarded as `rfcv` plus the
+    // X-Requested-With header, which also lifts Torn's "direct request" guard.
+    // =========================================================================
+    let twaShopMountTimer = null;
+    let twaShopStickTimer = null;
+
+    function checkAndInjectMissionShopAdvisor() {
+        const href = window.location.href.toLowerCase();
+        if (!href.includes('sid=missions')) return;
+        const existing = document.getElementById('twa-native-shop-advisor');
+        if (existing) {
+            if (existing.isConnected) return;
+            existing.remove(); // stale leftover from a page swap — rebuild it
+        }
+
+        const contentWrapper = document.querySelector('.content-wrapper.autumn') ||
+                               document.querySelector('.content-wrapper') ||
+                               findTornContentContainer();
+        if (!contentWrapper) return;
+
+        const INV_TTL = 15 * 60 * 1000;
+        const MOD_TTL = 15 * 60 * 1000;
+        const CAT_TTL = 24 * 60 * 60 * 1000;
+        const AMMO_LABEL = { tracer: 'Tracer', piercing: 'Piercing', hollowpoint: 'Hollow Point', incendiary: 'Incendiary', standard: 'Standard' };
+        const cap = (s) => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
+        const ammoLabel = (t) => AMMO_LABEL[t] || cap(t);
+
+        const state = {
+            goal: (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_selected_goal', '') : '') || 'baldr_dex',
+            inv: getStoredData('twa_cached_shop_inventory', null),
+            mods: getStoredData('twa_cached_shop_mods', null),
+            catalog: getStoredData('twa_cached_mod_catalog', null),
+            loading: false,
+            error: ''
+        };
+
+        function setStored(key, value) {
+            if (typeof GM_setValue === 'undefined') return;
+            try {
+                GM_setValue(key, typeof value === 'string' ? value : JSON.stringify(value));
+            } catch (e) { /* storage full / disabled — panel still works from cache */ }
+        }
+
+        // ---------------------------------------------------------------- data
+        async function loadInventory() {
+            const map = {};
+            let start = 0;
+            for (let page = 0; page < 8; page++) {
+                const body = new URLSearchParams({ step: 'getNotAllItemsListWithoutGroups', start: String(start), queue: 'All' });
+                const resp = await fetch('/item.php', {
+                    method: 'POST',
+                    credentials: 'include',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: body.toString()
+                });
+                if (!resp.ok) throw new Error('inventory HTTP ' + resp.status);
+                const json = await resp.json();
+                const doc = new DOMParser().parseFromString('<ul>' + (json.html || '') + '</ul>', 'text/html');
+                doc.querySelectorAll('li[data-item]').forEach((li) => {
+                    const name = li.getAttribute('data-sort') || '';
+                    if (!name) return;
+                    map[name.toLowerCase()] = {
+                        name: name,
+                        id: li.getAttribute('data-item') || '',
+                        qty: Number(String(li.getAttribute('data-qty') || '0').replace(/[^\d]/g, '')) || 0,
+                        cat: li.getAttribute('data-category') || ''
+                    };
+                });
+                const next = Number(json.start);
+                if (!next || next <= start) break;
+                start = next;
+            }
+            state.inv = { ts: Date.now(), map: map };
+            setStored('twa_cached_shop_inventory', state.inv);
+        }
+
+        // Torn's mod endpoints reject cookie-only requests, so the rfc_v cookie
+        // travels as an explicit `rfcv` query token and the request carries the
+        // X-Requested-With header that marks it as same-page AJAX.
+        async function fetchTornJson(url) {
+            const token = (document.cookie.match(/(?:^|;\s*)rfc_v=([^;]*)/) || [])[1] || '';
+            const sep = url.indexOf('?') === -1 ? '?' : '&';
+            const resp = await fetch(url + (token ? sep + 'rfcv=' + encodeURIComponent(token) : ''), {
+                credentials: 'include',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            if (!resp.ok) throw new Error('HTTP ' + resp.status);
+            const data = await resp.json();
+            if (data && data.success === false) throw new Error(data.error || 'rejected');
+            return data;
+        }
+
+        async function loadOwnedMods() {
+            const list = await fetchTornJson('/page.php?sid=itemsModsData&step=getUserUpgrades');
+            state.mods = { ts: Date.now(), list: Array.isArray(list) ? list : [] };
+            setStored('twa_cached_shop_mods', state.mods);
+        }
+
+        async function loadModCatalog() {
+            const list = await fetchTornJson('/page.php?sid=itemsModsData&step=getAllUpgrades');
+            state.catalog = { ts: Date.now(), list: Array.isArray(list) ? list : [] };
+            setStored('twa_cached_mod_catalog', state.catalog);
+        }
+
+        function ensureData() {
+            const now = Date.now();
+            const invFresh = state.inv && (now - state.inv.ts) < INV_TTL;
+            const modsFresh = state.mods && (now - state.mods.ts) < MOD_TTL;
+            const catFresh = state.catalog && (now - state.catalog.ts) < CAT_TTL;
+            if (invFresh && modsFresh && catFresh) {
+                render();
+                return;
+            }
+            if (state.loading) return;
+            state.loading = true;
+            state.error = '';
+            render();
+
+            const jobs = [];
+            if (!invFresh) jobs.push(loadInventory());
+            if (!modsFresh) jobs.push(loadOwnedMods());
+            if (!catFresh) jobs.push(loadModCatalog());
+            Promise.allSettled(jobs).then((results) => {
+                state.loading = false;
+                state.error = results.some(r => r.status === 'rejected')
+                    ? 'Some owned-data could not be refreshed — verdicts use the last cached read.'
+                    : '';
+                if (wrapper.isConnected) render();
+            });
+        }
+
+        // ------------------------------------------------------------ scanning
+        function parseMoney(text) {
+            const m = String(text || '').match(/\$\s*([\d.,]+)\s*([kmb])?/i);
+            if (!m) return null;
+            let v = Number(String(m[1]).replace(/,/g, ''));
+            if (!isFinite(v)) return null;
+            const suffix = (m[2] || '').toLowerCase();
+            if (suffix === 'k') v *= 1e3;
+            else if (suffix === 'm') v *= 1e6;
+            else if (suffix === 'b') v *= 1e9;
+            return Math.round(v);
+        }
+
+        function readCredits() {
+            const el = document.querySelector('#viewMissionsRewardsContainer .title-black');
+            if (!el) return null;
+            const m = el.textContent.match(/Available\s+Rewards\s*([\d,]+)/i);
+            return m ? Number(m[1].replace(/,/g, '')) : null;
+        }
+
+        function scanShopRows() {
+            const rows = [];
+            document.querySelectorAll('.rewards-list > li').forEach((li) => {
+                let info = {};
+                try { info = JSON.parse(li.getAttribute('data-ammo-info') || '{}'); } catch (e) { info = {}; }
+
+                const basic = String(info.basicType || '');
+                const kind = basic === 'Ammo' ? 'ammo' : (basic === 'Upgrade' ? 'mod' : 'item');
+
+                const titleEl = li.querySelector('.title');
+                const costMatch = titleEl ? titleEl.textContent.match(/\d[\d,]*/) : null;
+                const ownedEl = li.querySelector('.tt-mission-reward-owned');
+                const ownedMatch = ownedEl ? ownedEl.textContent.match(/\d[\d,]*/) : null;
+                const cvEl = li.querySelector('.tt-mission-reward-points');
+                const cvMatch = cvEl ? cvEl.textContent.match(/\$([\d,]+)/) : null;
+                const totalEl = li.querySelector('.tt-mission-reward-total');
+                const timeEl = li.querySelector('.short-time');
+
+                const amount = Number(info.amount) || 0;
+                let name = String(info.title || info.name || 'Unknown reward');
+                let sub = '';
+                if (kind === 'ammo') {
+                    name = String(info.nameShort || info.name || 'Ammo') + ' ' + String(info.ammoType || info.type || '');
+                    if (amount) sub = 'x' + amount + ' rounds';
+                } else if (amount > 1) {
+                    sub = 'x' + amount;
+                }
+
+                rows.push({
+                    kind: kind,
+                    name: name.replace(/\s+/g, ' ').trim(),
+                    sub: sub,
+                    info: info,
+                    cost: costMatch ? Number(costMatch[0].replace(/,/g, '')) : (Number(info.points) || 0),
+                    owned: ownedMatch ? Number(ownedMatch[0].replace(/,/g, '')) : null,
+                    creditValue: cvMatch ? Number(cvMatch[1].replace(/,/g, '')) : null,
+                    totalValue: totalEl ? parseMoney(totalEl.textContent) : null,
+                    timeLeft: timeEl ? timeEl.textContent.trim() : ''
+                });
+            });
+            return rows;
+        }
+
+        // Original casing is kept: these names are shown to the user in the
+        // "Fits: …" line, so only the comparison may be case-folded.
+        function equippedFirearmNames() {
+            const runtime = (window.TornWarAdvisor && typeof window.TornWarAdvisor.getEquipment === 'function')
+                ? window.TornWarAdvisor.getEquipment() : [];
+            const equipment = (runtime && runtime.length) ? runtime : getStoredData('twa_cached_equipment', []);
+            return (Array.isArray(equipment) ? equipment : [])
+                .filter(e => e && (e.type === 'Weapon' || ['Primary', 'Secondary'].includes(e.sub_type)) &&
+                             e.sub_type !== 'Temporary' && e.sub_type !== 'Melee')
+                .map(e => String(e.name || '').trim())
+                .filter(Boolean);
+        }
+
+        function nameMatches(a, b) {
+            if (!a || !b) return false;
+            return a === b || a.indexOf(b) !== -1 || b.indexOf(a) !== -1;
+        }
+
+        // `weaponNames` must already be lower-cased; the returned names keep
+        // their original casing for display.
+        function gunsMatching(guns, weaponNames) {
+            return guns.filter((g) => {
+                const lowered = String(g).toLowerCase();
+                return weaponNames.some(w => nameMatches(w, lowered));
+            });
+        }
+
+        // ----------------------------------------------------------- verdicts
+        function preferredAmmoTypes() {
+            const g = state.goal;
+            if (g.indexOf('str') !== -1) return ['tracer'];
+            if (g.indexOf('def') !== -1) return ['piercing'];
+            if (g.indexOf('spd') !== -1 || g.indexOf('dex') !== -1) return ['hollowpoint', 'piercing'];
+            return ['piercing', 'hollowpoint'];
+        }
+
+        function normAmmo(t) {
+            const v = String(t || '').toLowerCase().replace(/[\s_-]+/g, '');
+            if (v === 'hp' || v === 'hollow' || v === 'hollowpoint') return 'hollowpoint';
+            if (v === 'pierce' || v === 'piercing') return 'piercing';
+            if (v.indexOf('incend') === 0) return 'incendiary';
+            if (v === 'standard') return 'standard';
+            return v;
+        }
+
+        function ammoVerdict(row, guns) {
+            const type = normAmmo(row.info.type || row.info.ammoType);
+            const pref = preferredAmmoTypes();
+            const weaponNames = (row.info.weapons || []).map(w => String(w.name || '').toLowerCase()).filter(Boolean);
+            const usable = gunsMatching(guns, weaponNames);
+
+            if (guns.length && weaponNames.length && !usable.length) {
+                return { level: 'skip', label: 'SKIP', why: 'None of your equipped guns fire this.' };
+            }
+            if (pref.indexOf(type) !== -1) {
+                if (row.owned !== null && row.owned >= 1000) {
+                    return { level: 'skip', label: 'SKIP', why: 'You already hold ' + row.owned.toLocaleString() + ' rounds — no restock needed.' };
+                }
+                const reason = type === 'tracer'
+                    ? 'Strength builds need Tracer to fix low Speed so knockout hits connect.'
+                    : (type === 'piercing'
+                        ? 'Piercing ignores armor — the safe pick for your build.'
+                        : 'Hollow Point multiplies damage while your hit rate stays high.');
+                const fits = usable.length ? ' Fits: ' + usable.slice(0, 2).map(cap).join(', ') + '.' : '';
+                return { level: 'buy', label: 'BUY', why: reason + fits };
+            }
+            if (type === 'incendiary') {
+                return { level: 'skip', label: 'SKIP', why: 'Flat damage + burn is off-plan; your build wants ' + pref.map(ammoLabel).join(' / ') + '.' };
+            }
+            if (type === 'standard') {
+                return { level: 'skip', label: 'SKIP', why: 'Standard rounds — upgrade to ' + pref.map(ammoLabel).join(' / ') + ' instead.' };
+            }
+            return { level: 'skip', label: 'SKIP', why: 'Your build wants ' + pref.map(ammoLabel).join(' / ') + '.' };
+        }
+
+        // Which tier of the CURRENT build does this mod belong to? Returns the
+        // tier entry itself so the verdict can quote its note verbatim.
+        function modFit(title, goal) {
+            const data = getModSynergyData(goal);
+            const t = String(title || '').toLowerCase();
+            const words = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3);
+            const hit = (entry) => {
+                const names = String(entry.name).toLowerCase().split('/').map(s => s.trim()).filter(Boolean);
+                return names.some(n => t === n || t.indexOf(n) !== -1 || n.indexOf(t) !== -1 ||
+                                       words(n).some(w => t.indexOf(w) !== -1));
+            };
+            if (data.sTier.some(hit)) return { tier: 's', entry: data.sTier.find(hit) };
+            if (data.aTier.some(hit)) return { tier: 'a', entry: data.aTier.find(hit) };
+            if (data.avoid.some(hit)) return { tier: 'avoid', entry: data.avoid.find(hit) };
+            return { tier: null, entry: null };
+        }
+
+        function modVerdict(row, guns) {
+            const title = String(row.info.name || row.info.title || '');
+            const lower = (s) => String(s || '').toLowerCase();
+            const catalog = (state.catalog && state.catalog.list) || [];
+            const ownedMods = (state.mods && state.mods.list) || [];
+
+            // Gear fit first: a mod no gun of ours accepts is never a buy.
+            const weaponNames = (row.info.weapons || []).map(w => lower(w.name)).filter(Boolean);
+            const usable = gunsMatching(guns, weaponNames);
+            if (guns.length && weaponNames.length && !usable.length) {
+                return { level: 'skip', label: 'SKIP', why: 'No gun you have equipped takes this mod.' };
+            }
+
+            if (ownedMods.some(m => lower(m.title) === lower(title))) {
+                return { level: 'skip', label: 'SKIP', why: 'You already own this mod.' };
+            }
+
+            const entry = catalog.find(m => lower(m.title) === lower(title)) || null;
+            if (!entry) {
+                return { level: 'skip', label: 'SKIP', why: 'Not in Torn\u2019s mod catalogue — stats cannot be verified.' };
+            }
+
+            const fit = modFit(title, state.goal);
+            if (fit.tier === 'avoid') {
+                return { level: 'avoid', label: 'AVOID', why: 'Off-plan for your build \u2014 ' + (fit.entry ? fit.entry.note : 'no synergy') };
+            }
+            if (!fit.tier) {
+                return { level: 'skip', label: 'SKIP', why: 'No ' + getModSynergyData(state.goal).title + ' synergy.' };
+            }
+
+            // Strictly-better test against the best mod we already own on this
+            // line (type x subType) — the shop only sells tiers you lack.
+            // "Strictly better" runs on `stage`, not `value`: value is only
+            // populated for some lines (brakes, suppressors, lights and grips
+            // all store 0, sights all store 1), so it cannot order a line.
+            // stage is Torn's own tier counter and rises with quality.
+            const lineKey = String(entry.type) + 'x' + String(entry.subType);
+            const tierOf = (m) => ({ stage: Number(m.stage) || 0, value: Number(m.value) || 0 });
+            let best = null;
+            ownedMods.forEach((m) => {
+                const c = catalog.find(x => Number(x.ID) === Number(m.upgradeID || m.ID));
+                if (!c) return;
+                if (String(c.type) + 'x' + String(c.subType) !== lineKey) return;
+                if (!best) { best = { c: c, o: m }; return; }
+                const a = tierOf(c);
+                const b = tierOf(best.c);
+                if (a.stage > b.stage || (a.stage === b.stage && a.value > b.value)) best = { c: c, o: m };
+            });
+            if (best) {
+                const shopTier = tierOf(entry);
+                const ownedTier = tierOf(best.c);
+                const better = shopTier.stage > ownedTier.stage ||
+                               (shopTier.stage === ownedTier.stage && shopTier.value > ownedTier.value);
+                if (!better) {
+                    return { level: 'skip', label: 'SKIP', why: 'Your ' + best.c.title + ' (' + (best.c.effectDesc || 'same tier') + ') is at least as good.' };
+                }
+            }
+
+            const beats = best ? ('beats your ' + best.c.title) : 'fills an empty slot on your guns';
+            const fitNote = fit.tier === 's' ? 'S-tier for your build' : 'A-tier for your build';
+            return {
+                level: 'buy',
+                label: 'BUY',
+                why: (entry.effectDesc || row.info.effectDesc || 'Stat upgrade') + ' \u2014 ' + beats + '. ' + fitNote + '.'
+            };
+        }
+
+        function ownedQtyOf(row, invMap) {
+            const rec = invMap[String(row.info.title || row.info.name || '').toLowerCase()];
+            return rec ? (Number(rec.qty) || 0) : 0;
+        }
+
+        function itemVerdict(row, bestCv, invMap) {
+            const ownedQty = ownedQtyOf(row, invMap);
+            if (ownedQty >= 100) {
+                return { level: 'skip', label: 'SKIP', why: 'Already stocked \u2014 ' + ownedQty.toLocaleString() + ' on hand.' };
+            }
+            const cv = row.creditValue;
+            if (cv === null) {
+                return ownedQty === 0
+                    ? { level: 'maybe', label: 'MAYBE', why: 'No market value listed and you own none yet.' }
+                    : { level: 'skip', label: 'SKIP', why: 'No market value listed to compare.' };
+            }
+            if (bestCv && cv >= bestCv * 0.95) {
+                return { level: 'buy', label: 'BUY', why: '$' + cv.toLocaleString() + ' of market value per credit \u2014 top of this shop.' };
+            }
+            if (ownedQty === 0) {
+                return { level: 'maybe', label: 'MAYBE', why: 'You own none yet; $' + cv.toLocaleString() + ' per credit is fair.' };
+            }
+            return { level: 'skip', label: 'SKIP', why: 'Better value elsewhere ($' + (bestCv || 0).toLocaleString() + ' per credit).' };
+        }
+
+        function detailOf(row) {
+            const bits = [];
+            if (row.kind === 'ammo') {
+                const n = (row.info.weapons || []).length;
+                if (n) bits.push('fits ' + n + ' weapons');
+                if (row.sub) bits.push(row.sub);
+            } else if (row.kind === 'mod') {
+                if (row.info.effectDesc) bits.push(row.info.effectDesc);
+                if (row.info.compatibility) bits.push('fits ' + row.info.compatibility);
+            } else {
+                if (row.totalValue) bits.push('$' + row.totalValue.toLocaleString() + ' total value');
+                if (row.creditValue) bits.push('$' + row.creditValue.toLocaleString() + ' per credit');
+                if (row.sub) bits.push(row.sub);
+            }
+            return bits.join(' \u2022 ');
+        }
+
+        // -------------------------------------------------------------- render
+        function render() {
+            const rows = scanShopRows();
+            const guns = equippedFirearmNames();
+            const invMap = (state.inv && state.inv.map) || {};
+            const credits = readCredits();
+            const bestCv = rows.reduce((m, r) => (r.kind === 'item' && r.creditValue !== null ? Math.max(m, r.creditValue) : m), 0);
+
+            const judged = rows.map((r) => {
+                let v;
+                try {
+                    v = r.kind === 'ammo' ? ammoVerdict(r, guns)
+                      : r.kind === 'mod' ? modVerdict(r, guns)
+                      : itemVerdict(r, bestCv, invMap);
+                } catch (err) {
+                    console.error('[TornWarAdvisor] Shop verdict failed for ' + r.name + ':', err);
+                    v = { level: 'skip', label: 'SKIP', why: 'Could not evaluate this reward.' };
+                }
+                if (v.level === 'buy' && credits !== null && r.cost > credits) {
+                    v = { level: 'skip', label: 'SKIP', why: 'Needs ' + r.cost.toLocaleString() + ' credits \u2014 you only have ' + credits.toLocaleString() + '.' };
+                }
+                return { row: r, level: v.level, label: v.label, why: v.why };
+            });
+
+            const buys = judged.filter(j => j.level === 'buy').length;
+            const maybes = judged.filter(j => j.level === 'maybe').length;
+
+            const rowsHtml = judged.map((j) => {
+                const r = j.row;
+                const accent = j.level === 'buy' ? '#82c91e'
+                             : j.level === 'avoid' ? '#cc0000'
+                             : j.level === 'maybe' ? '#6a6a6a' : '#4a4a4a';
+                const badgeBg = (j.level === 'buy') ? '#82c91e' : (j.level === 'avoid' ? '#cc0000' : '#6a6a6a');
+                const badgeFg = j.level === 'buy' ? '#000000' : '#ffffff';
+                const icon = r.kind === 'ammo' ? '\uD83D\uDD2B' : (r.kind === 'mod' ? '\uD83D\uDD27' : '\uD83D\uDCE6');
+                const kindLabel = r.kind === 'ammo' ? 'AMMO' : (r.kind === 'mod' ? 'WEAPON MOD' : 'ITEM');
+                const ownedLabel = r.kind === 'ammo' && r.owned !== null
+                    ? 'Owned ' + r.owned.toLocaleString()
+                    : (r.kind === 'item' ? 'Owned ' + ownedQtyOf(r, invMap).toLocaleString() : '');
+                const detail = detailOf(r);
+                return `
+                    <div style="background:#383838; border:1px solid #4a4a4a; border-left:3px solid ${accent}; border-radius:0; padding:6px 8px; margin-bottom:5px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+                        <div style="flex:1; min-width:0;">
+                            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                                <strong style="color:#fff; font-size:11px;">${icon} ${escapeHtml(r.name)}</strong>
+                                <span style="background:#444444; color:#cccccc; font-size:9px; padding:1px 4px; border-radius:0;">${kindLabel}</span>
+                                <span style="color:#82c91e; font-size:10px; font-weight:bold;">${r.cost.toLocaleString()} cr</span>
+                                ${ownedLabel ? `<span style="color:#888888; font-size:10px;">${escapeHtml(ownedLabel)}</span>` : ''}
+                                ${r.timeLeft ? `<span style="color:#888888; font-size:10px;">ends ${escapeHtml(r.timeLeft)}</span>` : ''}
+                            </div>
+                            ${detail ? `<div style="color:#888888; font-size:10px; margin-top:2px;">${escapeHtml(detail)}</div>` : ''}
+                            <div style="color:#dddddd; font-size:10px; margin-top:2px;">${escapeHtml(j.why)}</div>
+                        </div>
+                        <span style="background:${badgeBg}; color:${badgeFg}; font-size:10px; font-weight:bold; padding:3px 8px; border-radius:0; white-space:nowrap;">${j.label}</span>
+                    </div>
+                `;
+            }).join('');
+
+            const statusBits = [];
+            if (state.loading) statusBits.push('<span style="color:#888888; font-size:10px;">\u21BB refreshing owned data\u2026</span>');
+            if (state.error) statusBits.push(`<span style="color:#ff5252; font-size:10px;">${escapeHtml(state.error)}</span>`);
+            if (!judged.length) statusBits.push('<span style="color:#888888; font-size:10px;">No rewards on offer right now.</span>');
+
+            wrapper.innerHTML = `
+                <div style="background: #333333; border: 1px solid #444444; border-top: 3px solid #82c91e; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
+                    <div style="background: linear-gradient(180deg, #555555 0%, #333333 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                            <span style="font-size:13px;">\uD83D\uDED2</span>
+                            <strong style="color:#ff5252; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Mission Shop Advisor:</strong>
+                            <select id="twa-native-shop-goal-select" style="background:#191919; color:#fff; border:1px solid #444; border-radius:0; padding:2px 6px; font-size:11px; cursor:pointer;">
+                                <option value="baldr_dex" ${state.goal.includes('dex') ? 'selected' : ''}>\uD83D\uDCA8 Dex Rogue</option>
+                                <option value="baldr_def" ${state.goal.includes('def') ? 'selected' : ''}>\uD83D\uDEE1\uFE0F Def Tank</option>
+                                <option value="baldr_str" ${state.goal.includes('str') ? 'selected' : ''}>\uD83C\uDFCB\uFE0F Str One-Punch</option>
+                                <option value="baldr_spd" ${state.goal.includes('spd') ? 'selected' : ''}>\u26A1 Speed Demon</option>
+                                <option value="pure_balanced" ${state.goal === 'pure_balanced' ? 'selected' : ''}>\u2696\uFE0F Balanced (1:1:1:1)</option>
+                            </select>
+                            <span style="color:#aaa; font-size:11px;">
+                                <strong style="color:#82c91e;">${buys}</strong> of ${judged.length} worth buying${maybes ? ' \u2022 ' + maybes + ' maybe' : ''}${credits !== null ? ' \u2022 ' + credits.toLocaleString() + ' cr available' : ''}
+                            </span>
+                            ${statusBits.join('')}
+                        </div>
+                        <div style="display:flex; align-items:center; gap:6px;">
+                            <button id="twa-shop-refresh-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
+                                \u21BB Refresh
+                            </button>
+                            <button id="twa-shop-dashboard-btn" style="background:#82c91e; color:#000; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer;">
+                                Dashboard
+                            </button>
+                        </div>
+                    </div>
+
+                    <div style="padding: 8px 10px; border-top: 1px solid #444444; background: #383838;">
+                        ${rowsHtml}
+                        <details style="margin-top:6px;">
+                            <summary style="cursor:pointer; color:#aaaaaa; font-size:10px;">How these verdicts are decided</summary>
+                            <div style="color:#888888; font-size:10px; margin-top:4px; line-height:1.5;">
+                                Ammo follows your selected build: Strength&rarr;Tracer, Speed/Dex&rarr;Hollow Point on primaries and Piercing on secondaries, Defense&rarr;Piercing.<br>
+                                Mods are bought only when they sit in your build&rsquo;s S or A tier, fit a gun you actually have equipped, and strictly beat the mod you already own on that slot.<br>
+                                Items are ranked by market value per credit and skipped once you already hold a stockpile.<br>
+                                Owned counts are read from your Torn inventory \u2014 Refresh reloads them.
+                            </div>
+                        </details>
+                    </div>
+                </div>
+            `;
+
+            const goalSelect = wrapper.querySelector('#twa-native-shop-goal-select');
+            if (goalSelect) {
+                goalSelect.addEventListener('change', (e) => {
+                    const newGoal = e.target.value;
+                    if (typeof GM_setValue !== 'undefined') GM_setValue('twa_selected_goal', newGoal);
+                    state.goal = newGoal;
+                    render();
+                    // The Gym Advisor panel reads the goal for FOCUS too.
+                    if (typeof twaGymPanelRefresh === 'function') twaGymPanelRefresh();
+                });
+            }
+
+            const refreshBtn = wrapper.querySelector('#twa-shop-refresh-btn');
+            if (refreshBtn) {
+                refreshBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    setStored('twa_cached_shop_inventory', '');
+                    setStored('twa_cached_shop_mods', '');
+                    setStored('twa_cached_mod_catalog', '');
+                    state.inv = null;
+                    state.mods = null;
+                    state.catalog = null;
+                    ensureData();
+                });
+            }
+
+            const dashBtn = wrapper.querySelector('#twa-shop-dashboard-btn');
+            if (dashBtn) {
+                dashBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    if (window.TornWarAdvisor) window.TornWarAdvisor.openDashboard('missions');
+                });
+            }
+        }
+
+        const wrapper = document.createElement('div');
+        wrapper.id = 'twa-native-shop-advisor';
+        wrapper.setAttribute('style', 'margin: 6px 0 10px 0; font-family: Arial, sans-serif; box-sizing: border-box;');
+
+        // ------------------------------------------------------------- mounting
+        // The shop block re-renders late on SPA entry, so park the panel between
+        // the mission list and the shop as soon as that anchor exists.
+        function mount() {
+            const anchor = document.getElementById('viewMissionsRewardsContainer');
+            if (anchor && anchor.parentElement) {
+                anchor.parentElement.insertBefore(wrapper, anchor);
+                return true;
+            }
+            return false;
+        }
+
+        function armStick() {
+            let stickTries = 0;
+            if (twaShopStickTimer) clearInterval(twaShopStickTimer);
+            twaShopStickTimer = setInterval(() => {
+                stickTries++;
+                if (wrapper.isConnected || stickTries > 12) {
+                    clearInterval(twaShopStickTimer);
+                    twaShopStickTimer = null;
+                } else {
+                    checkAndInjectMissionShopAdvisor();
+                }
+            }, 800);
+        }
+
+        ensureData();
+
+        if (mount()) {
+            armStick();
+        } else {
+            let mountTries = 0;
+            if (twaShopMountTimer) clearInterval(twaShopMountTimer);
+            twaShopMountTimer = setInterval(() => {
+                if (mount()) {
+                    clearInterval(twaShopMountTimer);
+                    twaShopMountTimer = null;
+                    armStick();
+                } else if (++mountTries > 20) {
+                    // Last resort: show it at the bottom rather than not at all.
+                    clearInterval(twaShopMountTimer);
+                    twaShopMountTimer = null;
+                    if (!wrapper.isConnected) contentWrapper.appendChild(wrapper);
+                    armStick();
+                }
+            }, 500);
+        }
+    }
+
     function checkAndInjectMeritsAdvisor() {
         const href = window.location.href.toLowerCase();
         // Merits live on awards.php (#merits tab); merit resets/purchases on
@@ -5609,7 +6215,8 @@
     // must never blank the remaining embeds (or kill the observer chain).
     function runEmbedChecks() {
         [checkAndInjectItemsModsAdvisor, checkAndInjectAmmoAdvisor, checkAndInjectMeritsAdvisor,
-         checkAndInjectInventoryCleaner, checkAndInjectStocksAdvisor, checkAndInjectGymAdvisor].forEach((fn) => {
+         checkAndInjectInventoryCleaner, checkAndInjectStocksAdvisor, checkAndInjectGymAdvisor,
+         checkAndInjectMissionShopAdvisor].forEach((fn) => {
             try {
                 fn();
             } catch (err) {
@@ -5640,17 +6247,21 @@
     //     caches on every call). Removing the wrapper would reset the
     //     per-injection gymLive latch and could re-arm fetchGymLive, costing
     //     an extra API round-trip.
-    //   • Other 5 -> detach first (their guard would otherwise no-op), then
-    //     runEmbedChecks() re-injects them from cache. All five are pure
-    //     getStoredData() renders — zero API calls. The gym injector's own
-    //     href gate makes this a no-op off the gym page, and Analyze leaves
-    //     bars/perks/gym/battlestats warm so its needFetch check stays false.
+    //   • Other 6 -> detach first (their guard would otherwise no-op), then
+    //     runEmbedChecks() re-injects them from cache. Five are pure
+    //     getStoredData() renders — zero API calls. The Mission Shop advisor
+    //     re-reads its own same-origin inventory/mod caches instead (15 min
+    //     TTL), so a goal change never costs an extra round-trip either. The
+    //     gym injector's own href gate makes this a no-op off the gym page, and
+    //     Analyze leaves bars/perks/gym/battlestats warm so its needFetch check
+    //     stays false.
     //
     // Top-level scope (same trap as normalizeTornUserPayload): startAnalysis
     // and the goal handlers all call it from inside separate closures.
     function twaNativePanelsRefresh() {
         ['twa-native-mods-advisor', 'twa-native-ammo-advisor', 'twa-native-merits-advisor',
-         'twa-native-inventory-cleaner', 'twa-native-stocks-advisor'].forEach((id) => {
+         'twa-native-inventory-cleaner', 'twa-native-stocks-advisor',
+         'twa-native-shop-advisor'].forEach((id) => {
             const el = document.getElementById(id);
             if (el) el.remove();
         });
