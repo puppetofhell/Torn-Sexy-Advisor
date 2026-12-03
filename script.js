@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.11
+// @version      5.6.12
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.11';
+    const TWA_VERSION = '5.6.12';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -56,15 +56,15 @@
         const btn = document.createElement('div');
         btn.id = 'twa-launcher-btn';
         btn.innerHTML = '⚔️ War Advisor';
-        btn.setAttribute('style', 'position: fixed; bottom: 25px; right: 25px; background: #cc0000; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,0.6); font-weight: 800; font-family: Verdana, Arial, sans-serif; font-size: 13px; padding: 10px 18px; border-radius:0; cursor: pointer; box-shadow: 0 4px 15px rgba(204, 0, 0, 0.45); z-index: 9999999; display: flex; align-items: center; gap: 8px; border: 2px solid #fff; transition: all 0.2s ease; user-select: none;');
+        btn.setAttribute('style', 'position: fixed; bottom: 25px; right: 25px; background: #82c91e; color: #000; text-shadow: none; font-weight: 800; font-family: Verdana, Arial, sans-serif; font-size: 13px; padding: 10px 18px; border-radius:0; cursor: pointer; box-shadow: 0 4px 15px rgba(130, 201, 30, 0.45); z-index: 9999999; display: flex; align-items: center; gap: 8px; border: 2px solid #fff; transition: all 0.2s ease; user-select: none;');
 
         btn.onmouseover = () => {
             btn.style.transform = 'scale(1.06)';
-            btn.style.boxShadow = '0 6px 20px rgba(204, 0, 0, 0.65)';
+            btn.style.boxShadow = '0 6px 20px rgba(130, 201, 30, 0.65)';
         };
         btn.onmouseout = () => {
             btn.style.transform = 'scale(1)';
-            btn.style.boxShadow = '0 4px 15px rgba(204, 0, 0, 0.45)';
+            btn.style.boxShadow = '0 4px 15px rgba(130, 201, 30, 0.45)';
         };
         btn.onclick = toggleModal;
 
@@ -100,11 +100,11 @@
 
         const modalBox = document.createElement('div');
         modalBox.id = 'twa-modal-box';
-        modalBox.setAttribute('style', 'width: 95vw; max-width: 1050px; height: 90vh; background: #121212; color: #f2f2f2; border-radius:0; border: 1px solid #444444; border-top: 3px solid #cc0000; box-shadow: 0 10px 30px rgba(0,0,0,0.9); display: flex; flex-direction: column; overflow: hidden; position: relative; font-family: Verdana, Arial, Helvetica, sans-serif; box-sizing: border-box;');
+        modalBox.setAttribute('style', 'width: 95vw; max-width: 1050px; height: 90vh; background: #191919; color: #f2f2f2; border-radius:0; border: 1px solid #444444; border-top: 3px solid #82c91e; box-shadow: 0 10px 30px rgba(0,0,0,0.9); display: flex; flex-direction: column; overflow: hidden; position: relative; font-family: Verdana, Arial, Helvetica, sans-serif; box-sizing: border-box;');
 
         // Header bar with Close button
         const topBar = document.createElement('div');
-        topBar.setAttribute('style', 'padding: 12px 20px; background: linear-gradient(to bottom, #6d6d6d 0%, #494949 100%); border-bottom: 1px solid #444444; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; box-sizing: border-box;');
+        topBar.setAttribute('style', 'padding: 12px 20px; background: linear-gradient(to bottom, #555555 0%, #333333 100%); border-bottom: 1px solid #444444; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; box-sizing: border-box;');
         topBar.innerHTML = '<div style="display:flex; align-items:center; gap:10px;"><span style="font-size:18px; font-weight:bold; color:#ff5252;">⚔️ Torn War & Combat Advisor</span><span style="font-size:11px; background:#3a3a3a; border:1px solid #444; border-radius:0; padding:2px 8px; color:#e6e6e6;">v' + TWA_VERSION + '</span><button id="twa-updateCheckBtn" title="Check GitHub for a newer version of this script" style="background:#3a3a3a; border:1px solid #444; border-radius:0; padding:2px 8px; color:#e6e6e6; font-size:11px; cursor:pointer;">⟳ Update</button></div><button id="twa-close-btn" style="background: transparent; border: none; color: #aaa; font-size: 26px; font-weight: bold; cursor: pointer; line-height: 1; padding: 4px 8px;">&times;</button>';
 
         const scrollContent = document.createElement('div');
@@ -149,9 +149,9 @@
         }
     }
 
-    const TWA_EMBEDDED_CSS = "#twa-modal-overlay {\n            --bg-dark: #121212;\n            --card-bg: #5a5a5a;\n            --border-color: #444444;\n            --accent-orange: #cc0000;\n            --accent-green: #4caf50;\n            --accent-red: #f44336;\n            --accent-blue: #2196f3;\n            --accent-purple: #9c27b0;\n            --text-main: #f2f2f2;\n            --text-muted: #d5d5d5;\n        }\r\n#twa-modal-overlay { font-family: Verdana, Arial, Helvetica, sans-serif; color: var(--text-main); }\r\n#twa-modal-overlay #twa-app {\n            width: 100%;\n            display: flex;\n            justify-content: center;\n        }\r\n#twa-modal-overlay .container {\n            width: 100%;\n            max-width: 950px;\n        }\r\n#twa-modal-overlay .header {\n            text-align: center;\n            margin-bottom: 25px;\n        }\r\n#twa-modal-overlay .header h1 {\n            color:#ff5252;\n            margin: 0 0 8px 0;\n            font-size: 26px;\n        }\r\n#twa-modal-overlay .header p {\n            color: var(--text-muted);\n            margin: 0;\n            font-size: 14px;\n        }\r\n#twa-modal-overlay .api-card {\n            background: var(--card-bg);\n            border: 1px solid var(--border-color);\n            border-radius:0;\n            padding: 20px;\n            margin-bottom: 25px;\n            box-shadow: 0 4px 15px rgba(0,0,0,0.4);\n            display: flex;\n            gap: 10px;\n            flex-wrap: wrap;\n        }\r\n#twa-modal-overlay .api-input {\n            flex-grow: 1;\n            background: #2a2a2a;\n            border: 1px solid #6a6a6a;\n            color: #fff;\n            padding: 12px 16px;\n            border-radius:0;\n            font-size: 14px;\n            letter-spacing: 1px;\n            outline: none;\n        }\r\n#twa-modal-overlay .api-input:focus {\n            border-color:#ff5252;\n        }\r\n#twa-modal-overlay .btn-analyze {\n            background: var(--accent-orange);\n            color: #fff;\n            border: none;\n            padding: 12px 24px;\n            font-weight: bold;\n            font-size: 14px;\n            border-radius:0;\n            cursor: pointer;\n            transition: 0.2s;\n        }\r\n#twa-modal-overlay .btn-analyze:hover {\n            opacity: 0.9;\n            transform: translateY(-1px);\n        }\r\n#twa-modal-overlay #twa-results {\n            display: none;\n        }\r\n#twa-modal-overlay .grid {\n            display: grid;\n            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));\n            gap: 15px;\n            margin-bottom: 20px;\n        }\r\n#twa-modal-overlay .card {\n            background: var(--card-bg);\n            border: 1px solid var(--border-color);\n            border-radius:0;\n            padding: 18px;\n            box-shadow: 0 4px 12px rgba(0,0,0,0.3);\n        }\r\n#twa-modal-overlay .card-title {\n            font-size: 13px;\n            text-transform: uppercase;\n            letter-spacing: 0.5px;\n            color: var(--text-muted);\n            margin-bottom: 10px;\n            display: flex;\n            justify-content: space-between;\n        }\r\n#twa-modal-overlay .card-value {\n            font-size: 22px;\n            font-weight: bold;\n            margin-bottom: 5px;\n        }\r\n#twa-modal-overlay .badge {\n            display: inline-block;\n            padding: 4px 10px;\n            border-radius:0;\n            font-size: 12px;\n            font-weight: bold;\n            text-transform: uppercase;\n        }\r\n#twa-modal-overlay .badge-rogue { background: #9c27b0; color: #fff; }\r\n#twa-modal-overlay .badge-tank { background: #2196f3; color: #fff; }\r\n#twa-modal-overlay .badge-balanced { background: #4caf50; color: #fff; }\r\n#twa-modal-overlay .badge-glass { background: #f44336; color: #fff; }\r\n#twa-modal-overlay .stat-bar-container {\n            margin: 10px 0;\n        }\r\n#twa-modal-overlay .stat-label {\n            display: flex;\n            justify-content: space-between;\n            font-size: 12px;\n            margin-bottom: 4px;\n        }\r\n#twa-modal-overlay .stat-progress {\n            height: 8px;\n            background: #2a2a2a;\n            border-radius:0;\n            overflow: hidden;\n        }\r\n#twa-modal-overlay .stat-fill {\n            height: 100%;\n            border-radius:0;\n        }\r\n#twa-modal-overlay .fill-str { background: #f44336; }\r\n#twa-modal-overlay .fill-def { background: #2196f3; }\r\n#twa-modal-overlay .fill-spd { background: #ff9800; }\r\n#twa-modal-overlay .fill-dex { background: #9c27b0; }\r\n#twa-modal-overlay .ratio-box {\n            background: #383838;\n            border: 1px solid #444444;\n            border-radius:0;\n            padding: 14px;\n            margin-top: 15px;\n            font-size: 13px;\n        }\r\n#twa-modal-overlay .ratio-pill {\n            display: inline-block;\n            background: #2a2a2a;\n            padding: 4px 10px;\n            border-radius:0;\n            font-family: monospace;\n            font-weight: bold;\n            color:#ff5252;\n            margin: 3px 0;\n        }\r\n#twa-modal-overlay .goal-selector-card {\n            background: #383838;\n            border: 1px solid var(--border-color);\n            border-radius:0;\n            padding: 18px;\n            margin-bottom: 20px;\n        }\r\n#twa-modal-overlay .goal-selector-card select {\n            width: 100%;\n            padding: 11px 14px;\n            background: #2a2a2a;\n            color: #fff;\n            border: 1px solid #444;\n            border-radius:0;\n            font-size: 14px;\n            outline: none;\n            margin-top: 8px;\n            cursor: pointer;\n        }\r\n#twa-modal-overlay .goal-selector-card select:focus {\n            border-color:#ff5252;\n        }\r\n#twa-modal-overlay .advice-box {\n            background: var(--card-bg);\n            border: 1px solid var(--border-color);\n            border-radius:0;\n            padding: 20px;\n            margin-bottom: 20px;\n        }\r\n#twa-modal-overlay .advice-box h3 {\n            margin-top: 0;\n            color:#ff5252;\n            font-size: 16px;\n            display: flex;\n            align-items: center;\n            gap: 8px;\n        }\r\n#twa-modal-overlay .advice-item {\n            margin-bottom: 12px;\n            padding-left: 15px;\n            border-left: 3px solid var(--accent-orange);\n            font-size: 13px;\n            line-height: 1.5;\n        }\r\n#twa-modal-overlay .advice-item.warning {\n            border-left-color: var(--accent-red);\n        }\r\n#twa-modal-overlay .advice-item.success {\n            border-left-color: var(--accent-green);\n        }\r\n#twa-modal-overlay .advice-item strong {\n            color: #fff;\n        }\r\n#twa-modal-overlay .defend-explainer {\n            background: #2a2a2a;\n            padding: 14px;\n            border-radius:0;\n            font-size: 12px;\n            color: #d5d5d5;\n            line-height: 1.6;\n            margin-top: 10px;\n            border: 1px dashed #444444;\n        }\r\n#twa-modal-overlay .gear-grid {\n            display: grid;\n            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));\n            gap: 10px;\n            margin-top: 10px;\n        }\r\n#twa-modal-overlay .gear-item {\n            background: #383838;\n            border: 1px solid #444444;\n            border-radius:0;\n            padding: 10px 12px;\n            font-size: 12px;\n        }\r\n#twa-modal-overlay .gear-item.rarity-yellow { border-left: 3px solid #fdd835; }\r\n#twa-modal-overlay .gear-item.rarity-orange { border-left: 3px solid #fb8c00; }\r\n#twa-modal-overlay .gear-item.rarity-red { border-left: 3px solid #e53935; }\r\n#twa-modal-overlay .gear-name {\n            font-weight: bold;\n            color: #fff;\n            font-size: 13px;\n            margin-bottom: 3px;\n        }\r\n#twa-modal-overlay .gear-meta {\n            color: var(--text-muted);\n            font-size: 11px;\n            line-height: 1.4;\n        }\r\n#twa-modal-overlay .gear-bonus {\n            color:#ff5252;\n            font-weight: 500;\n            margin-top: 3px;\n            font-size: 11px;\n        }\r\n#twa-modal-overlay .alert-banner {\n            padding: 10px 14px;\n            border-radius:0;\n            font-size: 12px;\n            margin-bottom: 15px;\n            display: flex;\n            align-items: center;\n            gap: 10px;\n        }\r\n#twa-modal-overlay .alert-warning {\n            background: rgba(244, 67, 54, 0.15);\n            border: 1px solid var(--accent-red);\n            color: #ff8a80;\n        }\r\n#twa-modal-overlay .alert-info {\n            background: rgba(33, 150, 243, 0.15);\n            border: 1px solid var(--accent-blue);\n            color: #90caf9;\n        }\r\n#twa-modal-overlay .loading-spinner {\n            text-align: center;\n            padding: 40px;\n            font-size: 16px;\n            color: var(--text-muted);\n            display: none;\n        }\r\n#twa-modal-overlay .tab-bar {\n            display: flex;\n            gap: 8px;\n            margin: 20px 0 16px 0;\n            border-bottom: 2px solid #444444;\n            padding-bottom: 2px;\n            overflow-x: auto;\n        }\r\n#twa-modal-overlay .tab-btn {\n            background: #383838;\n            border: 1px solid #444444;\n            border-bottom: none;\n            color: #aaa;\n            padding: 10px 12px;\n            font-size: 13px;\n            font-weight: bold;\n            border-radius:0;\n            cursor: pointer;\n            transition: all 0.2s ease;\n            white-space: nowrap;\n            display: flex;\n            align-items: center;\n            gap: 6px;\n        }\r\n#twa-modal-overlay .tab-btn:hover {\n            color: #fff;\n            background: #2a2a2a;\n        }\r\n#twa-modal-overlay .tab-btn.active {\n            background: var(--card-bg);\n            color:#ff5252;\n            border-color:#ff5252;\n            border-bottom: 2px solid var(--card-bg);\n            margin-bottom: -2px;\n        }\r\n#twa-modal-overlay .tab-content {\n            display: none;\n        }\r\n#twa-modal-overlay .tab-content.active {\n            display: block;\n        }\r\n#twa-modal-overlay .data-grid {\n            display: grid;\n            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));\n            gap: 10px;\n            margin-bottom: 14px;\n        }\r\n#twa-modal-overlay .data-cell {\n            background: #383838;\n            padding: 12px;\n            border-radius:0;\n            border: 1px solid #444444;\n        }\r\n#twa-modal-overlay .data-cell .label {\n            font-size: 11px;\n            color: #d5d5d5;\n            text-transform: uppercase;\n            letter-spacing: 0.5px;\n            margin-bottom: 4px;\n        }\r\n#twa-modal-overlay .data-cell .value {\n            font-size: 17px;\n            font-weight: bold;\n            color: #fff;\n        }\r\n#twa-modal-overlay .bar-track {\n            height: 12px;\n            background: #2a2a2a;\n            border-radius:0;\n            overflow: hidden;\n            margin-top: 5px;\n        }\r\n#twa-modal-overlay .bar-fill {\n            height: 100%;\n            border-radius:0;\n            transition: width 0.3s ease;\n        }\r\n#twa-modal-overlay .bar-fill.energy { background: #4caf50; }\r\n#twa-modal-overlay .bar-fill.nerve { background: #ff9800; }\r\n#twa-modal-overlay .bar-fill.happy { background: #e91e63; }\r\n#twa-modal-overlay .bar-fill.life { background: #f44336; }\r\n#twa-modal-overlay .bar-fill.chain { background: #9c27b0; }\r\n#twa-modal-overlay .kv-list {\n            display: grid;\n            grid-template-columns: 1fr 1fr;\n            gap: 6px 18px;\n            font-size: 13px;\n        }\r\n#twa-modal-overlay .kv-list .kv {\n            display: flex;\n            justify-content: space-between;\n            padding: 4px 0;\n            border-bottom: 1px solid #444444;\n        }\r\n#twa-modal-overlay .kv-list .kv span:first-child { color: #d5d5d5; }\r\n#twa-modal-overlay .kv-list .kv span:last-child { color: #fff; font-weight: bold; }\r\n#twa-modal-overlay .mission-item {\n            background: #383838;\n            border: 1px solid #444444;\n            border-radius:0;\n            padding: 10px 12px;\n            margin-bottom: 8px;\n            font-size: 13px;\n        }\r\n#twa-modal-overlay .mission-item .m-title {\n            font-weight: bold;\n            color: #fff;\n            margin-bottom: 3px;\n        }\r\n#twa-modal-overlay .mission-item .m-status {\n            font-size: 11px;\n            color: #d5d5d5;\n        }\r\n@media (max-width: 640px) {\r\n    #twa-modal-overlay .container { max-width: 100%; }\r\n    #twa-modal-overlay .tab-btn { padding: 8px 12px; font-size: 12px; }\r\n    #twa-modal-overlay .grid { grid-template-columns: 1fr 1fr; }\r\n    #twa-modal-overlay .kv-list { grid-template-columns: 1fr; }\r\n    #twa-modal-overlay .advice-box { padding: 14px; }\r\n}\r\n";
+    const TWA_EMBEDDED_CSS = "#twa-modal-overlay {\n            --bg-dark: #191919;\n            --card-bg: #333333;\n            --border-color: #444444;\n            --accent-orange: #82c91e;\n            --accent-green: #82c91e;\n            --accent-red: #f44336;\n            --accent-blue: #2196f3;\n            --accent-purple: #9c27b0;\n            --text-main: #f2f2f2;\n            --text-muted: #d5d5d5;\n        }\r\n#twa-modal-overlay { font-family: Verdana, Arial, Helvetica, sans-serif; color: var(--text-main); }\r\n#twa-modal-overlay #twa-app {\n            width: 100%;\n            display: flex;\n            justify-content: center;\n        }\r\n#twa-modal-overlay .container {\n            width: 100%;\n            max-width: 950px;\n        }\r\n#twa-modal-overlay .header {\n            text-align: center;\n            margin-bottom: 25px;\n        }\r\n#twa-modal-overlay .header h1 {\n            color:#ff5252;\n            margin: 0 0 8px 0;\n            font-size: 26px;\n        }\r\n#twa-modal-overlay .header p {\n            color: var(--text-muted);\n            margin: 0;\n            font-size: 14px;\n        }\r\n#twa-modal-overlay .api-card {\n            background: var(--card-bg);\n            border: 1px solid var(--border-color);\n            border-radius:0;\n            padding: 20px;\n            margin-bottom: 25px;\n            box-shadow: 0 4px 15px rgba(0,0,0,0.4);\n            display: flex;\n            gap: 10px;\n            flex-wrap: wrap;\n        }\r\n#twa-modal-overlay .api-input {\n            flex-grow: 1;\n            background: #242424;\n            border: 1px solid #6a6a6a;\n            color: #fff;\n            padding: 12px 16px;\n            border-radius:0;\n            font-size: 14px;\n            letter-spacing: 1px;\n            outline: none;\n        }\r\n#twa-modal-overlay .api-input:focus {\n            border-color:#ff5252;\n        }\r\n#twa-modal-overlay .btn-analyze {\n            background: var(--accent-orange);\n            color: #000;\n            border: none;\n            padding: 12px 24px;\n            font-weight: bold;\n            font-size: 14px;\n            border-radius:0;\n            cursor: pointer;\n            transition: 0.2s;\n        }\r\n#twa-modal-overlay .btn-analyze:hover {\n            opacity: 0.9;\n            transform: translateY(-1px);\n        }\r\n#twa-modal-overlay #twa-results {\n            display: none;\n        }\r\n#twa-modal-overlay .grid {\n            display: grid;\n            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));\n            gap: 15px;\n            margin-bottom: 20px;\n        }\r\n#twa-modal-overlay .card {\n            background: var(--card-bg);\n            border: 1px solid var(--border-color);\n            border-radius:0;\n            padding: 18px;\n            box-shadow: 0 4px 12px rgba(0,0,0,0.3);\n        }\r\n#twa-modal-overlay .card-title {\n            font-size: 13px;\n            text-transform: uppercase;\n            letter-spacing: 0.5px;\n            color: var(--text-muted);\n            margin-bottom: 10px;\n            display: flex;\n            justify-content: space-between;\n        }\r\n#twa-modal-overlay .card-value {\n            font-size: 22px;\n            font-weight: bold;\n            margin-bottom: 5px;\n        }\r\n#twa-modal-overlay .badge {\n            display: inline-block;\n            padding: 4px 10px;\n            border-radius:0;\n            font-size: 12px;\n            font-weight: bold;\n            text-transform: uppercase;\n        }\r\n#twa-modal-overlay .badge-rogue { background: #9c27b0; color: #fff; }\r\n#twa-modal-overlay .badge-tank { background: #2196f3; color: #fff; }\r\n#twa-modal-overlay .badge-balanced { background: #82c91e; color: #000; }\r\n#twa-modal-overlay .badge-glass { background: #f44336; color: #fff; }\r\n#twa-modal-overlay .stat-bar-container {\n            margin: 10px 0;\n        }\r\n#twa-modal-overlay .stat-label {\n            display: flex;\n            justify-content: space-between;\n            font-size: 12px;\n            margin-bottom: 4px;\n        }\r\n#twa-modal-overlay .stat-progress {\n            height: 8px;\n            background: #242424;\n            border-radius:0;\n            overflow: hidden;\n        }\r\n#twa-modal-overlay .stat-fill {\n            height: 100%;\n            border-radius:0;\n        }\r\n#twa-modal-overlay .fill-str { background: #f44336; }\r\n#twa-modal-overlay .fill-def { background: #2196f3; }\r\n#twa-modal-overlay .fill-spd { background: #ff9800; }\r\n#twa-modal-overlay .fill-dex { background: #9c27b0; }\r\n#twa-modal-overlay .ratio-box {\n            background: #383838;\n            border: 1px solid #444444;\n            border-radius:0;\n            padding: 14px;\n            margin-top: 15px;\n            font-size: 13px;\n        }\r\n#twa-modal-overlay .ratio-pill {\n            display: inline-block;\n            background: #242424;\n            padding: 4px 10px;\n            border-radius:0;\n            font-family: monospace;\n            font-weight: bold;\n            color:#ff5252;\n            margin: 3px 0;\n        }\r\n#twa-modal-overlay .goal-selector-card {\n            background: #383838;\n            border: 1px solid var(--border-color);\n            border-radius:0;\n            padding: 18px;\n            margin-bottom: 20px;\n        }\r\n#twa-modal-overlay .goal-selector-card select {\n            width: 100%;\n            padding: 11px 14px;\n            background: #242424;\n            color: #fff;\n            border: 1px solid #444;\n            border-radius:0;\n            font-size: 14px;\n            outline: none;\n            margin-top: 8px;\n            cursor: pointer;\n        }\r\n#twa-modal-overlay .goal-selector-card select:focus {\n            border-color:#ff5252;\n        }\r\n#twa-modal-overlay .advice-box {\n            background: var(--card-bg);\n            border: 1px solid var(--border-color);\n            border-radius:0;\n            padding: 20px;\n            margin-bottom: 20px;\n        }\r\n#twa-modal-overlay .advice-box h3 {\n            margin-top: 0;\n            color:#ff5252;\n            font-size: 16px;\n            display: flex;\n            align-items: center;\n            gap: 8px;\n        }\r\n#twa-modal-overlay .advice-item {\n            margin-bottom: 12px;\n            padding-left: 15px;\n            border-left: 3px solid var(--accent-orange);\n            font-size: 13px;\n            line-height: 1.5;\n        }\r\n#twa-modal-overlay .advice-item.warning {\n            border-left-color: var(--accent-red);\n        }\r\n#twa-modal-overlay .advice-item.success {\n            border-left-color: var(--accent-green);\n        }\r\n#twa-modal-overlay .advice-item strong {\n            color: #fff;\n        }\r\n#twa-modal-overlay .defend-explainer {\n            background: #242424;\n            padding: 14px;\n            border-radius:0;\n            font-size: 12px;\n            color: #d5d5d5;\n            line-height: 1.6;\n            margin-top: 10px;\n            border: 1px dashed #444444;\n        }\r\n#twa-modal-overlay .gear-grid {\n            display: grid;\n            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));\n            gap: 10px;\n            margin-top: 10px;\n        }\r\n#twa-modal-overlay .gear-item {\n            background: #383838;\n            border: 1px solid #444444;\n            border-radius:0;\n            padding: 10px 12px;\n            font-size: 12px;\n        }\r\n#twa-modal-overlay .gear-item.rarity-yellow { border-left: 3px solid #fdd835; }\r\n#twa-modal-overlay .gear-item.rarity-orange { border-left: 3px solid #fb8c00; }\r\n#twa-modal-overlay .gear-item.rarity-red { border-left: 3px solid #e53935; }\r\n#twa-modal-overlay .gear-name {\n            font-weight: bold;\n            color: #fff;\n            font-size: 13px;\n            margin-bottom: 3px;\n        }\r\n#twa-modal-overlay .gear-meta {\n            color: var(--text-muted);\n            font-size: 11px;\n            line-height: 1.4;\n        }\r\n#twa-modal-overlay .gear-bonus {\n            color:#ff5252;\n            font-weight: 500;\n            margin-top: 3px;\n            font-size: 11px;\n        }\r\n#twa-modal-overlay .alert-banner {\n            padding: 10px 14px;\n            border-radius:0;\n            font-size: 12px;\n            margin-bottom: 15px;\n            display: flex;\n            align-items: center;\n            gap: 10px;\n        }\r\n#twa-modal-overlay .alert-warning {\n            background: rgba(244, 67, 54, 0.15);\n            border: 1px solid var(--accent-red);\n            color: #ff8a80;\n        }\r\n#twa-modal-overlay .alert-info {\n            background: rgba(33, 150, 243, 0.15);\n            border: 1px solid var(--accent-blue);\n            color: #90caf9;\n        }\r\n#twa-modal-overlay .loading-spinner {\n            text-align: center;\n            padding: 40px;\n            font-size: 16px;\n            color: var(--text-muted);\n            display: none;\n        }\r\n#twa-modal-overlay .tab-bar {\n            display: flex;\n            gap: 8px;\n            margin: 20px 0 16px 0;\n            border-bottom: 2px solid #444444;\n            padding-bottom: 2px;\n            overflow-x: auto;\n        }\r\n#twa-modal-overlay .tab-btn {\n            background: #383838;\n            border: 1px solid #444444;\n            border-bottom: none;\n            color: #aaa;\n            padding: 10px 12px;\n            font-size: 13px;\n            font-weight: bold;\n            border-radius:0;\n            cursor: pointer;\n            transition: all 0.2s ease;\n            white-space: nowrap;\n            display: flex;\n            align-items: center;\n            gap: 6px;\n        }\r\n#twa-modal-overlay .tab-btn:hover {\n            color: #fff;\n            background: #242424;\n        }\r\n#twa-modal-overlay .tab-btn.active {\n            background: var(--card-bg);\n            color:#ff5252;\n            border-color:#ff5252;\n            border-bottom: 2px solid var(--card-bg);\n            margin-bottom: -2px;\n        }\r\n#twa-modal-overlay .tab-content {\n            display: none;\n        }\r\n#twa-modal-overlay .tab-content.active {\n            display: block;\n        }\r\n#twa-modal-overlay .data-grid {\n            display: grid;\n            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));\n            gap: 10px;\n            margin-bottom: 14px;\n        }\r\n#twa-modal-overlay .data-cell {\n            background: #383838;\n            padding: 12px;\n            border-radius:0;\n            border: 1px solid #444444;\n        }\r\n#twa-modal-overlay .data-cell .label {\n            font-size: 11px;\n            color: #d5d5d5;\n            text-transform: uppercase;\n            letter-spacing: 0.5px;\n            margin-bottom: 4px;\n        }\r\n#twa-modal-overlay .data-cell .value {\n            font-size: 17px;\n            font-weight: bold;\n            color: #fff;\n        }\r\n#twa-modal-overlay .bar-track {\n            height: 12px;\n            background: #242424;\n            border-radius:0;\n            overflow: hidden;\n            margin-top: 5px;\n        }\r\n#twa-modal-overlay .bar-fill {\n            height: 100%;\n            border-radius:0;\n            transition: width 0.3s ease;\n        }\r\n#twa-modal-overlay .bar-fill.energy { background: #82c91e; }\r\n#twa-modal-overlay .bar-fill.nerve { background: #ff9800; }\r\n#twa-modal-overlay .bar-fill.happy { background: #e91e63; }\r\n#twa-modal-overlay .bar-fill.life { background: #f44336; }\r\n#twa-modal-overlay .bar-fill.chain { background: #9c27b0; }\r\n#twa-modal-overlay .kv-list {\n            display: grid;\n            grid-template-columns: 1fr 1fr;\n            gap: 6px 18px;\n            font-size: 13px;\n        }\r\n#twa-modal-overlay .kv-list .kv {\n            display: flex;\n            justify-content: space-between;\n            padding: 4px 0;\n            border-bottom: 1px solid #444444;\n        }\r\n#twa-modal-overlay .kv-list .kv span:first-child { color: #d5d5d5; }\r\n#twa-modal-overlay .kv-list .kv span:last-child { color: #fff; font-weight: bold; }\r\n#twa-modal-overlay .mission-item {\n            background: #383838;\n            border: 1px solid #444444;\n            border-radius:0;\n            padding: 10px 12px;\n            margin-bottom: 8px;\n            font-size: 13px;\n        }\r\n#twa-modal-overlay .mission-item .m-title {\n            font-weight: bold;\n            color: #fff;\n            margin-bottom: 3px;\n        }\r\n#twa-modal-overlay .mission-item .m-status {\n            font-size: 11px;\n            color: #d5d5d5;\n        }\r\n@media (max-width: 640px) {\r\n    #twa-modal-overlay .container { max-width: 100%; }\r\n    #twa-modal-overlay .tab-btn { padding: 8px 12px; font-size: 12px; }\r\n    #twa-modal-overlay .grid { grid-template-columns: 1fr 1fr; }\r\n    #twa-modal-overlay .kv-list { grid-template-columns: 1fr; }\r\n    #twa-modal-overlay .advice-box { padding: 14px; }\r\n}\r\n";
 
-    const TWA_EMBEDDED_HTML = "\u003cdiv id=\"twa-app\"\u003e\r\n\u003cdiv class=\"container\"\u003e\n    \u003cdiv class=\"header\"\u003e\n        \u003ch1\u003e⚔️ Torn War Readiness \u0026 Combat Advisor\u003c/h1\u003e\n        \u003cp\u003e10/10 Ranked War Optimizer: Gear, Special Ammo, Merit Re-specs, Recent 100 Hits Audit \u0026 Baldr/Hank Ratios.\u003c/p\u003e\n    \u003c/div\u003e\n\n    \u003cdiv class=\"api-card\"\u003e\n        \u003cinput type=\"password\" id=\"twa-apiKeyInput\" class=\"api-input\" placeholder=\"Paste 16-character Torn API Key...\" autocomplete=\"off\"\u003e\n        \u003cbutton id=\"twa-analyzeBtn\" class=\"btn-analyze\"\u003eAnalyze Combat Profile\u003c/button\u003e\n        \u003cbutton id=\"twa-clearKeyBtn\" class=\"btn-analyze\" style=\"background:#6a6a6a; color:#fff;\"\u003eClear Key\u003c/button\u003e\n    \u003c/div\u003e\n\n    \u003cdiv id=\"twa-loading\" class=\"loading-spinner\"\u003eAuditing war stats, API v2 equipment, special ammo, merits, and last 100 attacks...\u003c/div\u003e\n\n    \u003cdiv id=\"twa-results\"\u003e\n        \u003c!-- Profile Overview Action Bar --\u003e\n        \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:12px; flex-wrap:wrap;\"\u003e\n            \u003c!-- Quick Next Buy Recommendation Card --\u003e\n            \u003cdiv id=\"twa-quickNextBuyCard\" style=\"flex:1; min-width:280px; background:#383838; border:1px solid #444444; border-radius:0; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow: 0 2px 8px rgba(0,0,0,0.3);\"\u003e\n                \u003cdiv style=\"display:flex; align-items:center; gap:10px;\"\u003e\n                    \u003cdiv style=\"font-size:22px;\" id=\"twa-nextBuyIcon\"\u003e🛒\u003c/div\u003e\n                    \u003cdiv\u003e\n                        \u003cdiv style=\"font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:#d5d5d5;\"\u003eRecommended Next Buy\u003c/div\u003e\n                        \u003cdiv id=\"twa-nextBuyTitle\" style=\"font-size:13px; font-weight:bold; color:#fff;\"\u003eAnalyzing profile...\u003c/div\u003e\n                    \u003c/div\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-nextBuyTag\" style=\"background:var(--accent-orange); color:#fff; font-size:11px; font-weight:bold; padding:4px 10px; border-radius:0; white-space:nowrap;\"\u003e\n                    Value: Evaluating\n                \u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Discord War Card Copy Button --\u003e\n            \u003cbutton id=\"twa-copyDiscordBtn\" style=\"background:#5865F2; color:#fff; border:none; padding:11px 18px; border-radius:0; font-weight:bold; cursor:pointer; font-size:13px; height:100%; white-space:nowrap; display:flex; align-items:center; gap:6px;\"\u003e\n                📋 Copy War Card for Discord\n            \u003c/button\u003e\n        \u003c/div\u003e\n        \u003cdiv class=\"grid\"\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eCombat Identity\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-playerName\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-archetypeBadge\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eTotal Battle Stats\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-totalStatsDisplay\" style=\"color:#ff5252;\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-seThreshold\" style=\"font-size: 12px; color: var(--text-muted);\"\u003eSE Threshold: Calculating...\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eCareer Defend Rate\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-defendRateDisplay\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-defendStatus\" style=\"font-size: 12px;\"\u003eEvaluating...\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eRecent 100 War Hits\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-recentWarRateDisplay\" style=\"color: var(--accent-blue);\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-recentWarStatus\" style=\"font-size: 12px;\"\u003eAnalyzing attacks...\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- Career Defend Explainer Box --\u003e\n        \u003cdiv class=\"card\" style=\"margin-bottom: 20px;\"\u003e\n            \u003cdiv class=\"card-title\"\u003eDefend Win Rate Breakdown \u0026 Explanation\u003c/div\u003e\n            \u003cdiv class=\"defend-explainer\" id=\"twa-defendExplainerText\"\u003e\n                Loading career defend analysis...\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- Stat Distribution \u0026 Current Ratio Card --\u003e\n        \u003cdiv class=\"card\" style=\"margin-bottom: 20px;\"\u003e\n            \u003cdiv class=\"card-title\"\u003eCurrent Battle Stats \u0026 Ratio Breakdown\u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eStrength\u003c/span\u003e\u003cb id=\"twa-strVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-strBar\" class=\"stat-fill fill-str\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eDefense\u003c/span\u003e\u003cb id=\"twa-defVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-defBar\" class=\"stat-fill fill-def\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eSpeed\u003c/span\u003e\u003cb id=\"twa-spdVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-spdBar\" class=\"stat-fill fill-spd\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eDexterity\u003c/span\u003e\u003cb id=\"twa-dexVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-dexBar\" class=\"stat-fill fill-dex\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003cdiv class=\"ratio-box\" id=\"twa-currentRatioBox\"\u003e\n                Loading ratio analysis...\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- 8-Tab Navigation System for Clean Readability --\u003e\n        \u003cdiv class=\"tab-bar\"\u003e\n            \u003cbutton class=\"tab-btn active\" id=\"twa-tabBtn-war\"\u003e⚔️ War \u0026 Targets\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-gym\"\u003e🏋️ Gym \u0026 Build (GymIQ)\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-gear\"\u003e🎒 Gear \u0026 Loadout\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-merits\"\u003e🎖️ Merits \u0026 Discipline\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-economy\"\u003e💰 Economy \u0026 Networth\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-missions\"\u003e🎯 Missions\u003c/button\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 1: WAR \u0026 TARGETS ==================== --\u003e\n        \u003cdiv id=\"twa-tab-war\" class=\"tab-content active\"\u003e\n            \u003c!-- Active War Targets \u0026 Doable FF Roster Scanner --\u003e\n            \u003cdiv class=\"advice-box\" style=\"border-color:#ff5252; background: #2a2a2a;\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;\"\u003e\n                    \u003cdiv\u003e\n                        \u003ch3 style=\"margin:0; color:#ff5252;\"\u003e⚔️ Active Ranked War Target Scanner (Best Fair Fight \u0026 Respect Farm)\u003c/h3\u003e\n                        \u003cdiv style=\"font-size:12px; color:#aaa; margin-top:4px;\"\u003e\n                            Scans the enemy faction roster in your active Ranked War, computes predicted stats via BSP, and sorts targets by \u003cstrong\u003eOptimal Fair Fight (FF) \u0026 Respect Yield\u003c/strong\u003e.\n                        \u003c/div\u003e\n                    \u003c/div\u003e\n                    \u003cbutton id=\"twa-scanWarBtn\" class=\"btn-analyze\" style=\"background:var(--accent-orange); color:#fff; font-weight:bold; padding:8px 18px; border-radius:0; cursor:pointer;\"\u003e\n                        🔄 Scan War Targets\n                    \u003c/button\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-warScanStatus\" style=\"margin-top:12px; font-size:12px; color:#ccc;\"\u003e\n                    Click \u003cstrong\u003e\"Scan War Targets\"\u003c/strong\u003e to detect your active war and rank enemy faction members by farmability.\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-warRosterContainer\" style=\"margin-top:12px; overflow-x:auto;\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Enemy Target Spy / Quick Compare --\u003e\n            \u003cdiv class=\"advice-box\" style=\"border-color: var(--accent-blue);\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\"\u003e\n                    \u003ch3 style=\"margin:0;\"\u003e🎯 Enemy Target Scout (BSP Stat Predictor Engine)\u003c/h3\u003e\n                    \u003cdiv style=\"display:flex; gap:6px;\"\u003e\n                        \u003cspan id=\"twa-bspBridgeBadge\" class=\"badge\" style=\"background:#3a3a3a; color:#aaa; border:1px solid #444; font-size:10px;\"\u003eChecking BSP Bridge...\u003c/span\u003e\n                        \u003cspan class=\"badge\" style=\"background:var(--accent-orange); color:#fff; font-size:10px;\"\u003eTDup Machine Model\u003c/span\u003e\n                    \u003c/div\u003e\n                \u003c/div\u003e\n                \u003cp style=\"font-size:12px; color:#aaa; margin:6px 0 12px 0;\"\u003e\n                    Enter an enemy Torn User ID to calculate or pull their \u003cstrong\u003ePredicted Total Battle Stats (TBS)\u003c/strong\u003e directly from your installed BSP userscript cache or mathematical energy model:\n                \u003c/p\u003e\n                \u003cdiv style=\"display:flex; gap:10px; margin-bottom:8px;\"\u003e\n                    \u003cinput type=\"text\" id=\"twa-enemyIdInput\" class=\"api-input\" placeholder=\"Enemy Torn ID (e.g. 2899019)\" style=\"padding:10px 14px; flex:1;\"\u003e\n                    \u003cbutton id=\"twa-scoutBtn\" class=\"btn-analyze\" style=\"background:var(--accent-blue); color:#fff; padding:10px 20px;\"\u003eScout \u0026 Predict Stats\u003c/button\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-bspBridgeStatus\" style=\"font-size:11px; color:#888; margin-bottom:8px;\"\u003e\u003c/div\u003e\n                \u003cdiv id=\"twa-enemyScoutResult\" style=\"font-size:13px; color:#ddd;\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 2: GYM \u0026 BUILD (GYMIQ) ==================== --\u003e\n        \u003cdiv id=\"twa-tab-gym\" class=\"tab-content\"\u003e\n            \u003c!-- Target Goal Selector with GymIQ Standards --\u003e\n            \u003cdiv class=\"goal-selector-card\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\"\u003e\n                    \u003cdiv style=\"font-weight: bold; font-size: 14px; color:#ff5252;\"\u003e🎯 Select Your Combat \u0026 Gym Target Ratio:\u003c/div\u003e\n                    \u003cspan class=\"badge\" style=\"background:#cc0000; color:#fff; font-size:10px;\"\u003e⚡ Powered by GymIQ Standards\u003c/span\u003e\n                \u003c/div\u003e\n                \u003cdiv style=\"font-size: 12px; color: var(--text-muted); margin-top: 4px;\"\u003e\n                    Calculates exact stat targets, deficits, gym unlocks, and live \u003cstrong\u003eGymIQ \"Train Next\"\u003c/strong\u003e recommendations:\n                \u003c/div\u003e\n                \u003cselect id=\"twa-goalSelector\"\u003e\n                    \u003coptgroup label=\"⚖️ Baldr\u0027s Specialist Ratios (100 Primary : 80 Secondary : 72 : 72)\"\u003e\n                        \u003coption value=\"baldr_dex\"\u003e💨 Baldr\u0027s Dex Whore (100 Dex : 80 Def : 72 Str : 72 Spd — The Elites + Balboa\u0027s)\u003c/option\u003e\n                        \u003coption value=\"baldr_def\"\u003e🛡️ Baldr\u0027s Defense Tank (100 Def : 80 Dex : 72 Str : 72 Spd — Isoyama + Balboa\u0027s)\u003c/option\u003e\n                        \u003coption value=\"baldr_str\"\u003e🏋️ Baldr\u0027s Strength Whore (100 Str : 80 Spd : 72 Def : 72 Dex — Gym 3000 + Frontline)\u003c/option\u003e\n                        \u003coption value=\"baldr_spd\"\u003e⚡ Baldr\u0027s Speed Whore (100 Spd : 80 Str : 72 Def : 72 Dex — Total Rebound + Frontline)\u003c/option\u003e\n                        \u003coption value=\"baldr_ratio\"\u003e⚖️ Baldr\u0027s Auto-Balanced (Auto-Pick Top 2 Stats as Primary \u0026 Secondary)\u003c/option\u003e\n                        \u003coption value=\"pure_balanced\"\u003e🛡️ Pure Balanced Titan (1 : 1 : 1 : 1 — Equal 25% All Stats)\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                    \u003coptgroup label=\"🥊 GymIQ Heavy Specialist (100 : 70 : 70 : 70)\"\u003e\n                        \u003coption value=\"gymi_heavy_specialist\"\u003e🥊 GymIQ Heavy Specialist (100 Primary : 70 : 70 : 70 Balanced Others)\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                    \u003coptgroup label=\"🔥 Hank\u0027s Extreme Specialist Ratios (100 : 80 : 80 : 28 Max Dump)\"\u003e\n                        \u003coption value=\"hank_dex\"\u003e💨 Hank\u0027s Dex Whore (100 Dex : 80 Spd : 80 Str : 28 Def Dump)\u003c/option\u003e\n                        \u003coption value=\"hank_def\"\u003e🛡️ Hank\u0027s Defense Tank (100 Def : 80 Str : 80 Spd : 28 Dex Dump)\u003c/option\u003e\n                        \u003coption value=\"hank_str\"\u003e🏋️ Hank\u0027s Strength Whore (100 Str : 80 Def : 80 Dex : 28 Spd Dump)\u003c/option\u003e\n                        \u003coption value=\"hank_spd\"\u003e⚡ Hank\u0027s Speed Demon (100 Spd : 80 Def : 80 Dex : 28 Str Dump)\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                    \u003coptgroup label=\"🚀 GymIQ Late-Game Scaling\"\u003e\n                        \u003coption value=\"se_rush\"\u003e🚀 Stat Enhancer (SE) Rush: Fast-Track 1.5B in Highest Stat\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                \u003c/select\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Target Goal Strategy Roadmap --\u003e\n            \u003cdiv class=\"advice-box\" id=\"twa-goalRoadmapBox\" style=\"border: 2px solid var(--accent-orange);\"\u003e\n                \u003ch3 id=\"twa-goalTitle\"\u003e🎯 Calculated Gym Ratio \u0026 Roadmap\u003c/h3\u003e\n                \u003cdiv id=\"twa-gymUnlockBanner\"\u003e\u003c/div\u003e\n                \u003cdiv id=\"twa-goalAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Training Progression Economy: Happy Jumps vs Energy Cans vs Stat Enhancers (SE) --\u003e\n            \u003cdiv class=\"advice-box\" style=\"border: 2px solid var(--accent-orange); background: #2a2a2a;\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\"\u003e\n                    \u003ch3 style=\"margin:0; color:#ff5252;\"\u003e⚡ Training Progression Economy: Happy Jumps, Energy Cans \u0026 Stat Enhancers\u003c/h3\u003e\n                    \u003cspan class=\"badge\" style=\"background:#cc0000; color:#fff;\"\u003eFull Lifetime ROI Engine\u003c/span\u003e\n                \u003c/div\u003e\n                \u003cp style=\"font-size:12px; color:var(--text-muted); margin:8px 0 14px 0;\"\u003e\n                    Tailored for every stage of your Torn journey: Early-game \u003cstrong\u003eHappy Jumps (\u0026lt;400k-800k threshold)\u003c/strong\u003e, Mid-game \u003cstrong\u003e3x Xanax + Energy Cans (to 1.5B)\u003c/strong\u003e, and Late-game \u003cstrong\u003eStat Enhancers (1.5B+)\u003c/strong\u003e with exact cost-per-stat ($/gain) comparisons.\n                \u003c/p\u003e\n                \u003cdiv id=\"twa-boosterRoiContainer\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 3: GEAR \u0026 LOADOUT ==================== --\u003e\n        \u003cdiv id=\"twa-tab-gear\" class=\"tab-content\"\u003e\n            \u003c!-- Equipped Gear \u0026 Ammo Audit Card --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎒 Equipped Arsenal \u0026 Special Ammo (Live from API v2)\u003c/h3\u003e\n                \u003cdiv id=\"twa-ammoAlertContainer\"\u003e\u003c/div\u003e\n                \u003cdiv id=\"twa-equippedGearGrid\" class=\"gear-grid\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Weapons Advice --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎯 Weapon Mastery \u0026 Loadout Audit\u003c/h3\u003e\n                \u003cdiv id=\"twa-weaponAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Dynamic Weapon Mods Recommendation Engine --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;\"\u003e\n                    \u003ch3 style=\"margin:0;\"\u003e🔧 Weapon Mods Optimization \u0026 Playstyle Recommendations\u003c/h3\u003e\n                    \u003cspan class=\"badge\" style=\"background:var(--accent-orange); color:#fff; font-size:11px; padding:4px 10px;\"\u003eDynamic Build Synergy\u003c/span\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-weaponModAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- General War \u0026 Defensive Advice --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🛡️ Armor \u0026 Next-Step Gear Upgrades\u003c/h3\u003e\n                \u003cdiv id=\"twa-defenseAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 4: MERITS \u0026 DISCIPLINE ==================== --\u003e\n        \u003cdiv id=\"twa-tab-merits\" class=\"tab-content\"\u003e\n            \u003c!-- Recent Attacks \u0026 Chaining Audit --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e⚔️ Recent 100 Attacks \u0026 Chaining Analysis\u003c/h3\u003e\n                \u003cdiv id=\"twa-recentAttacksAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Veteran War Prep \u0026 Discipline --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎖️ Veteran War Prep \u0026 Discipline (Revives, Xanax \u0026 Hit Types)\u003c/h3\u003e\n                \u003cdiv id=\"twa-veteranPrepAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Education \u0026 Gym Courses Checklist --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎓 Mandatory Combat \u0026 Gym Education Checklist\u003c/h3\u003e\n                \u003cdiv id=\"twa-educationAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Merits \u0026 Perk Optimization --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e✨ Merits \u0026 Combat Perks Audit\u003c/h3\u003e\n                \u003cdiv id=\"twa-meritsAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 5: ECONOMY \u0026 NETWORTH ==================== --\u003e\n        \u003cdiv id=\"twa-tab-economy\" class=\"tab-content\"\u003e\n            \u003c!-- Networth, Stocks \u0026 Inventory Valuation --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🏦 Networth, Stocks \u0026 Inventory Valuation\u003c/h3\u003e\n                \u003cdiv id=\"twa-networthBreakdown\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 8: MISSIONS ==================== --\u003e\n        \u003cdiv id=\"twa-tab-missions\" class=\"tab-content\"\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎯 Mission Tracker\u003c/h3\u003e\n                \u003cdiv id=\"twa-missionsTracker\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n    \u003c/div\u003e\n\u003c/div\u003e\r\n\u003c/div\u003e";
+    const TWA_EMBEDDED_HTML = "\u003cdiv id=\"twa-app\"\u003e\r\n\u003cdiv class=\"container\"\u003e\n    \u003cdiv class=\"header\"\u003e\n        \u003ch1\u003e⚔️ Torn War Readiness \u0026 Combat Advisor\u003c/h1\u003e\n        \u003cp\u003e10/10 Ranked War Optimizer: Gear, Special Ammo, Merit Re-specs, Recent 100 Hits Audit \u0026 Baldr/Hank Ratios.\u003c/p\u003e\n    \u003c/div\u003e\n\n    \u003cdiv class=\"api-card\"\u003e\n        \u003cinput type=\"password\" id=\"twa-apiKeyInput\" class=\"api-input\" placeholder=\"Paste 16-character Torn API Key...\" autocomplete=\"off\"\u003e\n        \u003cbutton id=\"twa-analyzeBtn\" class=\"btn-analyze\"\u003eAnalyze Combat Profile\u003c/button\u003e\n        \u003cbutton id=\"twa-clearKeyBtn\" class=\"btn-analyze\" style=\"background:#6a6a6a; color:#fff;\"\u003eClear Key\u003c/button\u003e\n    \u003c/div\u003e\n\n    \u003cdiv id=\"twa-loading\" class=\"loading-spinner\"\u003eAuditing war stats, API v2 equipment, special ammo, merits, and last 100 attacks...\u003c/div\u003e\n\n    \u003cdiv id=\"twa-results\"\u003e\n        \u003c!-- Profile Overview Action Bar --\u003e\n        \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:12px; flex-wrap:wrap;\"\u003e\n            \u003c!-- Quick Next Buy Recommendation Card --\u003e\n            \u003cdiv id=\"twa-quickNextBuyCard\" style=\"flex:1; min-width:280px; background:#383838; border:1px solid #444444; border-radius:0; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow: 0 2px 8px rgba(0,0,0,0.3);\"\u003e\n                \u003cdiv style=\"display:flex; align-items:center; gap:10px;\"\u003e\n                    \u003cdiv style=\"font-size:22px;\" id=\"twa-nextBuyIcon\"\u003e🛒\u003c/div\u003e\n                    \u003cdiv\u003e\n                        \u003cdiv style=\"font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:#d5d5d5;\"\u003eRecommended Next Buy\u003c/div\u003e\n                        \u003cdiv id=\"twa-nextBuyTitle\" style=\"font-size:13px; font-weight:bold; color:#fff;\"\u003eAnalyzing profile...\u003c/div\u003e\n                    \u003c/div\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-nextBuyTag\" style=\"background:var(--accent-orange); color:#000; font-size:11px; font-weight:bold; padding:4px 10px; border-radius:0; white-space:nowrap;\"\u003e\n                    Value: Evaluating\n                \u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Discord War Card Copy Button --\u003e\n            \u003cbutton id=\"twa-copyDiscordBtn\" style=\"background:#5865F2; color:#fff; border:none; padding:11px 18px; border-radius:0; font-weight:bold; cursor:pointer; font-size:13px; height:100%; white-space:nowrap; display:flex; align-items:center; gap:6px;\"\u003e\n                📋 Copy War Card for Discord\n            \u003c/button\u003e\n        \u003c/div\u003e\n        \u003cdiv class=\"grid\"\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eCombat Identity\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-playerName\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-archetypeBadge\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eTotal Battle Stats\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-totalStatsDisplay\" style=\"color:#ff5252;\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-seThreshold\" style=\"font-size: 12px; color: var(--text-muted);\"\u003eSE Threshold: Calculating...\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eCareer Defend Rate\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-defendRateDisplay\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-defendStatus\" style=\"font-size: 12px;\"\u003eEvaluating...\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eRecent 100 War Hits\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-recentWarRateDisplay\" style=\"color: var(--accent-blue);\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-recentWarStatus\" style=\"font-size: 12px;\"\u003eAnalyzing attacks...\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- Career Defend Explainer Box --\u003e\n        \u003cdiv class=\"card\" style=\"margin-bottom: 20px;\"\u003e\n            \u003cdiv class=\"card-title\"\u003eDefend Win Rate Breakdown \u0026 Explanation\u003c/div\u003e\n            \u003cdiv class=\"defend-explainer\" id=\"twa-defendExplainerText\"\u003e\n                Loading career defend analysis...\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- Stat Distribution \u0026 Current Ratio Card --\u003e\n        \u003cdiv class=\"card\" style=\"margin-bottom: 20px;\"\u003e\n            \u003cdiv class=\"card-title\"\u003eCurrent Battle Stats \u0026 Ratio Breakdown\u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eStrength\u003c/span\u003e\u003cb id=\"twa-strVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-strBar\" class=\"stat-fill fill-str\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eDefense\u003c/span\u003e\u003cb id=\"twa-defVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-defBar\" class=\"stat-fill fill-def\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eSpeed\u003c/span\u003e\u003cb id=\"twa-spdVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-spdBar\" class=\"stat-fill fill-spd\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eDexterity\u003c/span\u003e\u003cb id=\"twa-dexVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-dexBar\" class=\"stat-fill fill-dex\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003cdiv class=\"ratio-box\" id=\"twa-currentRatioBox\"\u003e\n                Loading ratio analysis...\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- 8-Tab Navigation System for Clean Readability --\u003e\n        \u003cdiv class=\"tab-bar\"\u003e\n            \u003cbutton class=\"tab-btn active\" id=\"twa-tabBtn-war\"\u003e⚔️ War \u0026 Targets\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-gym\"\u003e🏋️ Gym \u0026 Build (GymIQ)\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-gear\"\u003e🎒 Gear \u0026 Loadout\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-merits\"\u003e🎖️ Merits \u0026 Discipline\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-economy\"\u003e💰 Economy \u0026 Networth\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-missions\"\u003e🎯 Missions\u003c/button\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 1: WAR \u0026 TARGETS ==================== --\u003e\n        \u003cdiv id=\"twa-tab-war\" class=\"tab-content active\"\u003e\n            \u003c!-- Active War Targets \u0026 Doable FF Roster Scanner --\u003e\n            \u003cdiv class=\"advice-box\" style=\"border-color:#ff5252; background: #242424;\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;\"\u003e\n                    \u003cdiv\u003e\n                        \u003ch3 style=\"margin:0; color:#ff5252;\"\u003e⚔️ Active Ranked War Target Scanner (Best Fair Fight \u0026 Respect Farm)\u003c/h3\u003e\n                        \u003cdiv style=\"font-size:12px; color:#aaa; margin-top:4px;\"\u003e\n                            Scans the enemy faction roster in your active Ranked War, computes predicted stats via BSP, and sorts targets by \u003cstrong\u003eOptimal Fair Fight (FF) \u0026 Respect Yield\u003c/strong\u003e.\n                        \u003c/div\u003e\n                    \u003c/div\u003e\n                    \u003cbutton id=\"twa-scanWarBtn\" class=\"btn-analyze\" style=\"background:var(--accent-orange); color:#000; font-weight:bold; padding:8px 18px; border-radius:0; cursor:pointer;\"\u003e\n                        🔄 Scan War Targets\n                    \u003c/button\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-warScanStatus\" style=\"margin-top:12px; font-size:12px; color:#ccc;\"\u003e\n                    Click \u003cstrong\u003e\"Scan War Targets\"\u003c/strong\u003e to detect your active war and rank enemy faction members by farmability.\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-warRosterContainer\" style=\"margin-top:12px; overflow-x:auto;\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Enemy Target Spy / Quick Compare --\u003e\n            \u003cdiv class=\"advice-box\" style=\"border-color: var(--accent-blue);\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\"\u003e\n                    \u003ch3 style=\"margin:0;\"\u003e🎯 Enemy Target Scout (BSP Stat Predictor Engine)\u003c/h3\u003e\n                    \u003cdiv style=\"display:flex; gap:6px;\"\u003e\n                        \u003cspan id=\"twa-bspBridgeBadge\" class=\"badge\" style=\"background:#3a3a3a; color:#aaa; border:1px solid #444; font-size:10px;\"\u003eChecking BSP Bridge...\u003c/span\u003e\n                        \u003cspan class=\"badge\" style=\"background:var(--accent-orange); color:#000; font-size:10px;\"\u003eTDup Machine Model\u003c/span\u003e\n                    \u003c/div\u003e\n                \u003c/div\u003e\n                \u003cp style=\"font-size:12px; color:#aaa; margin:6px 0 12px 0;\"\u003e\n                    Enter an enemy Torn User ID to calculate or pull their \u003cstrong\u003ePredicted Total Battle Stats (TBS)\u003c/strong\u003e directly from your installed BSP userscript cache or mathematical energy model:\n                \u003c/p\u003e\n                \u003cdiv style=\"display:flex; gap:10px; margin-bottom:8px;\"\u003e\n                    \u003cinput type=\"text\" id=\"twa-enemyIdInput\" class=\"api-input\" placeholder=\"Enemy Torn ID (e.g. 2899019)\" style=\"padding:10px 14px; flex:1;\"\u003e\n                    \u003cbutton id=\"twa-scoutBtn\" class=\"btn-analyze\" style=\"background:var(--accent-blue); color:#fff; padding:10px 20px;\"\u003eScout \u0026 Predict Stats\u003c/button\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-bspBridgeStatus\" style=\"font-size:11px; color:#888; margin-bottom:8px;\"\u003e\u003c/div\u003e\n                \u003cdiv id=\"twa-enemyScoutResult\" style=\"font-size:13px; color:#ddd;\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 2: GYM \u0026 BUILD (GYMIQ) ==================== --\u003e\n        \u003cdiv id=\"twa-tab-gym\" class=\"tab-content\"\u003e\n            \u003c!-- Target Goal Selector with GymIQ Standards --\u003e\n            \u003cdiv class=\"goal-selector-card\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\"\u003e\n                    \u003cdiv style=\"font-weight: bold; font-size: 14px; color:#ff5252;\"\u003e🎯 Select Your Combat \u0026 Gym Target Ratio:\u003c/div\u003e\n                    \u003cspan class=\"badge\" style=\"background:#82c91e; color:#000; font-size:10px;\"\u003e⚡ Powered by GymIQ Standards\u003c/span\u003e\n                \u003c/div\u003e\n                \u003cdiv style=\"font-size: 12px; color: var(--text-muted); margin-top: 4px;\"\u003e\n                    Calculates exact stat targets, deficits, gym unlocks, and live \u003cstrong\u003eGymIQ \"Train Next\"\u003c/strong\u003e recommendations:\n                \u003c/div\u003e\n                \u003cselect id=\"twa-goalSelector\"\u003e\n                    \u003coptgroup label=\"⚖️ Baldr\u0027s Specialist Ratios (100 Primary : 80 Secondary : 72 : 72)\"\u003e\n                        \u003coption value=\"baldr_dex\"\u003e💨 Baldr\u0027s Dex Whore (100 Dex : 80 Def : 72 Str : 72 Spd — The Elites + Balboa\u0027s)\u003c/option\u003e\n                        \u003coption value=\"baldr_def\"\u003e🛡️ Baldr\u0027s Defense Tank (100 Def : 80 Dex : 72 Str : 72 Spd — Isoyama + Balboa\u0027s)\u003c/option\u003e\n                        \u003coption value=\"baldr_str\"\u003e🏋️ Baldr\u0027s Strength Whore (100 Str : 80 Spd : 72 Def : 72 Dex — Gym 3000 + Frontline)\u003c/option\u003e\n                        \u003coption value=\"baldr_spd\"\u003e⚡ Baldr\u0027s Speed Whore (100 Spd : 80 Str : 72 Def : 72 Dex — Total Rebound + Frontline)\u003c/option\u003e\n                        \u003coption value=\"baldr_ratio\"\u003e⚖️ Baldr\u0027s Auto-Balanced (Auto-Pick Top 2 Stats as Primary \u0026 Secondary)\u003c/option\u003e\n                        \u003coption value=\"pure_balanced\"\u003e🛡️ Pure Balanced Titan (1 : 1 : 1 : 1 — Equal 25% All Stats)\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                    \u003coptgroup label=\"🥊 GymIQ Heavy Specialist (100 : 70 : 70 : 70)\"\u003e\n                        \u003coption value=\"gymi_heavy_specialist\"\u003e🥊 GymIQ Heavy Specialist (100 Primary : 70 : 70 : 70 Balanced Others)\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                    \u003coptgroup label=\"🔥 Hank\u0027s Extreme Specialist Ratios (100 : 80 : 80 : 28 Max Dump)\"\u003e\n                        \u003coption value=\"hank_dex\"\u003e💨 Hank\u0027s Dex Whore (100 Dex : 80 Spd : 80 Str : 28 Def Dump)\u003c/option\u003e\n                        \u003coption value=\"hank_def\"\u003e🛡️ Hank\u0027s Defense Tank (100 Def : 80 Str : 80 Spd : 28 Dex Dump)\u003c/option\u003e\n                        \u003coption value=\"hank_str\"\u003e🏋️ Hank\u0027s Strength Whore (100 Str : 80 Def : 80 Dex : 28 Spd Dump)\u003c/option\u003e\n                        \u003coption value=\"hank_spd\"\u003e⚡ Hank\u0027s Speed Demon (100 Spd : 80 Def : 80 Dex : 28 Str Dump)\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                    \u003coptgroup label=\"🚀 GymIQ Late-Game Scaling\"\u003e\n                        \u003coption value=\"se_rush\"\u003e🚀 Stat Enhancer (SE) Rush: Fast-Track 1.5B in Highest Stat\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                \u003c/select\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Target Goal Strategy Roadmap --\u003e\n            \u003cdiv class=\"advice-box\" id=\"twa-goalRoadmapBox\" style=\"border: 2px solid var(--accent-orange);\"\u003e\n                \u003ch3 id=\"twa-goalTitle\"\u003e🎯 Calculated Gym Ratio \u0026 Roadmap\u003c/h3\u003e\n                \u003cdiv id=\"twa-gymUnlockBanner\"\u003e\u003c/div\u003e\n                \u003cdiv id=\"twa-goalAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Training Progression Economy: Happy Jumps vs Energy Cans vs Stat Enhancers (SE) --\u003e\n            \u003cdiv class=\"advice-box\" style=\"border: 2px solid var(--accent-orange); background: #242424;\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\"\u003e\n                    \u003ch3 style=\"margin:0; color:#ff5252;\"\u003e⚡ Training Progression Economy: Happy Jumps, Energy Cans \u0026 Stat Enhancers\u003c/h3\u003e\n                    \u003cspan class=\"badge\" style=\"background:#82c91e; color:#000;\"\u003eFull Lifetime ROI Engine\u003c/span\u003e\n                \u003c/div\u003e\n                \u003cp style=\"font-size:12px; color:var(--text-muted); margin:8px 0 14px 0;\"\u003e\n                    Tailored for every stage of your Torn journey: Early-game \u003cstrong\u003eHappy Jumps (\u0026lt;400k-800k threshold)\u003c/strong\u003e, Mid-game \u003cstrong\u003e3x Xanax + Energy Cans (to 1.5B)\u003c/strong\u003e, and Late-game \u003cstrong\u003eStat Enhancers (1.5B+)\u003c/strong\u003e with exact cost-per-stat ($/gain) comparisons.\n                \u003c/p\u003e\n                \u003cdiv id=\"twa-boosterRoiContainer\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 3: GEAR \u0026 LOADOUT ==================== --\u003e\n        \u003cdiv id=\"twa-tab-gear\" class=\"tab-content\"\u003e\n            \u003c!-- Equipped Gear \u0026 Ammo Audit Card --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎒 Equipped Arsenal \u0026 Special Ammo (Live from API v2)\u003c/h3\u003e\n                \u003cdiv id=\"twa-ammoAlertContainer\"\u003e\u003c/div\u003e\n                \u003cdiv id=\"twa-equippedGearGrid\" class=\"gear-grid\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Weapons Advice --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎯 Weapon Mastery \u0026 Loadout Audit\u003c/h3\u003e\n                \u003cdiv id=\"twa-weaponAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Dynamic Weapon Mods Recommendation Engine --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;\"\u003e\n                    \u003ch3 style=\"margin:0;\"\u003e🔧 Weapon Mods Optimization \u0026 Playstyle Recommendations\u003c/h3\u003e\n                    \u003cspan class=\"badge\" style=\"background:var(--accent-orange); color:#000; font-size:11px; padding:4px 10px;\"\u003eDynamic Build Synergy\u003c/span\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-weaponModAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- General War \u0026 Defensive Advice --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🛡️ Armor \u0026 Next-Step Gear Upgrades\u003c/h3\u003e\n                \u003cdiv id=\"twa-defenseAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 4: MERITS \u0026 DISCIPLINE ==================== --\u003e\n        \u003cdiv id=\"twa-tab-merits\" class=\"tab-content\"\u003e\n            \u003c!-- Recent Attacks \u0026 Chaining Audit --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e⚔️ Recent 100 Attacks \u0026 Chaining Analysis\u003c/h3\u003e\n                \u003cdiv id=\"twa-recentAttacksAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Veteran War Prep \u0026 Discipline --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎖️ Veteran War Prep \u0026 Discipline (Revives, Xanax \u0026 Hit Types)\u003c/h3\u003e\n                \u003cdiv id=\"twa-veteranPrepAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Education \u0026 Gym Courses Checklist --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎓 Mandatory Combat \u0026 Gym Education Checklist\u003c/h3\u003e\n                \u003cdiv id=\"twa-educationAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Merits \u0026 Perk Optimization --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e✨ Merits \u0026 Combat Perks Audit\u003c/h3\u003e\n                \u003cdiv id=\"twa-meritsAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 5: ECONOMY \u0026 NETWORTH ==================== --\u003e\n        \u003cdiv id=\"twa-tab-economy\" class=\"tab-content\"\u003e\n            \u003c!-- Networth, Stocks \u0026 Inventory Valuation --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🏦 Networth, Stocks \u0026 Inventory Valuation\u003c/h3\u003e\n                \u003cdiv id=\"twa-networthBreakdown\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 8: MISSIONS ==================== --\u003e\n        \u003cdiv id=\"twa-tab-missions\" class=\"tab-content\"\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎯 Mission Tracker\u003c/h3\u003e\n                \u003cdiv id=\"twa-missionsTracker\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n    \u003c/div\u003e\n\u003c/div\u003e\r\n\u003c/div\u003e";
 
     function initAdvisorLogic() {
         console.log('[TornWarAdvisor] Initializing advisor dashboard logic...');
@@ -621,7 +621,7 @@
             `;
         } else if (defRate < 30) {
             defStatusEl.innerText = 'Moderate Defensive Hold';
-            defStatusEl.style.color = 'var(--accent-orange)';
+            defStatusEl.style.color = 'var(--accent-red)';
             explainerHtml += `<strong>Normal War Range:</strong> Winning 10%–30% is standard. You beat equal opponents, but higher stats and group attacks break through.`;
         } else {
             defStatusEl.innerText = '🛡️ High Defensive Fortification';
@@ -856,16 +856,16 @@
 
         const STATUS_STYLE = {
             notAccepted: { color: '#d5d5d5', label: 'Available' },
-            accepted: { color: '#cc0000', label: 'In Progress' },
+            accepted: { color: '#2196f3', label: 'In Progress' },
             failed: { color: '#f44336', label: 'Failed' },
-            completed: { color: '#4caf50', label: 'Completed' }
+            completed: { color: '#82c91e', label: 'Completed' }
         };
 
         let html = '<div class="data-grid">';
         let activeCount = 0;
         let completedCount = 0;
         missions.forEach(m => {
-            const st = STATUS_STYLE[m.status] || { color: '#cc0000', label: m.status || 'Active' };
+            const st = STATUS_STYLE[m.status] || { color: '#2196f3', label: m.status || 'Active' };
             if (m.status === 'accepted' || !m.status) activeCount++;
             if (m.status === 'completed') completedCount++;
             html += '<div class="data-cell">' +
@@ -885,7 +885,7 @@
         // Detailed list
         html += '<div style="margin-top:10px;">';
         missions.forEach(m => {
-            const st = STATUS_STYLE[m.status] || { color: '#cc0000', label: m.status || 'Active' };
+            const st = STATUS_STYLE[m.status] || { color: '#2196f3', label: m.status || 'Active' };
             html += '<div class="mission-item">' +
                 '<div class="m-title">' + escapeHtml(m.title || 'Mission') + '</div>' +
                 '<div class="m-status">Status: <b style="color:' + st.color + ';">' + st.label + '</b>' +
@@ -1025,13 +1025,13 @@
                 : (index === 1 ? '<span class="badge" style="background:#2196f3; color:#fff; font-size:10px;">#2 VALUE</span>' : '');
 
             return `
-                <tr style="border-bottom:1px solid #444444; font-size:12px; background:${index === 0 ? 'rgba(76, 175, 80, 0.08)' : 'transparent'};">
+                <tr style="border-bottom:1px solid #444444; font-size:12px; background:${index === 0 ? 'rgba(130, 201, 30, 0.08)' : 'transparent'};">
                     <td style="padding:8px 6px; font-weight:bold; color:#fff;">
                         ${c.name} ${rankBadge}
                     </td>
                     <td style="padding:8px 6px; text-align:center; color:#bbb;">${c.baseE}e <span style="color:var(--accent-green); font-weight:bold;">(${c.boostedE}e)</span></td>
                     <td style="padding:8px 6px; text-align:right; color:#ccc;">$${(c.price / 1e6).toFixed(2)}M</td>
-                    <td style="padding:8px 6px; text-align:right; font-weight:bold; color:${c.costPerE <= 60000 ? 'var(--accent-green)' : (c.costPerE <= 75000 ? 'var(--accent-blue)' : 'var(--accent-orange)')};">
+                    <td style="padding:8px 6px; text-align:right; font-weight:bold; color:${c.costPerE <= 60000 ? 'var(--accent-green)' : (c.costPerE <= 75000 ? 'var(--accent-blue)' : 'var(--accent-red)')};">
                         $${c.costPerE.toLocaleString('en-US')}/e
                     </td>
                     <td style="padding:8px 6px; text-align:center; color:#ddd;">${c.dailyE}e / day</td>
@@ -1068,7 +1068,7 @@
             const costPerStatGainedHJ = (costPerHappyJump / avgGainPerEdvdJump).toFixed(2);
 
             happyJumpStatusHtml = `
-                <div class="advice-item success" style="border-left-color:var(--accent-green); background:rgba(76, 175, 80, 0.08); padding:12px; border-radius:0; margin-bottom:14px;">
+                <div class="advice-item success" style="border-left-color:var(--accent-green); background:rgba(130, 201, 30, 0.08); padding:12px; border-radius:0; margin-bottom:14px;">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                         <strong style="color:var(--accent-green); font-size:14px;">🚀 PRIME HAPPY JUMP TERRITORY (Under 800k Soft Cap)</strong>
                         <span class="badge" style="background:var(--accent-green); color:#000; font-size:10px;">Highest Stat: ${formatShortNumber(highestStat)} / 800K</span>
@@ -1147,7 +1147,7 @@
                         </tr>
                     </thead>
                     <tbody>
-                        <tr style="border-bottom:1px solid #444444; background:${highestStat < 800000 ? 'rgba(76, 175, 80, 0.1)' : 'transparent'};">
+                        <tr style="border-bottom:1px solid #444444; background:${highestStat < 800000 ? 'rgba(130, 201, 30, 0.1)' : 'transparent'};">
                             <td style="padding:8px 6px; font-weight:bold; color:var(--accent-green);">Erotic DVD Happy Jump</td>
                             <td style="padding:8px 6px;">0 to 400k (Max 800k)</td>
                             <td style="padding:8px 6px; text-align:right;">~$${(costPerHappyJump / 1e6).toFixed(1)}M</td>
@@ -1163,13 +1163,13 @@
                             <td style="padding:8px 6px; text-align:right; font-weight:bold; color:var(--accent-blue);">$1,400 – $2,500 / stat</td>
                             <td style="padding:8px 6px; font-size:11px;">${highestStat >= 800000 && highestStat < 1.5e9 ? '<span class="badge" style="background:var(--accent-blue); color:#fff;">RECOMMENDED NOW</span>' : (highestStat < 800000 ? '<span style="color:#888;">Save for post-800k</span>' : '<span style="color:#888;">Surpassed by SEs</span>')}</td>
                         </tr>
-                        <tr style="border-bottom:1px solid #444444; background:${highestStat >= 1.5e9 ? 'rgba(204, 0, 0, 0.1)' : 'transparent'};">
+                        <tr style="border-bottom:1px solid #444444; background:${highestStat >= 1.5e9 ? 'rgba(130, 201, 30, 0.1)' : 'transparent'};">
                             <td style="padding:8px 6px; font-weight:bold; color:#ff5252;">${seName} (+1% SE)</td>
                             <td style="padding:8px 6px;">1.50 Billion to Infinity</td>
                             <td style="padding:8px 6px; text-align:right;">~$460.0M</td>
                             <td style="padding:8px 6px; text-align:right;">+15M+ stats / use</td>
                             <td style="padding:8px 6px; text-align:right; font-weight:bold; color:#ff5252;">$30.67 / stat</td>
-                            <td style="padding:8px 6px; font-size:11px;">${highestStat >= 1.5e9 ? '<span class="badge" style="background:var(--accent-orange); color:#fff;">RECOMMENDED NOW</span>' : `<span style="color:var(--accent-red);">Wait (Current: $${currentSeCostPerStat}/stat)</span>`}</td>
+                            <td style="padding:8px 6px; font-size:11px;">${highestStat >= 1.5e9 ? '<span class="badge" style="background:var(--accent-orange); color:#000;">RECOMMENDED NOW</span>' : `<span style="color:var(--accent-red);">Wait (Current: $${currentSeCostPerStat}/stat)</span>`}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -1411,7 +1411,7 @@
                                 sortScore = 10;
                             } else if (ff >= 2.6) {
                                 tier = '🔥 Max Respect Farm (2.6x–3.0x FF)';
-                                badgeColor = 'background:var(--accent-orange); color:#fff; font-weight:bold;';
+                                badgeColor = 'background:var(--accent-orange); color:#000; font-weight:bold;';
                                 sortScore = 100;
                             } else if (ff >= 2.0) {
                                 tier = '⚡ Safe Farm (2.0x–2.5x FF)';
@@ -1562,7 +1562,7 @@
             const rev = data.revivable === 1 
                 ? '<b style="color:var(--accent-green);">YES (Can Revive to attack)</b>' 
                 : '<b style="color:var(--accent-red);">NO (Revives Off)</b>';
-            const statusColor = data.status?.color === 'green' ? 'var(--accent-green)' : (data.status?.color === 'red' ? 'var(--accent-red)' : 'var(--accent-orange)');
+            const statusColor = data.status?.color === 'green' ? 'var(--accent-green)' : (data.status?.color === 'red' ? 'var(--accent-red)' : 'var(--accent-red)');
             
             // Intelligence extraction
             const enemyLvl = data.level || 1;
@@ -1633,7 +1633,7 @@
                 <div style="margin-top:12px; background:#383838; border:1px solid #444444; border-radius:0; padding:12px;">
                     <div style="font-weight:bold; color:#ff5252; font-size:13px; display:flex; justify-content:space-between; align-items:center;">
                         <span>🤖 BSP (Battle Stats Predictor) Model</span>
-                        <span class="badge" style="background:#cc0000; color:#fff; font-size:10px;">${bspSourceTag}</span>
+                        <span class="badge" style="background:#82c91e; color:#000; font-size:10px;">${bspSourceTag}</span>
                     </div>
                     <div style="font-size:12px; color:#bbb; margin-top:6px;">
                         Analyzed <strong>${formatNumber(xanTaken)} Xanax</strong>, <strong>${formatNumber(refTaken)} Refills</strong>, <strong>Level ${enemyLvl}</strong>, and <strong>${formatNumber(ageDays)} days</strong> of account progression:
@@ -1836,7 +1836,7 @@
                     <div style="margin-top:12px; background:#383838; border:1px solid #444444; border-left:4px solid var(--accent-orange); border-radius:0; padding:12px;">
                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                             <span style="font-weight:bold; color:#ff5252; font-size:13px;">📜 Past Combat Log History (${targetFights.length} Fights Found)</span>
-                            <span class="badge" style="background:#cc0000; color:#fff; font-size:10px;">Exact Combat Proof</span>
+                            <span class="badge" style="background:#82c91e; color:#000; font-size:10px;">Exact Combat Proof</span>
                         </div>
                         <div style="font-size:12px; color:#ddd; line-height:1.5;">
                             ${historyVerdict}
@@ -1844,7 +1844,7 @@
                         <div style="font-size:11px; color:#d5d5d5; margin:6px 0 8px 0;">
                             Offensive Record: <strong>${winsAgainstThem}W - ${lossesAgainstThem}L</strong> | Defensive Record: <strong>${defendedAgainstThem} Defended - ${defendsLostToThem} Lost</strong>
                         </div>
-                        <div style="margin-top:6px; background:#2a2a2a; padding:8px; border-radius:0; max-height:180px; overflow-y:auto;">
+                        <div style="margin-top:6px; background:#242424; padding:8px; border-radius:0; max-height:180px; overflow-y:auto;">
                             <div style="font-size:10px; text-transform:uppercase; color:#888; margin-bottom:4px; font-weight:bold;">Recent Direct Engagements (Up to 10):</div>
                             ${fightRows}
                         </div>
@@ -2001,7 +2001,7 @@
                 </div>
                 <div style="font-size:12px; line-height:1.6;">
                     <div style="margin-bottom:6px;">
-                        <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Mandatory)</span> 
+                        <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Mandatory)</span> 
                         <strong>Blood Bags (20x in Bag):</strong> Carry 10–20 compatible Blood Bags (O-, A+, etc.) for instant 20–30% life replenishment after winning tough fights.
                     </div>
                     <div style="margin-bottom:6px;">
@@ -2062,7 +2062,7 @@
                 </div>
                 <div style="font-size:12px; line-height:1.6;">
                     <div style="margin-bottom:6px;">
-                        <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (${compFocusLabel})</span> 
+                        <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (${compFocusLabel})</span> 
                         ${compSTier}
                     </div>
                     <div style="margin-bottom:6px;">
@@ -2129,7 +2129,7 @@
             `;
         } else if (specialAmmoCount > 0) {
             ammoAlert.innerHTML = `
-                <div class="alert-banner alert-info" style="color:var(--accent-green); border-color:var(--accent-green); background:rgba(76,175,80,0.1);">
+                <div class="alert-banner alert-info" style="color:var(--accent-green); border-color:var(--accent-green); background:rgba(130,201,30,0.1);">
                     ✅ <div><strong>Special Ammo Loaded:</strong> Your equipped firearms are loaded with special combat ammunition.</div>
                 </div>
             `;
@@ -2563,7 +2563,7 @@
                 </div>
                 <div style="font-size:12px; line-height:1.6;">
                     <div style="margin-bottom:6px;">
-                        <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Mandatory)</span> 
+                        <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Mandatory)</span> 
                         <strong>Life (10/10)</strong> • <strong>Bank Investment (10/10)</strong> • <strong>Critical Hit (10/10)</strong> • <strong>Equipped Primary Weapon Mastery (10/10)</strong>
                     </div>
                     <div style="margin-bottom:6px;">
@@ -2618,7 +2618,7 @@
             `;
             armorMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Tank God)</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Tank God)</span> 
                     <strong>Vanguard Armor:</strong> Life Regeneration pairs insanely well with low incoming damage • <strong>Dune Armor:</strong> Peak base armor.
                 </div>
                 <div style="margin-bottom:6px;">
@@ -2628,7 +2628,7 @@
             `;
             weaponMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Tank Finishers)</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Tank Finishers)</span> 
                     <strong>Execute:</strong> Because tanks fight long duels, Execute ends wounded enemies without risking late surprises • <strong>Bloodlust / Life Steal:</strong> Recovers 20–30% HP per hit while enemy deals double-digit damage.
                 </div>
                 <div style="margin-bottom:6px;">
@@ -2654,7 +2654,7 @@
             `;
             armorMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Heavy Brawler)</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Heavy Brawler)</span> 
                     <strong>Marauder Armor:</strong> Heavy mitigation and melee synergy • <strong>Dune Armor:</strong> Maximum survival.
                 </div>
                 <div style="margin-bottom:6px;">
@@ -2664,7 +2664,7 @@
             `;
             weaponMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Knockout Weapons)</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Knockout Weapons)</span> 
                     <strong>Powerful (+XX% Damage) Armalite:</strong> One burst can 1-shot enemies • <strong>Wither / Irradiate:</strong> Shreds enemy stats on first contact.
                 </div>
                 <div style="margin-bottom:6px;">
@@ -2674,7 +2674,7 @@
             `;
             tempMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">MANDATORY ACCURACY TEMP</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">MANDATORY ACCURACY TEMP</span> 
                     <strong>Flash Grenade (-80% Enemy Speed) or Smoke Grenade (-67% Enemy Speed):</strong> Since you dump Speed, throwing Flash or Smoke on Turn 1 reduces their Speed to 1/5th or 1/3rd, allowing your heavy hits to connect!
                 </div>
             `;
@@ -2690,7 +2690,7 @@
             `;
             armorMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Assassin Set)</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Assassin Set)</span> 
                     <strong>Vanguard Armor:</strong> Light, agile, and offers life recovery.
                 </div>
                 <div style="margin-bottom:6px;">
@@ -2700,7 +2700,7 @@
             `;
             weaponMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Crit & Bleed Synergy)</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Crit & Bleed Synergy)</span> 
                     <strong>Deadeye (+Crit Damage):</strong> Speed demons have 100% hit rates; stacking Deadeye + 10/10 Crit merits bypasses low base Strength!
                 </div>
                 <div style="margin-bottom:6px;">
@@ -2726,7 +2726,7 @@
             `;
             armorMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Balanced Titan)</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Balanced Titan)</span> 
                     <strong>Dune Armor / Vanguard Armor:</strong> High all-around mitigation and regeneration make a 1:1:1:1 build nearly impossible to counter.
                 </div>
                 <div style="margin-bottom:6px;">
@@ -2736,7 +2736,7 @@
             `;
             weaponMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Versatile Combat)</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Versatile Combat)</span> 
                     <strong>Execute Armalite / Powerful Enfield:</strong> You don't have dumped stats, so standard high-damage and Execute primary weapons excel.
                 </div>
                 <div style="margin-bottom:6px;">
@@ -2746,7 +2746,7 @@
             `;
             tempMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">BALANCED TEMP STRATEGY</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">BALANCED TEMP STRATEGY</span> 
                     <strong>Flash Grenade (-80% Spd) / Smoke (-67% Spd) / Pepper Spray (-80% Dex):</strong> Throw Flash/Smoke against fast opponents or Pepper Spray against high-dexterity rogues to tilt the duel instantly in your favor.
                 </div>
             `;
@@ -2763,7 +2763,7 @@
             `;
             armorMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Evasion Armor)</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Evasion Armor)</span> 
                     <strong>Dune Armor:</strong> Peak base armor • <strong>Vanguard Armor:</strong> Life recovery for close duels.
                 </div>
                 <div style="margin-bottom:6px;">
@@ -2773,7 +2773,7 @@
             `;
             weaponMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Burst Lethality)</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Burst Lethality)</span> 
                     <strong>Powerful Armalite / Enfield:</strong> Massive clip size and raw +damage to blow enemies away before lucky hits land • <strong>Deadeye:</strong> Lethal crit bursts.
                 </div>
                 <div style="margin-bottom:6px;">
@@ -2783,7 +2783,7 @@
             `;
             tempMetaAdvice = `
                 <div style="margin-bottom:6px;">
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">MANDATORY EVASION TEMPS</span> 
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">MANDATORY EVASION TEMPS</span> 
                     <strong>Flash Grenade (-80% Enemy Speed) or Smoke Grenade (-67% Enemy Speed):</strong> Keeps your evasion advantage intact against fast opponents by gutting their speed.
                 </div>
             `;
@@ -3043,8 +3043,8 @@
                         // Check if installed mod is in S-Tier or Avoid list
                         const isSTier = sTierMods.some(s => mName.toLowerCase().includes(s.name.split(' ')[0].toLowerCase()));
                         const isAvoid = avoidMods.some(a => mName.toLowerCase().includes(a.name.split(' ')[0].toLowerCase()));
-                        let badgeColor = 'background:#2a2a2a; color:#eee; border:1px solid #444;';
-                        if (isSTier) badgeColor = 'background:rgba(204, 0, 0,0.2); color:#ff5252; border:1px solid var(--accent-orange); font-weight:bold;';
+                        let badgeColor = 'background:#242424; color:#eee; border:1px solid #444;';
+                        if (isSTier) badgeColor = 'background:rgba(130, 201, 30,0.2); color:#ff5252; border:1px solid var(--accent-orange); font-weight:bold;';
                         if (isAvoid) badgeColor = 'background:rgba(244,67,54,0.2); color:var(--accent-red); border:1px solid var(--accent-red);';
 
                         return `<span class="badge" style="${badgeColor} font-size:11px; padding:3px 8px; margin:2px 4px 2px 0;">🔧 ${mName}</span>`;
@@ -3082,12 +3082,12 @@
             </div>
 
             <!-- Dynamic Archetype Playstyle Synergy Banner -->
-            <div style="background: linear-gradient(135deg, rgba(204, 0, 0,0.12), rgba(0,0,0,0.4)); border: 1px solid var(--accent-orange); border-radius:0; padding: 12px; margin-bottom: 14px;">
+            <div style="background: linear-gradient(135deg, rgba(130, 201, 30,0.12), rgba(0,0,0,0.4)); border: 1px solid var(--accent-orange); border-radius:0; padding: 12px; margin-bottom: 14px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
                     <div style="font-weight:bold; color:#ff5252; font-size:13px;">
                         🎯 Tactical Mod Synergy for: <span>${archetypeBadge}</span>
                     </div>
-                    <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">Reactive to Goal Selection</span>
+                    <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">Reactive to Goal Selection</span>
                 </div>
                 <div style="font-size:12px; color:#ddd; margin-top:6px; line-height:1.5;">
                     ${tacticalSynergy}
@@ -3103,7 +3103,7 @@
                     <!-- S-Tier -->
                     <div style="margin-bottom:10px; padding-bottom:8px; border-bottom:1px solid #444444;">
                         <div style="margin-bottom:4px;">
-                            <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:10px;">S-TIER (Core Essentials)</span>
+                            <span class="badge" style="background:var(--accent-orange); color:#000; font-size:10px;">S-TIER (Core Essentials)</span>
                         </div>
                         ${sTierMods.map(m => `
                             <div style="margin-left:4px; margin-top:3px;">
@@ -3321,7 +3321,7 @@
 
             html = `
                 <!-- GymIQ "Train Next" Highlight Card -->
-                <div style="background: linear-gradient(135deg, rgba(204, 0, 0, 0.15), rgba(0, 0, 0, 0.5)); border: 2px solid var(--accent-orange); border-radius:0; padding: 14px; margin-bottom: 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+                <div style="background: linear-gradient(135deg, rgba(130, 201, 30, 0.15), rgba(0, 0, 0, 0.5)); border: 2px solid var(--accent-orange); border-radius:0; padding: 14px; margin-bottom: 14px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
                     <div>
                         <div style="font-size:11px; text-transform:uppercase; letter-spacing:1px; color:#ff5252; font-weight:bold;">⚡ GymIQ Recommendation — Train Next:</div>
                         <div style="font-size:20px; font-weight:bold; color:#fff; margin-top:2px;">
@@ -3330,7 +3330,7 @@
                         </div>
                     </div>
                     <div style="text-align:right;">
-                        <span class="badge" style="background:var(--accent-orange); color:#fff; font-size:11px; padding:6px 12px;">Target: ${trainNextStat.pct}% (${formatShortNumber(trainNextStat.target)})</span>
+                        <span class="badge" style="background:var(--accent-orange); color:#000; font-size:11px; padding:6px 12px;">Target: ${trainNextStat.pct}% (${formatShortNumber(trainNextStat.target)})</span>
                     </div>
                 </div>
 
@@ -3343,7 +3343,7 @@
                 <div class="advice-item" style="padding:0; border:none; margin-top:10px; overflow-x:auto;">
                     <table style="width:100%; border-collapse:collapse; font-size:12px; background:#383838; border-radius:0; overflow:hidden;">
                         <thead>
-                            <tr style="background:#2a2a2a; color:#aaa; text-align:left;">
+                            <tr style="background:#242424; color:#aaa; text-align:left;">
                                 <th style="padding:8px 12px;">Stat</th>
                                 <th style="padding:8px 12px;">Current (Actual %)</th>
                                 <th style="padding:8px 12px;">Target (Goal %)</th>
@@ -3359,7 +3359,7 @@
                                         <td style="padding:8px 12px; font-weight:bold; color:#fff;">${s.name}</td>
                                         <td style="padding:8px 12px;">${formatShortNumber(s.current)} <span style="color:#888;">(${s.currentPct}%)</span></td>
                                         <td style="padding:8px 12px; color:#ff5252; font-weight:bold;">${formatShortNumber(s.target)} <span style="color:#aaa;">(${s.pct}%)</span></td>
-                                        <td style="padding:8px 12px; font-weight:bold; color:${isDeficit ? 'var(--accent-orange)' : 'var(--accent-green)'};">
+                                        <td style="padding:8px 12px; font-weight:bold; color:${isDeficit ? 'var(--accent-red)' : 'var(--accent-green)'};">
                                             ${isDeficit ? `-${formatShortNumber(s.deficit)}` : `+${formatShortNumber(Math.abs(s.deficit))} (Surplus)`}
                                         </td>
                                         <td style="padding:8px 12px;">
@@ -3568,7 +3568,7 @@
         wrapper.id = 'twa-profile-bar';
         wrapper.dataset.twaXid = targetId;
         wrapper.setAttribute('style', 'margin: 6px 0 10px 0; font-family: Arial, sans-serif; box-sizing: border-box; color: #f2f2f2; font-size: 11px;');
-        wrapper.innerHTML = `<div style="background:#5a5a5a; border:1px solid #444444; border-left:3px solid #cc0000; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#ff5252;">War Advisor:</strong> Loading target intel for ID ${escapeHtml(targetId)}…</div>`;
+        wrapper.innerHTML = `<div style="background:#333333; border:1px solid #444444; border-left:3px solid #82c91e; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#ff5252;">War Advisor:</strong> Loading target intel for ID ${escapeHtml(targetId)}…</div>`;
 
         if (targetContainer.firstChild) {
             targetContainer.insertBefore(wrapper, targetContainer.firstChild);
@@ -3577,7 +3577,7 @@
         }
 
         if (!key) {
-            wrapper.innerHTML = `<div style="background:#5a5a5a; border:1px solid #444444; border-left:3px solid #f44336; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#f44336;">War Advisor:</strong> Enter your Torn API key in the ⚔️ War Advisor dashboard to see target strategy bars.</div>`;
+            wrapper.innerHTML = `<div style="background:#333333; border:1px solid #444444; border-left:3px solid #f44336; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#f44336;">War Advisor:</strong> Enter your Torn API key in the ⚔️ War Advisor dashboard to see target strategy bars.</div>`;
             return;
         }
 
@@ -3594,7 +3594,7 @@
             ]);
 
             if (profileData && profileData.error) {
-                render(`<div style="background:#5a5a5a; border:1px solid #444444; border-left:3px solid #f44336; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#f44336;">War Advisor:</strong> ${escapeHtml(redactKey(profileData.error.error || 'Profile lookup failed'))}</div>`);
+                render(`<div style="background:#333333; border:1px solid #444444; border-left:3px solid #f44336; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#f44336;">War Advisor:</strong> ${escapeHtml(redactKey(profileData.error.error || 'Profile lookup failed'))}</div>`);
                 return;
             }
 
@@ -3680,12 +3680,12 @@
                 tips.push('Expect to lose straight duels. Breaking their chain momentum matters more than respect here.');
             } else if (ratio < 0.5) {
                 verdict = 'Easy Farm (Low Respect)';
-                verdictColor = '#4caf50';
+                verdictColor = '#82c91e';
                 tips.push('Very safe win, but Fair Fight will sit near the 1.0x floor — minimal respect. Use <strong>Leave</strong> hits for chain farming and <strong>Hollow Point</strong> for 1-turn KOs.');
                 tips.push(`They were last active <strong>${escapeHtml(lastAction)}</strong> — long-offline targets are stress-free hits.`);
             } else if (ff && ff >= 2.0) {
                 verdict = '🔥 Prime Respect Target';
-                verdictColor = '#4caf50';
+                verdictColor = '#82c91e';
                 tips.push(`Fair Fight <strong>${ff.toFixed(2)}x</strong> — high respect yield. Open with <strong>Flash/Smoke</strong> (they likely invest in Speed) and run <strong>Hollow Point</strong> for burst damage.`);
                 tips.push('Time the hit: attack right as they exit the hospital so retaliation windows stay short.');
             } else {
@@ -3710,11 +3710,11 @@
             }
 
             const ffHtml = ff ? `<div style="color:#ddd;">Fair Fight: <b style="color:#ff5252; font-size:13px;">${ff.toFixed(2)}x</b></div>` : '';
-            const ratioHtml = ratio !== null ? `<div style="color:#ddd;">Stats vs you: <b style="color:${ratio > 1.25 ? '#f44336' : '#4caf50'};">${Math.round(ratio * 100)}%</b></div>` : '';
+            const ratioHtml = ratio !== null ? `<div style="color:#ddd;">Stats vs you: <b style="color:${ratio > 1.25 ? '#f44336' : '#82c91e'};">${Math.round(ratio * 100)}%</b></div>` : '';
 
             render(`
-                <div style="background:#5a5a5a; border:1px solid #444444; border-top:3px solid ${verdictColor}; border-radius:0; box-shadow:0 1px 4px rgba(0,0,0,0.4);">
-                    <div style="background:linear-gradient(180deg,#6d6d6d 0%,#494949 100%); padding:5px 10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; border-radius:0;">
+                <div style="background:#333333; border:1px solid #444444; border-top:3px solid ${verdictColor}; border-radius:0; box-shadow:0 1px 4px rgba(0,0,0,0.4);">
+                    <div style="background:linear-gradient(180deg,#555555 0%,#333333 100%); padding:5px 10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; border-radius:0;">
                         <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
                             <span style="font-size:13px;">⚔️</span>
                             <strong style="color:#ff5252; font-size:11px; text-transform:uppercase; letter-spacing:0.5px;">Defeat Strategy:</strong>
@@ -3722,8 +3722,8 @@
                             <span style="color:#888;">[${escapeHtml(targetId)}] Lvl ${escapeHtml(String(lvl))} • ${escapeHtml(rank)} • ${escapeHtml(faction)}</span>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
-                            <span style="background:${verdictColor}; color:${verdictColor === '#4caf50' || verdictColor === '#d5d5d5' ? '#000' : '#fff'}; font-weight:bold; font-size:10px; padding:2px 8px; border-radius:0; white-space:nowrap;">${verdict}</span>
-                            <button id="twa-profile-full-strategy-btn" style="background:#cc0000; color:#fff; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer; white-space:nowrap;">Full Strategy</button>
+                            <span style="background:${verdictColor}; color:${verdictColor === '#82c91e' || verdictColor === '#d5d5d5' ? '#000' : '#fff'}; font-weight:bold; font-size:10px; padding:2px 8px; border-radius:0; white-space:nowrap;">${verdict}</span>
+                            <button id="twa-profile-full-strategy-btn" style="background:#82c91e; color:#000; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer; white-space:nowrap;">Full Strategy</button>
                             <button id="twa-profile-close-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer;" title="Hide for this profile">✕</button>
                         </div>
                     </div>
@@ -3732,7 +3732,7 @@
                             <div style="color:#ddd;">Predicted TBS: <b style="color:#fff;">${tbs ? '~' + formatShortNumber(tbs) : 'N/A'}</b>${tbs ? ` <span style="color:#888;">(${formatShortNumber(Math.round(tbs * 0.85))}–${formatShortNumber(Math.round(tbs * 1.15))})</span>` : ''}</div>
                             ${ratioHtml}
                             ${ffHtml}
-                            <div style="color:#ddd;">Status: <b style="color:${statusState === 'Okay' ? '#4caf50' : '#cc0000'};">${escapeHtml(statusDesc)}</b></div>
+                            <div style="color:#ddd;">Status: <b style="color:${statusState === 'Okay' ? '#82c91e' : '#cc0000'};">${escapeHtml(statusDesc)}</b></div>
                             <div style="color:#ddd;">Last action: <b style="color:#fff;">${escapeHtml(lastAction)}</b></div>
                         </div>
                         <div style="color:#ccc; line-height:1.5;">
@@ -3763,7 +3763,7 @@
             }
         } catch (err) {
             console.error('[TornWarAdvisor] Profile bar failed:', redactKey(err && err.message ? err.message : err));
-            render(`<div style="background:#5a5a5a; border:1px solid #444444; border-left:3px solid #f44336; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#f44336;">War Advisor:</strong> Could not load target intel: ${escapeHtml(redactKey(err && err.message ? err.message : err))}</div>`);
+            render(`<div style="background:#333333; border:1px solid #444444; border-left:3px solid #f44336; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#f44336;">War Advisor:</strong> Could not load target intel: ${escapeHtml(redactKey(err && err.message ? err.message : err))}</div>`);
         }
     }
 
@@ -3861,7 +3861,7 @@
         } else if (goal === 'pure_balanced') {
             return {
                 title: 'Balanced Titan (1:1:1:1 All-Rounder)',
-                badgeColor: '#4caf50',
+                badgeColor: '#82c91e',
                 tacticalSynergy: 'Balanced builds excel at adaptability. Focus on the holy trinity of firearm mods: Extended Magazine, Laser Pointer, and Muzzle Brake / Compensator.',
                 sTier: [
                     { name: 'Extended Magazine / Drum Mag', slot: 'Magazine', note: 'Uninterrupted sustained firepower for all scenarios.' },
@@ -3925,13 +3925,13 @@
             const sTierQuickSummary = data.sTier.map(m => m.name.split('/')[0].trim()).join(' • ');
 
             wrapper.innerHTML = `
-                <div style="background: #5a5a5a; border: 1px solid #444444; border-top: 3px solid #cc0000; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
+                <div style="background: #333333; border: 1px solid #444444; border-top: 3px solid #82c91e; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
                     <!-- Ultra Compact Top Bar (Always Visible) -->
-                    <div style="background: linear-gradient(180deg, #6d6d6d 0%, #494949 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                    <div style="background: linear-gradient(180deg, #555555 0%, #333333 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:13px;">🔧</span>
                             <strong style="color:#ff5252; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Mods Advisor:</strong>
-                            <select id="twa-native-goal-select" style="background:#121212; color:#fff; border:1px solid #444; border-radius:0; padding:2px 6px; font-size:11px; cursor:pointer;">
+                            <select id="twa-native-goal-select" style="background:#191919; color:#fff; border:1px solid #444; border-radius:0; padding:2px 6px; font-size:11px; cursor:pointer;">
                                 <option value="baldr_dex" ${currentGoal.includes('dex') ? 'selected' : ''}>💨 Dex Rogue</option>
                                 <option value="baldr_def" ${currentGoal.includes('def') ? 'selected' : ''}>🛡️ Def Tank</option>
                                 <option value="baldr_str" ${currentGoal.includes('str') ? 'selected' : ''}>🏋️ Str One-Punch</option>
@@ -3944,7 +3944,7 @@
                             <button id="twa-toggle-details-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
                                 ${isExpanded ? '▲ Hide Details' : '▼ Details'}
                             </button>
-                            <button id="twa-open-dashboard-btn" style="background:#cc0000; color:#fff; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer;">
+                            <button id="twa-open-dashboard-btn" style="background:#82c91e; color:#000; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer;">
                                 Dashboard
                             </button>
                         </div>
@@ -3958,7 +3958,7 @@
 
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 6px;">
                             <!-- S-Tier -->
-                            <div style="background: #383838; border: 1px solid #4a4a4a; border-left: 2px solid #cc0000; border-radius:0; padding: 6px 8px;">
+                            <div style="background: #383838; border: 1px solid #4a4a4a; border-left: 2px solid #82c91e; border-radius:0; padding: 6px 8px;">
                                 <div style="font-weight:bold; color:#ff5252; font-size:10px; margin-bottom:3px; text-transform:uppercase;">
                                     ★ S-Tier (Mandatory)
                                 </div>
@@ -3971,8 +3971,8 @@
                             </div>
 
                             <!-- A-Tier -->
-                            <div style="background: #383838; border: 1px solid #4a4a4a; border-left: 2px solid #4caf50; border-radius:0; padding: 6px 8px;">
-                                <div style="font-weight:bold; color:#4caf50; font-size:10px; margin-bottom:3px; text-transform:uppercase;">
+                            <div style="background: #383838; border: 1px solid #4a4a4a; border-left: 2px solid #82c91e; border-radius:0; padding: 6px 8px;">
+                                <div style="font-weight:bold; color:#82c91e; font-size:10px; margin-bottom:3px; text-transform:uppercase;">
                                     ✓ A-Tier (High Synergy)
                                 </div>
                                 ${data.aTier.map(m => `
@@ -4505,7 +4505,7 @@
 
             if (firearms.length === 0) {
                 weaponRecommendationsHtml = `
-                    <div style="background:#383838; border:1px solid #4a4a4a; border-left:3px solid #cc0000; border-radius:0; padding:6px 8px; font-size:11px; color:#aaa;">
+                    <div style="background:#383838; border:1px solid #4a4a4a; border-left:3px solid #82c91e; border-radius:0; padding:6px 8px; font-size:11px; color:#aaa;">
                         ℹ️ <em>No equipped firearms detected yet. Click "Dashboard" to run analysis or equip Primary/Secondary guns in Torn!</em>
                     </div>
                 `;
@@ -4540,7 +4540,7 @@
                     }
 
                     return `
-                        <div style="background:#383838; border:1px solid #4a4a4a; border-left:3px solid ${isStandard ? 'var(--accent-red, #f44336)' : 'var(--accent-green, #4caf50)'}; border-radius:0; padding:6px 8px; margin-bottom:5px;">
+                        <div style="background:#383838; border:1px solid #4a4a4a; border-left:3px solid ${isStandard ? 'var(--accent-red, #f44336)' : 'var(--accent-green, #82c91e)'}; border-radius:0; padding:6px 8px; margin-bottom:5px;">
                             <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
                                 <strong style="color:#fff; font-size:11px;">🔫 ${escapeHtml(wName)} <span style="font-size:10px; color:#888;">(${escapeHtml(wSlot)})</span></strong>
                                 <span style="font-size:10px; color:${isStandard ? '#ff8a80' : '#81c784'};">Current: <strong>${escapeHtml(curAmmo)}</strong></span>
@@ -4557,9 +4557,9 @@
             }
 
             wrapper.innerHTML = `
-                <div style="background: #5a5a5a; border: 1px solid #444444; border-top: 3px solid #cc0000; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
+                <div style="background: #333333; border: 1px solid #444444; border-top: 3px solid #82c91e; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
                     <!-- Compact Top Bar -->
-                    <div style="background: linear-gradient(180deg, #6d6d6d 0%, #494949 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                    <div style="background: linear-gradient(180deg, #555555 0%, #333333 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:13px;">🎯</span>
                             <strong style="color:#ff5252; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Equipped Ammo Matcher:</strong>
@@ -4571,7 +4571,7 @@
                             <button id="twa-toggle-ammo-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
                                 ${isExpanded ? '▲ Hide Equipped Setup' : '▼ Equipped Weapon Setup'}
                             </button>
-                            <button id="twa-ammo-dashboard-btn" style="background:#cc0000; color:#fff; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer;">
+                            <button id="twa-ammo-dashboard-btn" style="background:#82c91e; color:#000; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer;">
                                 Dashboard
                             </button>
                         </div>
@@ -4584,7 +4584,7 @@
                         </div>
                         ${weaponRecommendationsHtml}
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; margin-top:8px;">
-                            <div style="background:#383838; border-left:2px solid #cc0000; padding:4px 6px; font-size:10px; color:#bbb;">
+                            <div style="background:#383838; border-left:2px solid #82c91e; padding:4px 6px; font-size:10px; color:#bbb;">
                                 <strong style="color:#ff5252;">Piercing:</strong> Equips on primary/secondary against defense tanks.
                             </div>
                             <div style="background:#383838; border-left:2px solid #f44336; padding:4px 6px; font-size:10px; color:#bbb;">
@@ -4747,13 +4747,13 @@
                 // Empty cache would otherwise fake a "clean allocation" verdict.
                 headerSummary = `<span style="color:#cc0000; font-weight:bold;">⏳ No merit data yet</span> • Run Analyze Combat Profile first`;
             } else {
-                headerSummary = `<span style="color:var(--accent-green, #4caf50); font-weight:bold;">✅ Zero Wasted Merits</span> • Invest in Life, Bank & Combat Passives`;
+                headerSummary = `<span style="color:var(--accent-green, #82c91e); font-weight:bold;">✅ Zero Wasted Merits</span> • Invest in Life, Bank & Combat Passives`;
             }
 
             wrapper.innerHTML = `
-                <div style="background: #5a5a5a; border: 1px solid #444444; border-top: 3px solid #cc0000; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
+                <div style="background: #333333; border: 1px solid #444444; border-top: 3px solid #82c91e; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
                     <!-- Compact Bar -->
-                    <div style="background: linear-gradient(180deg, #6d6d6d 0%, #494949 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                    <div style="background: linear-gradient(180deg, #555555 0%, #333333 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:13px;">🎖️</span>
                             <strong style="color:#ff5252; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Playstyle Merits Audit:</strong>
@@ -4765,7 +4765,7 @@
                             <button id="twa-toggle-merits-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
                                 ${isExpanded ? '▲ Hide Analysis' : '▼ Merit Reset & Reinvest Plan'}
                             </button>
-                            <button id="twa-merits-dashboard-btn" style="background:#cc0000; color:#fff; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer;">
+                            <button id="twa-merits-dashboard-btn" style="background:#82c91e; color:#000; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer;">
                                 Full Audit
                             </button>
                         </div>
@@ -4797,8 +4797,8 @@
                             </div>
 
                             <!-- Where you should invest instead -->
-                            <div style="background:#383838; border:1px solid #4a4a4a; border-left:3px solid var(--accent-green, #4caf50); border-radius:0; padding:6px 8px;">
-                                <div style="font-weight:bold; color:var(--accent-green, #4caf50); font-size:11px; text-transform:uppercase; margin-bottom:4px;">
+                            <div style="background:#383838; border:1px solid #4a4a4a; border-left:3px solid var(--accent-green, #82c91e); border-radius:0; padding:6px 8px;">
+                                <div style="font-weight:bold; color:var(--accent-green, #82c91e); font-size:11px; text-transform:uppercase; margin-bottom:4px;">
                                     🎯 Where You Should Invest Instead
                                 </div>
                                 <div style="color:#ddd; font-size:10px; line-height:1.4;">
@@ -4885,9 +4885,9 @@
                 : 'Active Valuation';
 
             wrapper.innerHTML = `
-                <div style="background: #5a5a5a; border: 1px solid #444444; border-top: 3px solid #cc0000; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
+                <div style="background: #333333; border: 1px solid #444444; border-top: 3px solid #82c91e; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
                     <!-- Compact Top Bar -->
-                    <div style="background: linear-gradient(180deg, #6d6d6d 0%, #494949 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                    <div style="background: linear-gradient(180deg, #555555 0%, #333333 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:13px;">📦</span>
                             <strong style="color:#2196f3; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Junk Cleaner & Liquidation:</strong>
@@ -4909,7 +4909,7 @@
                     <div id="twa-native-items-details" style="display: ${isExpanded ? 'block' : 'none'}; padding: 8px 10px; border-top: 1px solid #444444; background: #383838;">
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 6px;">
                             <!-- Liquidate Junk -->
-                            <div style="background:#383838; border:1px solid #4a4a4a; border-left:3px solid #cc0000; border-radius:0; padding:6px 8px;">
+                            <div style="background:#383838; border:1px solid #4a4a4a; border-left:3px solid #82c91e; border-radius:0; padding:6px 8px;">
                                 <div style="font-weight:bold; color:#ff5252; font-size:11px; margin-bottom:3px; display:flex; justify-content:space-between;">
                                     <span>💰 Junk to Liquidate (~$${(estimatedJunkWorth / 1e6).toFixed(1)}M)</span>
                                 </div>
@@ -4923,8 +4923,8 @@
                             </div>
 
                             <!-- Keep in Bag -->
-                            <div style="background:#383838; border:1px solid #4a4a4a; border-left:3px solid #4caf50; border-radius:0; padding:6px 8px;">
-                                <div style="font-weight:bold; color:#4caf50; font-size:11px; margin-bottom:3px;">
+                            <div style="background:#383838; border:1px solid #4a4a4a; border-left:3px solid #82c91e; border-radius:0; padding:6px 8px;">
+                                <div style="font-weight:bold; color:#82c91e; font-size:11px; margin-bottom:3px;">
                                     🔒 Essential Combat Stock to Keep
                                 </div>
                                 <div style="color:#ccc; font-size:10px; line-height:1.4;">
@@ -5041,19 +5041,19 @@
             }
 
             const topBarRecommendation = portfolioSummary + ' — ' + (!nextStockToBuy
-                ? '<strong style="color:var(--accent-green, #4caf50);">All ROI Blocks Owned!</strong>'
+                ? '<strong style="color:var(--accent-green, #82c91e);">All ROI Blocks Owned!</strong>'
                 : `<strong style="color:#ff5252;">${nextStockToBuy.acronym}</strong>` +
                   (nextStockToBuy.nextIncrementCost ? ` ~$${(nextStockToBuy.nextIncrementCost / 1e6).toFixed(0)}M • ${(nextStockToBuy.roiAnnual * 100).toFixed(1)}%/yr ${nextStockToBuy.roiSource}` : ' (run Analyze for live cost)') +
                   (nextStockToBuy.affordable
-                    ? ' <strong style="color:#4caf50;">✓ Affordable now</strong>'
+                    ? ' <strong style="color:#82c91e;">✓ Affordable now</strong>'
                     : ` <strong style="color:#ff8a80;">(need $${(((nextStockToBuy.nextIncrementCost || 0) - liquid) / 1e6).toFixed(0)}M more liquid)</strong>` +
-                      (bestAffordable ? ` • best affordable now: <strong style="color:#4caf50;">${bestAffordable.acronym}</strong> ~$${(bestAffordable.nextIncrementCost / 1e6).toFixed(0)}M @ ${(bestAffordable.roiAnnual * 100).toFixed(1)}%/yr` : '')) +
+                      (bestAffordable ? ` • best affordable now: <strong style="color:#82c91e;">${bestAffordable.acronym}</strong> ~$${(bestAffordable.nextIncrementCost / 1e6).toFixed(0)}M @ ${(bestAffordable.roiAnnual * 100).toFixed(1)}%/yr` : '')) +
                   (nextStockToBuy.isPartial ? ` • top-up: ${nextStockToBuy.ownedShares.toLocaleString('en-US')}/${nextStockToBuy.req.toLocaleString('en-US')} sh` : ''));
 
             wrapper.innerHTML = `
-                <div style="background: #5a5a5a; border: 1px solid #444444; border-top: 3px solid #cc0000; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
+                <div style="background: #333333; border: 1px solid #444444; border-top: 3px solid #82c91e; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
                     <!-- Compact Top Bar -->
-                    <div style="background: linear-gradient(180deg, #6d6d6d 0%, #494949 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                    <div style="background: linear-gradient(180deg, #555555 0%, #333333 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:13px;">📈</span>
                             <strong style="color:#ff5252; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Stock ROI Advisor:</strong>
@@ -5065,7 +5065,7 @@
                             <button id="twa-toggle-stocks-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
                                 ${isExpanded ? '▲ Hide ROI Hierarchy' : '▼ Stock ROI Hierarchy'}
                             </button>
-                            <button id="twa-stocks-dashboard-btn" style="background:#cc0000; color:#fff; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer;">
+                            <button id="twa-stocks-dashboard-btn" style="background:#82c91e; color:#000; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer;">
                                 Networth
                             </button>
                         </div>
@@ -5073,7 +5073,7 @@
 
                     <!-- Collapsible Stock Recommendations -->
                     <div id="twa-native-stocks-details" style="display: ${isExpanded ? 'block' : 'none'}; padding: 8px 10px; border-top: 1px solid #444444; background: #383838;">
-                        <div style="background:rgba(204, 0, 0,0.08); border-left:3px solid #cc0000; padding:6px 8px; border-radius:0; margin-bottom:8px; font-size:11px; color:#eee;">
+                        <div style="background:rgba(130, 201, 30,0.08); border-left:3px solid #82c91e; padding:6px 8px; border-radius:0; margin-bottom:8px; font-size:11px; color:#eee;">
                             <strong>🎯 ROI Rankings:</strong> Stocks are ranked by <strong>annualized ROI = (benefit value ÷ block cost) × 52 weeks</strong> — TornStats-style methodology, computed from live official-API prices. <strong>"computed"</strong> = benefit priced from live official-API data (item payouts: FHC/Drug Pack/six-packs/vouchers, energy cans, points market; or exact documented cash dividends); <strong>"value est."</strong> = researched value ÷ live block cost (HRG = expected value of a random property, wiki 1/13 Trailer→Private Island, ×0.75 estate-resale haircut ≈ $45.4M per 31-day payout — same methodology as FFScouter's investment-returns table). <strong>PERK</strong> stocks (TCI bank interest, IST education…) depend on your own usage, so they're listed unranked instead of getting fake percentages. Recommendations factor in your owned blocks AND your liquid cash (wallet + bank) — each extra block costs double.
                         </div>
 
@@ -5084,16 +5084,16 @@
                                 let badgeHtml = '<span style="background:#444444; color:#aaa; font-size:9px; padding:1px 5px; border-radius:0;">Unowned</span>';
 
                                 if (s.perkOnly) {
-                                    badgeHtml = '<span style="background:#2a2a2a; color:#90caf9; font-size:9px; padding:1px 5px; border-radius:0;">PERK (value varies)</span>';
+                                    badgeHtml = '<span style="background:#242424; color:#90caf9; font-size:9px; padding:1px 5px; border-radius:0;">PERK (value varies)</span>';
                                 } else if (s.isOwned) {
-                                    borderClass = 'border:1px solid #2e4432; border-left:3px solid var(--accent-green, #4caf50); background:#18201a;';
-                                    badgeHtml = '<span style="background:var(--accent-green, #4caf50); color:#000; font-weight:bold; font-size:9px; padding:1px 5px; border-radius:0;">✓ OWNED</span>';
+                                    borderClass = 'border:1px solid #2e4432; border-left:3px solid var(--accent-green, #82c91e); background:#18201a;';
+                                    badgeHtml = '<span style="background:var(--accent-green, #82c91e); color:#000; font-weight:bold; font-size:9px; padding:1px 5px; border-radius:0;">✓ OWNED</span>';
                                 } else if (s.isPartial) {
-                                    borderClass = 'border:1px solid #cc0000; border-left:4px solid #cc0000; background:#24200f;';
-                                    badgeHtml = '<span style="background:#cc0000; color:#fff; font-weight:bold; font-size:9px; padding:1px 6px; border-radius:0;">⚡ TOP UP (' + s.ownedShares.toLocaleString('en-US') + '/' + s.req.toLocaleString('en-US') + ' sh)</span>';
+                                    borderClass = 'border:1px solid #82c91e; border-left:4px solid #82c91e; background:#24200f;';
+                                    badgeHtml = '<span style="background:#82c91e; color:#000; font-weight:bold; font-size:9px; padding:1px 6px; border-radius:0;">⚡ TOP UP (' + s.ownedShares.toLocaleString('en-US') + '/' + s.req.toLocaleString('en-US') + ' sh)</span>';
                                 } else if (isNext) {
-                                    borderClass = 'border:1px solid #cc0000; border-left:4px solid #cc0000; background:#4a2626;';
-                                    badgeHtml = '<span style="background:#cc0000; color:#fff; font-weight:800; font-size:9px; padding:1px 6px; border-radius:0;">⚡ BUY NEXT (#' + (idx + 1) + ' ROI)</span>';
+                                    borderClass = 'border:1px solid #82c91e; border-left:4px solid #82c91e; background:#1e2f16;';
+                                    badgeHtml = '<span style="background:#82c91e; color:#000; font-weight:800; font-size:9px; padding:1px 6px; border-radius:0;">⚡ BUY NEXT (#' + (idx + 1) + ' ROI)</span>';
                                 }
 
                                 const ownedNote = s.ownedShares > 0 && !s.isOwned
@@ -5110,10 +5110,10 @@
                                             <div>${badgeHtml}</div>
                                         </div>
                                         <div style="font-size:10px; color:#ddd;">
-                                            Cost: ${s.blockCost ? `<strong>$${(s.blockCost / 1e6).toFixed(0)}M</strong> <span style="color:${s.isLive ? '#4caf50;' : '#888;'};">(${s.isLive ? 'live' : 'est.'})</span>` : '<strong>N/A</strong> <span style="color:#888;">(run Analyze)</span>'} (${s.req ? s.req.toLocaleString('en-US') : '?'} sh${ownedNote}) • ROI: <strong style="color:var(--accent-green, #4caf50);">${s.roiAnnual ? (s.roiAnnual * 100).toFixed(2) + '% / yr' : '—'}</strong> <span style="color:${s.roiSource === 'computed' ? '#4caf50;' : '#888;'};">(${s.roiSource})</span>
+                                            Cost: ${s.blockCost ? `<strong>$${(s.blockCost / 1e6).toFixed(0)}M</strong> <span style="color:${s.isLive ? '#82c91e;' : '#888;'};">(${s.isLive ? 'live' : 'est.'})</span>` : '<strong>N/A</strong> <span style="color:#888;">(run Analyze)</span>'} (${s.req ? s.req.toLocaleString('en-US') : '?'} sh${ownedNote}) • ROI: <strong style="color:var(--accent-green, #82c91e);">${s.roiAnnual ? (s.roiAnnual * 100).toFixed(2) + '% / yr' : '—'}</strong> <span style="color:${s.roiSource === 'computed' ? '#82c91e;' : '#888;'};">(${s.roiSource})</span>
                                         </div>
                                         <div style="font-size:10px; color:#aaa; margin-top:2px; line-height:1.3;">
-                                            ${s.isOwned ? `<span style="color:var(--accent-green, #4caf50); font-weight:bold;">Benefit ACTIVE</span>${s.benefitType === 'active' ? ' <span style="color:#888;">(stackable)</span>' : ' <span style="color:#888;">(passive — extra shares don&rsquo;t stack)</span>'}${s.dividendProgress ? ` • payout timer: <strong>${s.dividendProgress}</strong>${s.dividendReady ? ' — <strong style="color:#4caf50;">ready!</strong>' : ''}` : ''} • ` : ''}Benefit: ${escapeHtml(s.benefit)}${s.valueNote ? ` <span style="color:#777;">[${escapeHtml(s.valueNote)}]</span>` : ''}${s.isOwned && s.incrementsOwned > 0 && s.nextIncrementCost ? ` • next block (×${s.incrementsOwned + 1}): <strong>$${(s.nextIncrementCost / 1e6).toFixed(0)}M</strong>` : ''}${s.isPartial && s.nextIncrementCost ? ` • top-up cost: <strong style="color:#cc0000;">$${(s.nextIncrementCost / 1e6).toFixed(1)}M</strong>` : ''}
+                                            ${s.isOwned ? `<span style="color:var(--accent-green, #82c91e); font-weight:bold;">Benefit ACTIVE</span>${s.benefitType === 'active' ? ' <span style="color:#888;">(stackable)</span>' : ' <span style="color:#888;">(passive — extra shares don&rsquo;t stack)</span>'}${s.dividendProgress ? ` • payout timer: <strong>${s.dividendProgress}</strong>${s.dividendReady ? ' — <strong style="color:#82c91e;">ready!</strong>' : ''}` : ''} • ` : ''}Benefit: ${escapeHtml(s.benefit)}${s.valueNote ? ` <span style="color:#777;">[${escapeHtml(s.valueNote)}]</span>` : ''}${s.isOwned && s.incrementsOwned > 0 && s.nextIncrementCost ? ` • next block (×${s.incrementsOwned + 1}): <strong>$${(s.nextIncrementCost / 1e6).toFixed(0)}M</strong>` : ''}${s.isPartial && s.nextIncrementCost ? ` • top-up cost: <strong style="color:#cc0000;">$${(s.nextIncrementCost / 1e6).toFixed(1)}M</strong>` : ''}
                                         </div>
                                     </div>
                                 `;
@@ -5480,19 +5480,19 @@
             const monthlyFocus = (focus && focus.dots && energyMax > 0) ? computeGymGain(focus.v, happyEff, focus.dots, gym.ept) * (focus.mod || 1) * trainsPerBar * 30 : null;
 
             wrapper.innerHTML = `
-                <div style="background: #5a5a5a; border: 1px solid #444444; border-top: 3px solid #cc0000; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
-                    <div style="background: linear-gradient(180deg, #6d6d6d 0%, #494949 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
+                <div style="background: #333333; border: 1px solid #444444; border-top: 3px solid #82c91e; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
+                    <div style="background: linear-gradient(180deg, #555555 0%, #333333 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:13px;">🏋️</span>
-                            <strong style="color:#4caf50; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Gym Advisor:</strong>
+                            <strong style="color:#82c91e; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Gym Advisor:</strong>
                             <span style="color:#ddd; font-size:11px;">
-                                <strong style="color:#fff;">${escapeHtml(gym.name)}</strong>${total ? ` · ${formatShortNumber(total)} stats` : ''}${focus && total ? ` · <strong style="color:#cc0000;">${focus.label}</strong>` : ''}${savedPref && detectedGym && savedPref !== detectedGym ? ` <span style="color:#888;">(pref ${escapeHtml(savedPref)})</span>` : ''} ${getDataAgeHtml()}
+                                <strong style="color:#fff;">${escapeHtml(gym.name)}</strong>${total ? ` · ${formatShortNumber(total)} stats` : ''}${focus && total ? ` · <strong style="color:#82c91e;">${focus.label}</strong>` : ''}${savedPref && detectedGym && savedPref !== detectedGym ? ` <span style="color:#888;">(pref ${escapeHtml(savedPref)})</span>` : ''} ${getDataAgeHtml()}
                             </span>
                             <span style="display:flex; align-items:center; gap:4px; font-size:9px; flex-wrap:wrap;">
-                                <span style="color:${statsOK ? '#4caf50' : '#ff8a80'};">Stats${statsOK ? '✓' : '✗'}</span>
-                                <span style="color:${barsOK ? '#4caf50' : '#ff8a80'};">Happy/E${barsOK ? '✓' : '✗'}</span>
-                                <span style="color:${perksOK ? '#4caf50' : '#ff8a80'};">Perks${perksOK ? '✓' : '✗'}</span>
-                                <span style="color:${gymOK ? '#4caf50' : '#ff8a80'};">Gym${gymOK ? '✓' : '✗'}</span>
+                                <span style="color:${statsOK ? '#82c91e' : '#ff8a80'};">Stats${statsOK ? '✓' : '✗'}</span>
+                                <span style="color:${barsOK ? '#82c91e' : '#ff8a80'};">Happy/E${barsOK ? '✓' : '✗'}</span>
+                                <span style="color:${perksOK ? '#82c91e' : '#ff8a80'};">Perks${perksOK ? '✓' : '✗'}</span>
+                                <span style="color:${gymOK ? '#82c91e' : '#ff8a80'};">Gym${gymOK ? '✓' : '✗'}</span>
                                 ${needFetch ? `<button id="twa-gym-fetch-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:1px 6px; font-size:9px; cursor:pointer;">${gymLive.fetching ? 'Fetching…' : gymLive.error ? '↻ Retry fetch' : '↻ Fetch live data'}</button>` : ''}
                             </span>
                         </div>
@@ -5508,12 +5508,12 @@
                     <div style="padding: 8px 10px; border-top: 1px solid #444444;">
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px;">
                             ${entries.map(e => `
-                                <div style="border:1px solid #4a4a4a; border-left:3px solid ${e.dots ? '#4caf50' : '#666'}; border-radius:0; padding:6px 8px;">
+                                <div style="border:1px solid #4a4a4a; border-left:3px solid ${e.dots ? '#82c91e' : '#666'}; border-radius:0; padding:6px 8px;">
                                     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:2px;">
                                         <strong style="color:#fff; font-size:11px;">${e.label}</strong>
-                                        ${focus && focus.key === e.key && total ? '<span style="background:#cc0000; color:#fff; font-weight:bold; font-size:9px; padding:1px 5px; border-radius:0;">FOCUS</span>' : ''}
+                                        ${focus && focus.key === e.key && total ? '<span style="background:#82c91e; color:#000; font-weight:bold; font-size:9px; padding:1px 5px; border-radius:0;">FOCUS</span>' : ''}
                                     </div>
-                                    <div style="font-size:15px; font-weight:bold; color:#4caf50; line-height:1.25;">
+                                    <div style="font-size:15px; font-weight:bold; color:#82c91e; line-height:1.25;">
                                         ${e.dots ? `+${formatShortNumber(Math.round(e.perTrain))}` : '—'}
                                     </div>
                                     <div style="font-size:9px; color:#d5d5d5;">
@@ -5538,7 +5538,7 @@
                                         : (gymLive.fetching ? '<span style="color:#888;">fetching your perks…</span>' : '<span style="color:#888;">none detected in your API perks (no book/education/steadfast/company gym bonuses active)</span>')))}
                         </div>
                         <div style="margin-top:6px; font-size:10px; color:#888;">
-                            ${energyMax && monthlyFocus && focus ? `💡 Full bar/day ≈ <strong style="color:#4caf50;">+${formatShortNumber(Math.round(monthlyFocus))} ${focus.label}/month</strong> (before refills).` : '💡 Run Analyze for live energy/happy values.'}${gym.cumE ? ` · Next gym ≈ ${gym.cumE.toLocaleString('en-US')}E EXP` : (gym.name === "George's" ? ' · Final standard gym' : '')}
+                            ${energyMax && monthlyFocus && focus ? `💡 Full bar/day ≈ <strong style="color:#82c91e;">+${formatShortNumber(Math.round(monthlyFocus))} ${focus.label}/month</strong> (before refills).` : '💡 Run Analyze for live energy/happy values.'}${gym.cumE ? ` · Next gym ≈ ${gym.cumE.toLocaleString('en-US')}E EXP` : (gym.name === "George's" ? ' · Final standard gym' : '')}
                         </div>
                     </div>
                 </div>

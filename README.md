@@ -1,18 +1,16 @@
 # Torn Sexy Advisor — Gym Panel Bug Fixes
 
 Patched copy of [`puppetofhell/Torn-Sexy-Advisor`](https://github.com/puppetofhell/Torn-Sexy-Advisor)
-**v5.6.11**, plus a self-contained test harness that proves the Gym Advisor panel can
+**v5.6.12**, plus a self-contained test harness that proves the Gym Advisor panel can
 fetch a real API key and render live data.
 
 Four real bugs were found and fixed. All four are present in upstream v5.6.6.
-Three further changes landed locally: native panel sync (v5.6.9), a full retheme
-(v5.6.9), and tab removal plus a palette completion pass (v5.6.10). v5.6.11 is a
-version bump only — it exists so Tampermonkey's updater has a higher remote
-`@version` to detect.
+Four further changes landed locally: native panel sync (v5.6.9), a full retheme
+(v5.6.9), tab removal plus a palette completion pass (v5.6.10), and the
+torn.com-verified dark theme (v5.6.12). v5.6.11 is a version bump only — it
+exists so Tampermonkey's updater has a higher remote `@version` to detect.
 
-> Version history: upstream **v5.6.6** → GitHub **v5.6.10** → local **v5.6.11**.
-> GitHub currently serves a blob byte-identical to our v5.6.10 build
-> (`02646df7fba1a3927964ce61782d449e848b19cb`, 397,065 bytes).
+> Version history: upstream **v5.6.6** → GitHub **v5.6.11** → local **v5.6.12**.
 >
 > Two different update paths, two different messages:
 >
@@ -23,8 +21,7 @@ version bump only — it exists so Tampermonkey's updater has a higher remote
 >   Equal → *"You are on the latest version"*. Remote lower → *"you are on a dev
 >   copy"*. Higher → *"Update available"*.
 >
-> With local at v5.6.11 and GitHub at v5.6.10, both correctly report no update
-> / dev copy until GitHub is pushed the newer file.
+> With local and GitHub both at v5.6.12, both correctly report no update.
 
 ---
 
@@ -285,6 +282,40 @@ Distinct hex tokens went **80 → 53**, residue check clean.
 
 ---
 
+## v5.6.12 — torn.com-verified dark theme
+
+Every colour in this pass was taken from torn.com's own stylesheets (fetched
+`dark_mode/vars.css` + 12 further sheets), not pixel-guessed.
+
+| Role | Was | Now (torn source) |
+|---|---|---|
+| Page background | `#121212` | `#191919` |
+| Panel / card | `#5a5a5a` | `#333333` (`--card-bg`) |
+| Borders | `#444444` | `#444444` (unchanged) |
+| Title gradients | `#6d6d6d → #494949` | `#555555 → #333333` |
+| Inset / track | `#2a2a2a` | `#242424` (torn header bar) |
+| Accent (`--accent-orange`, primary buttons, borders) | `#cc0000` red | `#82c91e` (torn `--default-green-color`) |
+| Status / health green | `#4caf50` | `#82c91e` (torn `--user-status-green-color`) |
+
+Key rules applied:
+
+- **Semantic split.** `#cc0000` red stayed only where it means *danger*:
+  OFFENSE badge, hospital/error/warning text, verdict default, top-up cost,
+  live-BSP border. Primary buttons, launcher, panel border-tops and S-TIER
+  badges went green.
+- **The 4 warning sites** were re-pointed to `var(--accent-red)` *before* the
+  accent var flipped, so they stay red.
+- **Contrast rule:** light fills (`#82c91e`) get `color:#000`; dark fills keep
+  white. The verdict badge derives its text from the fill colour at render time.
+- **Recorded-but-rejected:** `#00ff00`, `#363f36` and `#2a2a2a` do not exist
+  anywhere in torn's CSS — `#2a2a2a` had been TWA's own invention (13 sites)
+  and was replaced with torn's verified `#242424`.
+- Retired tokens now count **0** across the file: `#4caf50`, `#2a2a2a`,
+  `#121212`, `#5a5a5a`, `#6d6d6d`, `#494949`, `rgba(76,175,80…)`,
+  `rgba(204,0,0…)`.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -294,7 +325,7 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim-live.html` | **Use this one.** Real `fetch()` pass-through to `api.torn.com`. Enter your own Limited (Level 2) key. |
 | `gym-sim.html` | Scenario A — mock API, deterministic, for verifying the render math. |
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
-| `script.js` | The patched v5.6.11 userscript under test. |
+| `script.js` | The patched v5.6.12 userscript under test. |
 
 ### How to run
 
