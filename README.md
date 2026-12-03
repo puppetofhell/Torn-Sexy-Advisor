@@ -1,16 +1,17 @@
 # Torn Sexy Advisor — Gym Panel Bug Fixes
 
 Patched copy of [`puppetofhell/Torn-Sexy-Advisor`](https://github.com/puppetofhell/Torn-Sexy-Advisor)
-**v5.6.12**, plus a self-contained test harness that proves the Gym Advisor panel can
+**v5.6.13**, plus a self-contained test harness that proves the Gym Advisor panel can
 fetch a real API key and render live data.
 
 Four real bugs were found and fixed. All four are present in upstream v5.6.6.
-Four further changes landed locally: native panel sync (v5.6.9), a full retheme
-(v5.6.9), tab removal plus a palette completion pass (v5.6.10), and the
-torn.com-verified dark theme (v5.6.12). v5.6.11 is a version bump only — it
+Five further changes landed locally: native panel sync (v5.6.9), a full retheme
+(v5.6.9), tab removal plus a palette completion pass (v5.6.10), the
+torn.com-verified dark theme (v5.6.12), and a text-density pass that cuts the
+first-read prose (v5.6.13). v5.6.11 is a version bump only — it
 exists so Tampermonkey's updater has a higher remote `@version` to detect.
 
-> Version history: upstream **v5.6.6** → GitHub **v5.6.11** → local **v5.6.12**.
+> Version history: upstream **v5.6.6** → GitHub **v5.6.11** → local **v5.6.13**.
 >
 > Two different update paths, two different messages:
 >
@@ -21,7 +22,7 @@ exists so Tampermonkey's updater has a higher remote `@version` to detect.
 >   Equal → *"You are on the latest version"*. Remote lower → *"you are on a dev
 >   copy"*. Higher → *"Update available"*.
 >
-> With local and GitHub both at v5.6.12, both correctly report no update.
+> With local and GitHub both at v5.6.13, both correctly report no update.
 
 ---
 
@@ -316,6 +317,33 @@ Key rules applied:
 
 ---
 
+## v5.6.13 — readability pass (takeaway first, prose on demand)
+
+The panel had accumulated self-explanatory text that users read once and then
+skip forever. This pass trims first-read volume without losing information.
+
+| Site | Was | Now |
+|---|---|---|
+| Header subtitle | 100-char feature list | `Ranked War Optimizer for Torn City.` |
+| War Scanner description | 2-line "what this box does" div | removed (heading + button already say it) |
+| Gym Ratio description | "Calculates exact stat targets…" div | removed |
+| Enemy Scout description | "…directly from your installed BSP userscript cache or mathematical energy model:" | `Enter an enemy Torn User ID for their Predicted Total Battle Stats (TBS).` |
+| Training Economy description | 3-stage paragraph | one-line `Stage roadmap:` chain |
+| Defend Win Rate explainer | 3–4 sentence essay always visible | verdict + numbers stay; the essay is collapsed behind a `<details>` "Why?" toggle (all 4 branches) |
+
+Rules applied:
+
+- **Delete** a description when the heading and button already imply the action.
+- **Trim to the instruction** when the user must act (enter an ID).
+- **Collapse, don't delete**, explanatory prose — one click away instead of zero.
+- Verdict lines, numbers, tables, badges and data-driven advice items are
+  untouched; only static first-read prose changed.
+
+Verified: `SYNTAX_OK` (headless Chrome `new Function()`), UTF-8 no BOM,
+LF-only, forbidden colours still 0, `#cc0000` still exactly 8 danger sites.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -325,7 +353,7 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim-live.html` | **Use this one.** Real `fetch()` pass-through to `api.torn.com`. Enter your own Limited (Level 2) key. |
 | `gym-sim.html` | Scenario A — mock API, deterministic, for verifying the render math. |
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
-| `script.js` | The patched v5.6.12 userscript under test. |
+| `script.js` | The patched v5.6.13 userscript under test. |
 
 ### How to run
 
