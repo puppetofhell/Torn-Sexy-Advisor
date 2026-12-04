@@ -1,7 +1,7 @@
 # Torn Sexy Advisor — Gym Panel Bug Fixes
 
 Patched copy of [`puppetofhell/Torn-Sexy-Advisor`](https://github.com/puppetofhell/Torn-Sexy-Advisor)
-**v5.6.16**, plus a self-contained test harness that proves the Gym Advisor panel can
+**v5.6.17**, plus a self-contained test harness that proves the Gym Advisor panel can
 fetch a real API key and render live data.
 
 Four real bugs were found and fixed. All four are present in upstream v5.6.6.
@@ -11,11 +11,12 @@ torn.com-verified dark theme (v5.6.12), a text-density pass that cuts the
 first-read prose (v5.6.13), a native Mission Shop buy advisor on the
 Missions page (v5.6.14), the post-50M gym-gain correction (v5.6.15), and a
 review-fix pass covering the firearm filter, live SE pricing, live perk
-multipliers and palette cleanups (v5.6.16).
+multipliers and palette cleanups (v5.6.16), and the scope fix that restores
+the native in-page panels (v5.6.17).
 v5.6.11 is a version bump only — it exists so Tampermonkey's updater has a
 higher remote `@version` to detect.
 
-> Version history: upstream **v5.6.6** → GitHub **v5.6.11** → local **v5.6.16**.
+> Version history: upstream **v5.6.6** → GitHub **v5.6.11** → local **v5.6.17**.
 >
 > Two different update paths, two different messages:
 >
@@ -26,7 +27,7 @@ higher remote `@version` to detect.
 >   Equal → *"You are on the latest version"*. Remote lower → *"you are on a dev
 >   copy"*. Higher → *"Update available"*.
 >
-> With local and GitHub both at v5.6.16, both correctly report no update.
+> With local and GitHub both at v5.6.17, both correctly report no update.
 
 ---
 
@@ -555,6 +556,45 @@ Gates: `SYNTAX_OK`, 437,494 bytes, UTF-8 no BOM, LF-only, forbidden colours 0.
 
 ---
 
+## v5.6.17 — scope fix: native in-page panels restored
+
+**Regression introduced by v5.6.16:** every native embed stopped injecting.
+The console showed six checks failing with
+`Embed check failed (...): ReferenceError: twaOnPage is not defined`, so
+`shop-sim.html?sid=missions` rendered no `twa-native-shop-advisor` panel even
+though the script itself initialized cleanly.
+
+**Cause.** `initAdvisorLogic()` is one giant function spanning almost the
+whole file, and JavaScript scope only flows *inward* — nested code sees the
+outside, but code declared outside cannot see into it. The helpers v5.6.16
+added (`twaOnPage()`, `isFirearmItem()`, `getEnergyDrinkMultiplier()`,
+`getSeMarketPrice()`) together with `MOD_TIER_PLANS` / `getArchetypeModPlan()`
+and the `globalItemPrices` / `globalPerksData` state were declared *inside*
+init, while the panels that call them (`checkAndInject*`, `getModSynergyData`,
+`buildStockPlan`) are declared *after* it — so every top-level call threw, and
+one failed helper took its whole panel down.
+
+**Fix.** Moved the shared helper block, that state, and the mod-tier source to
+true IIFE top level — the same move earlier passes already made for
+`normalizeTornUserPayload()`, `getDataAgeHtml()` and `runEmbedChecks()`. Inner
+callers are unaffected (nested scopes see the outer names), function
+declarations hoist, and the `let` state initializes while the IIFE evaluates,
+long before `ensureUI()` runs at the bottom of the file.
+
+**Verified** with headless Chrome (`--enable-logging=stderr`):
+
+| Harness | Result |
+|---|---|
+| `shop-sim.html?sid=missions` | `twa-native-shop-advisor` present |
+| `gym-sim.html` | `twa-native-gym-advisor` present |
+| `gym-sim-real.html` | `twa-native-gym-advisor` present |
+
+Zero `ReferenceError` and zero `Embed check failed` lines in all three.
+
+Gates: `SYNTAX_OK`, 438,858 bytes, UTF-8 no BOM, LF-only, forbidden colours 0.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -565,7 +605,7 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim.html` | Scenario A — mock API, deterministic, for verifying the render math. |
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
 | `shop-sim.html` | Mission Shop buy advisor on a replica of Torn's Missions DOM. Stubs `fetch` (inventory / owned mods / mod catalogue) so every BUY / MAYBE / SKIP branch renders offline. **Needs `?sid=missions` in the URL** — the panel gates on it, so open `shop-sim.html?sid=missions`. |
-| `script.js` | The patched v5.6.16 userscript under test. |
+| `script.js` | The patched v5.6.17 userscript under test. |
 
 ### How to run
 
