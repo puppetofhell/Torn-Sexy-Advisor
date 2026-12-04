@@ -1,19 +1,21 @@
 # Torn Sexy Advisor — Gym Panel Bug Fixes
 
 Patched copy of [`puppetofhell/Torn-Sexy-Advisor`](https://github.com/puppetofhell/Torn-Sexy-Advisor)
-**v5.6.15**, plus a self-contained test harness that proves the Gym Advisor panel can
+**v5.6.16**, plus a self-contained test harness that proves the Gym Advisor panel can
 fetch a real API key and render live data.
 
 Four real bugs were found and fixed. All four are present in upstream v5.6.6.
-Seven further changes landed locally: native panel sync (v5.6.9), a full retheme
+Eight further changes landed locally: native panel sync (v5.6.9), a full retheme
 (v5.6.9), tab removal plus a palette completion pass (v5.6.10), the
 torn.com-verified dark theme (v5.6.12), a text-density pass that cuts the
 first-read prose (v5.6.13), a native Mission Shop buy advisor on the
-Missions page (v5.6.14), and the post-50M gym-gain correction (v5.6.15).
+Missions page (v5.6.14), the post-50M gym-gain correction (v5.6.15), and a
+review-fix pass covering the firearm filter, live SE pricing, live perk
+multipliers and palette cleanups (v5.6.16).
 v5.6.11 is a version bump only — it exists so Tampermonkey's updater has a
 higher remote `@version` to detect.
 
-> Version history: upstream **v5.6.6** → GitHub **v5.6.11** → local **v5.6.15**.
+> Version history: upstream **v5.6.6** → GitHub **v5.6.11** → local **v5.6.16**.
 >
 > Two different update paths, two different messages:
 >
@@ -24,7 +26,7 @@ higher remote `@version` to detect.
 >   Equal → *"You are on the latest version"*. Remote lower → *"you are on a dev
 >   copy"*. Higher → *"Update available"*.
 >
-> With local and GitHub both at v5.6.15, both correctly report no update.
+> With local and GitHub both at v5.6.16, both correctly report no update.
 
 ---
 
@@ -486,6 +488,73 @@ Gates: `SYNTAX_OK`, 432,004 bytes, UTF-8 no BOM, LF-only, forbidden colours 0.
 
 ---
 
+## v5.6.16 — review-fix pass (firearm filter, live SE pricing, live perks)
+
+A full read-through review of v5.6.15 found no blockers — everything below is
+correctness, robustness and palette polish from the agreed fix list.
+
+### Correctness
+
+- **The firearm filter never matched melee.** The ammo advisors gated on
+  `sub_type !== 'Melee'`, but Torn's weapon sub_types are
+  `Clubbing / Piercing / Slashing / Mechanical` (+ `Temporary`) — there is no
+  literal `Melee`. Every melee weapon was counted as a firearm, producing
+  false "no special ammo loaded" warnings and nonsense ammo advice for melee
+  builds. New shared `isFirearmItem()` excludes the four real melee classes.
+  It is a strict subset of the old predicate, so no firearm can be newly
+  excluded.
+- **Voracity is no longer assumed.** Booster ROI and the MCS energy valuation
+  hardcoded `×1.5` for the +50% energy-drink perk. `getEnergyDrinkMultiplier()`
+  now reads the player's live `perks` buckets (Voracity / Excursion / energy
+  drink `%`) and defaults to 1.0 — players without the perk get honest $/E
+  instead of inflated ones, and the footnote reports the multiplier actually
+  used.
+- **Gym-modifier perk parsing broadened.** Accepts "bonus" / "increase" /
+  "boost" phrasings (not just the literal "gain"), still skips gym
+  *experience*, and prefers the percentage governed by "by" when a string
+  carries more than one.
+- **SE prices are live.** "~$460M" and "$30.67 / stat" hardcoded in the
+  Recommended Next Buy card and the 1.5B diagnosis/ROI table now read the
+  live market price via `getSeMarketPrice()` (Boxing Gloves 330 / Dumbbells
+  331 / Skateboard 329 / Parachute 106, fallback $450M).
+- **API key URL-encoded** in every v1/v2/market/stock/points URL — a key with
+  special characters can no longer truncate a selection or leak into the
+  query structure.
+
+### Robustness
+
+- **`twaFetch` gained the page-fetch fallback** the gym panel already had:
+  bridge absent / erroring / timing out (8s watchdog) recovers through a
+  page-side `fetch` (api.torn.com sends permissive CORS), so one wedged GM
+  bridge can no longer fail every panel at once.
+- **Route gates tightened** behind a shared segment-aware `twaOnPage()`
+  helper: `includes('stock')` no longer fires on unrelated query strings, and
+  the stock gate matches `page.php?sid=stocks`, `stockexchange.php` and the
+  legacy `stockmarket.php`.
+- **Null guard** added to the one unguarded `twaEl('goalSelector').value` call
+  site (matches the `?.` style used everywhere else).
+- **Mod-tier data unified.** `renderWeaponModAdvice` and `getModSynergyData`
+  carried two drifting copies of the same tier lists (different wording, and
+  only the former had a B-Tier). Both now read one `MOD_TIER_PLANS` source —
+  `.desc` long copy for the dashboard, `.note` short copy for the embed — and
+  the shop verdict honours B-tier and `matchNames` too.
+
+### Palette / dead code / stale content
+
+- S-tier mod badge: red text on translucent green → green `#82c91e` on
+  translucent green (light-fill/black-text, dark-fill/light-text rule).
+- Goal status badges: off-palette `#44ff77` / `#ffaa00` family → palette
+  `#82c91e` / `#ff5252` on translucent fills with `#444444` borders.
+- Removed dead code: `requestBspDirect`, `seCostPoint`, five never-read API
+  globals (and their `cooldowns,refills,travel,workstats,properties`
+  selections from the v1 URL), and the dead `buildType` variable.
+- Stale header comments corrected: "8-Tab Navigation System" / "TAB 8:
+  MISSIONS" → 6 tabs.
+
+Gates: `SYNTAX_OK`, 437,494 bytes, UTF-8 no BOM, LF-only, forbidden colours 0.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -496,7 +565,7 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim.html` | Scenario A — mock API, deterministic, for verifying the render math. |
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
 | `shop-sim.html` | Mission Shop buy advisor on a replica of Torn's Missions DOM. Stubs `fetch` (inventory / owned mods / mod catalogue) so every BUY / MAYBE / SKIP branch renders offline. **Needs `?sid=missions` in the URL** — the panel gates on it, so open `shop-sim.html?sid=missions`. |
-| `script.js` | The patched v5.6.15 userscript under test. |
+| `script.js` | The patched v5.6.16 userscript under test. |
 
 ### How to run
 

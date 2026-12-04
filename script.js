@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.15
+// @version      5.6.16
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.15';
+    const TWA_VERSION = '5.6.16';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -151,40 +151,79 @@
 
     const TWA_EMBEDDED_CSS = "#twa-modal-overlay {\n            --bg-dark: #191919;\n            --card-bg: #333333;\n            --border-color: #444444;\n            --accent-orange: #82c91e;\n            --accent-green: #82c91e;\n            --accent-red: #f44336;\n            --accent-blue: #2196f3;\n            --accent-purple: #9c27b0;\n            --text-main: #f2f2f2;\n            --text-muted: #d5d5d5;\n        }\r\n#twa-modal-overlay { font-family: Verdana, Arial, Helvetica, sans-serif; color: var(--text-main); }\r\n#twa-modal-overlay #twa-app {\n            width: 100%;\n            display: flex;\n            justify-content: center;\n        }\r\n#twa-modal-overlay .container {\n            width: 100%;\n            max-width: 950px;\n        }\r\n#twa-modal-overlay .header {\n            text-align: center;\n            margin-bottom: 25px;\n        }\r\n#twa-modal-overlay .header h1 {\n            color:#ff5252;\n            margin: 0 0 8px 0;\n            font-size: 26px;\n        }\r\n#twa-modal-overlay .header p {\n            color: var(--text-muted);\n            margin: 0;\n            font-size: 14px;\n        }\r\n#twa-modal-overlay .api-card {\n            background: var(--card-bg);\n            border: 1px solid var(--border-color);\n            border-radius:0;\n            padding: 20px;\n            margin-bottom: 25px;\n            box-shadow: 0 4px 15px rgba(0,0,0,0.4);\n            display: flex;\n            gap: 10px;\n            flex-wrap: wrap;\n        }\r\n#twa-modal-overlay .api-input {\n            flex-grow: 1;\n            background: #242424;\n            border: 1px solid #6a6a6a;\n            color: #fff;\n            padding: 12px 16px;\n            border-radius:0;\n            font-size: 14px;\n            letter-spacing: 1px;\n            outline: none;\n        }\r\n#twa-modal-overlay .api-input:focus {\n            border-color:#ff5252;\n        }\r\n#twa-modal-overlay .btn-analyze {\n            background: var(--accent-orange);\n            color: #000;\n            border: none;\n            padding: 12px 24px;\n            font-weight: bold;\n            font-size: 14px;\n            border-radius:0;\n            cursor: pointer;\n            transition: 0.2s;\n        }\r\n#twa-modal-overlay .btn-analyze:hover {\n            opacity: 0.9;\n            transform: translateY(-1px);\n        }\r\n#twa-modal-overlay #twa-results {\n            display: none;\n        }\r\n#twa-modal-overlay .grid {\n            display: grid;\n            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));\n            gap: 15px;\n            margin-bottom: 20px;\n        }\r\n#twa-modal-overlay .card {\n            background: var(--card-bg);\n            border: 1px solid var(--border-color);\n            border-radius:0;\n            padding: 18px;\n            box-shadow: 0 4px 12px rgba(0,0,0,0.3);\n        }\r\n#twa-modal-overlay .card-title {\n            font-size: 13px;\n            text-transform: uppercase;\n            letter-spacing: 0.5px;\n            color: var(--text-muted);\n            margin-bottom: 10px;\n            display: flex;\n            justify-content: space-between;\n        }\r\n#twa-modal-overlay .card-value {\n            font-size: 22px;\n            font-weight: bold;\n            margin-bottom: 5px;\n        }\r\n#twa-modal-overlay .badge {\n            display: inline-block;\n            padding: 4px 10px;\n            border-radius:0;\n            font-size: 12px;\n            font-weight: bold;\n            text-transform: uppercase;\n        }\r\n#twa-modal-overlay .badge-rogue { background: #9c27b0; color: #fff; }\r\n#twa-modal-overlay .badge-tank { background: #2196f3; color: #fff; }\r\n#twa-modal-overlay .badge-balanced { background: #82c91e; color: #000; }\r\n#twa-modal-overlay .badge-glass { background: #f44336; color: #fff; }\r\n#twa-modal-overlay .stat-bar-container {\n            margin: 10px 0;\n        }\r\n#twa-modal-overlay .stat-label {\n            display: flex;\n            justify-content: space-between;\n            font-size: 12px;\n            margin-bottom: 4px;\n        }\r\n#twa-modal-overlay .stat-progress {\n            height: 8px;\n            background: #242424;\n            border-radius:0;\n            overflow: hidden;\n        }\r\n#twa-modal-overlay .stat-fill {\n            height: 100%;\n            border-radius:0;\n        }\r\n#twa-modal-overlay .fill-str { background: #f44336; }\r\n#twa-modal-overlay .fill-def { background: #2196f3; }\r\n#twa-modal-overlay .fill-spd { background: #ff9800; }\r\n#twa-modal-overlay .fill-dex { background: #9c27b0; }\r\n#twa-modal-overlay .ratio-box {\n            background: #383838;\n            border: 1px solid #444444;\n            border-radius:0;\n            padding: 14px;\n            margin-top: 15px;\n            font-size: 13px;\n        }\r\n#twa-modal-overlay .ratio-pill {\n            display: inline-block;\n            background: #242424;\n            padding: 4px 10px;\n            border-radius:0;\n            font-family: monospace;\n            font-weight: bold;\n            color:#ff5252;\n            margin: 3px 0;\n        }\r\n#twa-modal-overlay .goal-selector-card {\n            background: #383838;\n            border: 1px solid var(--border-color);\n            border-radius:0;\n            padding: 18px;\n            margin-bottom: 20px;\n        }\r\n#twa-modal-overlay .goal-selector-card select {\n            width: 100%;\n            padding: 11px 14px;\n            background: #242424;\n            color: #fff;\n            border: 1px solid #444;\n            border-radius:0;\n            font-size: 14px;\n            outline: none;\n            margin-top: 8px;\n            cursor: pointer;\n        }\r\n#twa-modal-overlay .goal-selector-card select:focus {\n            border-color:#ff5252;\n        }\r\n#twa-modal-overlay .advice-box {\n            background: var(--card-bg);\n            border: 1px solid var(--border-color);\n            border-radius:0;\n            padding: 20px;\n            margin-bottom: 20px;\n        }\r\n#twa-modal-overlay .advice-box h3 {\n            margin-top: 0;\n            color:#ff5252;\n            font-size: 16px;\n            display: flex;\n            align-items: center;\n            gap: 8px;\n        }\r\n#twa-modal-overlay .advice-item {\n            margin-bottom: 12px;\n            padding-left: 15px;\n            border-left: 3px solid var(--accent-orange);\n            font-size: 13px;\n            line-height: 1.5;\n        }\r\n#twa-modal-overlay .advice-item.warning {\n            border-left-color: var(--accent-red);\n        }\r\n#twa-modal-overlay .advice-item.success {\n            border-left-color: var(--accent-green);\n        }\r\n#twa-modal-overlay .advice-item strong {\n            color: #fff;\n        }\r\n#twa-modal-overlay .defend-explainer {\n            background: #242424;\n            padding: 14px;\n            border-radius:0;\n            font-size: 12px;\n            color: #d5d5d5;\n            line-height: 1.6;\n            margin-top: 10px;\n            border: 1px dashed #444444;\n        }\r\n#twa-modal-overlay .gear-grid {\n            display: grid;\n            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));\n            gap: 10px;\n            margin-top: 10px;\n        }\r\n#twa-modal-overlay .gear-item {\n            background: #383838;\n            border: 1px solid #444444;\n            border-radius:0;\n            padding: 10px 12px;\n            font-size: 12px;\n        }\r\n#twa-modal-overlay .gear-item.rarity-yellow { border-left: 3px solid #fdd835; }\r\n#twa-modal-overlay .gear-item.rarity-orange { border-left: 3px solid #fb8c00; }\r\n#twa-modal-overlay .gear-item.rarity-red { border-left: 3px solid #e53935; }\r\n#twa-modal-overlay .gear-name {\n            font-weight: bold;\n            color: #fff;\n            font-size: 13px;\n            margin-bottom: 3px;\n        }\r\n#twa-modal-overlay .gear-meta {\n            color: var(--text-muted);\n            font-size: 11px;\n            line-height: 1.4;\n        }\r\n#twa-modal-overlay .gear-bonus {\n            color:#ff5252;\n            font-weight: 500;\n            margin-top: 3px;\n            font-size: 11px;\n        }\r\n#twa-modal-overlay .alert-banner {\n            padding: 10px 14px;\n            border-radius:0;\n            font-size: 12px;\n            margin-bottom: 15px;\n            display: flex;\n            align-items: center;\n            gap: 10px;\n        }\r\n#twa-modal-overlay .alert-warning {\n            background: rgba(244, 67, 54, 0.15);\n            border: 1px solid var(--accent-red);\n            color: #ff8a80;\n        }\r\n#twa-modal-overlay .alert-info {\n            background: rgba(33, 150, 243, 0.15);\n            border: 1px solid var(--accent-blue);\n            color: #90caf9;\n        }\r\n#twa-modal-overlay .loading-spinner {\n            text-align: center;\n            padding: 40px;\n            font-size: 16px;\n            color: var(--text-muted);\n            display: none;\n        }\r\n#twa-modal-overlay .tab-bar {\n            display: flex;\n            gap: 8px;\n            margin: 20px 0 16px 0;\n            border-bottom: 2px solid #444444;\n            padding-bottom: 2px;\n            overflow-x: auto;\n        }\r\n#twa-modal-overlay .tab-btn {\n            background: #383838;\n            border: 1px solid #444444;\n            border-bottom: none;\n            color: #aaa;\n            padding: 10px 12px;\n            font-size: 13px;\n            font-weight: bold;\n            border-radius:0;\n            cursor: pointer;\n            transition: all 0.2s ease;\n            white-space: nowrap;\n            display: flex;\n            align-items: center;\n            gap: 6px;\n        }\r\n#twa-modal-overlay .tab-btn:hover {\n            color: #fff;\n            background: #242424;\n        }\r\n#twa-modal-overlay .tab-btn.active {\n            background: var(--card-bg);\n            color:#ff5252;\n            border-color:#ff5252;\n            border-bottom: 2px solid var(--card-bg);\n            margin-bottom: -2px;\n        }\r\n#twa-modal-overlay .tab-content {\n            display: none;\n        }\r\n#twa-modal-overlay .tab-content.active {\n            display: block;\n        }\r\n#twa-modal-overlay .data-grid {\n            display: grid;\n            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));\n            gap: 10px;\n            margin-bottom: 14px;\n        }\r\n#twa-modal-overlay .data-cell {\n            background: #383838;\n            padding: 12px;\n            border-radius:0;\n            border: 1px solid #444444;\n        }\r\n#twa-modal-overlay .data-cell .label {\n            font-size: 11px;\n            color: #d5d5d5;\n            text-transform: uppercase;\n            letter-spacing: 0.5px;\n            margin-bottom: 4px;\n        }\r\n#twa-modal-overlay .data-cell .value {\n            font-size: 17px;\n            font-weight: bold;\n            color: #fff;\n        }\r\n#twa-modal-overlay .bar-track {\n            height: 12px;\n            background: #242424;\n            border-radius:0;\n            overflow: hidden;\n            margin-top: 5px;\n        }\r\n#twa-modal-overlay .bar-fill {\n            height: 100%;\n            border-radius:0;\n            transition: width 0.3s ease;\n        }\r\n#twa-modal-overlay .bar-fill.energy { background: #82c91e; }\r\n#twa-modal-overlay .bar-fill.nerve { background: #ff9800; }\r\n#twa-modal-overlay .bar-fill.happy { background: #e91e63; }\r\n#twa-modal-overlay .bar-fill.life { background: #f44336; }\r\n#twa-modal-overlay .bar-fill.chain { background: #9c27b0; }\r\n#twa-modal-overlay .kv-list {\n            display: grid;\n            grid-template-columns: 1fr 1fr;\n            gap: 6px 18px;\n            font-size: 13px;\n        }\r\n#twa-modal-overlay .kv-list .kv {\n            display: flex;\n            justify-content: space-between;\n            padding: 4px 0;\n            border-bottom: 1px solid #444444;\n        }\r\n#twa-modal-overlay .kv-list .kv span:first-child { color: #d5d5d5; }\r\n#twa-modal-overlay .kv-list .kv span:last-child { color: #fff; font-weight: bold; }\r\n#twa-modal-overlay .mission-item {\n            background: #383838;\n            border: 1px solid #444444;\n            border-radius:0;\n            padding: 10px 12px;\n            margin-bottom: 8px;\n            font-size: 13px;\n        }\r\n#twa-modal-overlay .mission-item .m-title {\n            font-weight: bold;\n            color: #fff;\n            margin-bottom: 3px;\n        }\r\n#twa-modal-overlay .mission-item .m-status {\n            font-size: 11px;\n            color: #d5d5d5;\n        }\r\n@media (max-width: 640px) {\r\n    #twa-modal-overlay .container { max-width: 100%; }\r\n    #twa-modal-overlay .tab-btn { padding: 8px 12px; font-size: 12px; }\r\n    #twa-modal-overlay .grid { grid-template-columns: 1fr 1fr; }\r\n    #twa-modal-overlay .kv-list { grid-template-columns: 1fr; }\r\n    #twa-modal-overlay .advice-box { padding: 14px; }\r\n}\r\n";
 
-    const TWA_EMBEDDED_HTML = "\u003cdiv id=\"twa-app\"\u003e\r\n\u003cdiv class=\"container\"\u003e\n    \u003cdiv class=\"header\"\u003e\n        \u003ch1\u003e⚔️ Torn War Readiness \u0026 Combat Advisor\u003c/h1\u003e\n        \u003cp\u003eRanked War Optimizer for Torn City.\u003c/p\u003e\n    \u003c/div\u003e\n\n    \u003cdiv class=\"api-card\"\u003e\n        \u003cinput type=\"password\" id=\"twa-apiKeyInput\" class=\"api-input\" placeholder=\"Paste 16-character Torn API Key...\" autocomplete=\"off\"\u003e\n        \u003cbutton id=\"twa-analyzeBtn\" class=\"btn-analyze\"\u003eAnalyze Combat Profile\u003c/button\u003e\n        \u003cbutton id=\"twa-clearKeyBtn\" class=\"btn-analyze\" style=\"background:#6a6a6a; color:#fff;\"\u003eClear Key\u003c/button\u003e\n    \u003c/div\u003e\n\n    \u003cdiv id=\"twa-loading\" class=\"loading-spinner\"\u003eAuditing war stats, API v2 equipment, special ammo, merits, and last 100 attacks...\u003c/div\u003e\n\n    \u003cdiv id=\"twa-results\"\u003e\n        \u003c!-- Profile Overview Action Bar --\u003e\n        \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:12px; flex-wrap:wrap;\"\u003e\n            \u003c!-- Quick Next Buy Recommendation Card --\u003e\n            \u003cdiv id=\"twa-quickNextBuyCard\" style=\"flex:1; min-width:280px; background:#383838; border:1px solid #444444; border-radius:0; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow: 0 2px 8px rgba(0,0,0,0.3);\"\u003e\n                \u003cdiv style=\"display:flex; align-items:center; gap:10px;\"\u003e\n                    \u003cdiv style=\"font-size:22px;\" id=\"twa-nextBuyIcon\"\u003e🛒\u003c/div\u003e\n                    \u003cdiv\u003e\n                        \u003cdiv style=\"font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:#d5d5d5;\"\u003eRecommended Next Buy\u003c/div\u003e\n                        \u003cdiv id=\"twa-nextBuyTitle\" style=\"font-size:13px; font-weight:bold; color:#fff;\"\u003eAnalyzing profile...\u003c/div\u003e\n                    \u003c/div\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-nextBuyTag\" style=\"background:var(--accent-orange); color:#000; font-size:11px; font-weight:bold; padding:4px 10px; border-radius:0; white-space:nowrap;\"\u003e\n                    Value: Evaluating\n                \u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Discord War Card Copy Button --\u003e\n            \u003cbutton id=\"twa-copyDiscordBtn\" style=\"background:#5865F2; color:#fff; border:none; padding:11px 18px; border-radius:0; font-weight:bold; cursor:pointer; font-size:13px; height:100%; white-space:nowrap; display:flex; align-items:center; gap:6px;\"\u003e\n                📋 Copy War Card for Discord\n            \u003c/button\u003e\n        \u003c/div\u003e\n        \u003cdiv class=\"grid\"\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eCombat Identity\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-playerName\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-archetypeBadge\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eTotal Battle Stats\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-totalStatsDisplay\" style=\"color:#ff5252;\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-seThreshold\" style=\"font-size: 12px; color: var(--text-muted);\"\u003eSE Threshold: Calculating...\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eCareer Defend Rate\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-defendRateDisplay\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-defendStatus\" style=\"font-size: 12px;\"\u003eEvaluating...\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eRecent 100 War Hits\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-recentWarRateDisplay\" style=\"color: var(--accent-blue);\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-recentWarStatus\" style=\"font-size: 12px;\"\u003eAnalyzing attacks...\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- Career Defend Explainer Box --\u003e\n        \u003cdiv class=\"card\" style=\"margin-bottom: 20px;\"\u003e\n            \u003cdiv class=\"card-title\"\u003eDefend Win Rate Breakdown \u0026 Explanation\u003c/div\u003e\n            \u003cdiv class=\"defend-explainer\" id=\"twa-defendExplainerText\"\u003e\n                Loading career defend analysis...\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- Stat Distribution \u0026 Current Ratio Card --\u003e\n        \u003cdiv class=\"card\" style=\"margin-bottom: 20px;\"\u003e\n            \u003cdiv class=\"card-title\"\u003eCurrent Battle Stats \u0026 Ratio Breakdown\u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eStrength\u003c/span\u003e\u003cb id=\"twa-strVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-strBar\" class=\"stat-fill fill-str\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eDefense\u003c/span\u003e\u003cb id=\"twa-defVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-defBar\" class=\"stat-fill fill-def\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eSpeed\u003c/span\u003e\u003cb id=\"twa-spdVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-spdBar\" class=\"stat-fill fill-spd\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eDexterity\u003c/span\u003e\u003cb id=\"twa-dexVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-dexBar\" class=\"stat-fill fill-dex\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003cdiv class=\"ratio-box\" id=\"twa-currentRatioBox\"\u003e\n                Loading ratio analysis...\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- 8-Tab Navigation System for Clean Readability --\u003e\n        \u003cdiv class=\"tab-bar\"\u003e\n            \u003cbutton class=\"tab-btn active\" id=\"twa-tabBtn-war\"\u003e⚔️ War \u0026 Targets\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-gym\"\u003e🏋️ Gym \u0026 Build (GymIQ)\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-gear\"\u003e🎒 Gear \u0026 Loadout\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-merits\"\u003e🎖️ Merits \u0026 Discipline\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-economy\"\u003e💰 Economy \u0026 Networth\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-missions\"\u003e🎯 Missions\u003c/button\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 1: WAR \u0026 TARGETS ==================== --\u003e\n        \u003cdiv id=\"twa-tab-war\" class=\"tab-content active\"\u003e\n            \u003c!-- Active War Targets \u0026 Doable FF Roster Scanner --\u003e\n            \u003cdiv class=\"advice-box\" style=\"border-color:#ff5252; background: #242424;\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;\"\u003e\n                    \u003cdiv\u003e\n                        \u003ch3 style=\"margin:0; color:#ff5252;\"\u003e⚔️ Active Ranked War Target Scanner (Best Fair Fight \u0026 Respect Farm)\u003c/h3\u003e\n                        \n                    \u003c/div\u003e\n                    \u003cbutton id=\"twa-scanWarBtn\" class=\"btn-analyze\" style=\"background:var(--accent-orange); color:#000; font-weight:bold; padding:8px 18px; border-radius:0; cursor:pointer;\"\u003e\n                        🔄 Scan War Targets\n                    \u003c/button\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-warScanStatus\" style=\"margin-top:12px; font-size:12px; color:#ccc;\"\u003e\n                    Click \u003cstrong\u003e\"Scan War Targets\"\u003c/strong\u003e to detect your active war and rank enemy faction members by farmability.\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-warRosterContainer\" style=\"margin-top:12px; overflow-x:auto;\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Enemy Target Spy / Quick Compare --\u003e\n            \u003cdiv class=\"advice-box\" style=\"border-color: var(--accent-blue);\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\"\u003e\n                    \u003ch3 style=\"margin:0;\"\u003e🎯 Enemy Target Scout (BSP Stat Predictor Engine)\u003c/h3\u003e\n                    \u003cdiv style=\"display:flex; gap:6px;\"\u003e\n                        \u003cspan id=\"twa-bspBridgeBadge\" class=\"badge\" style=\"background:#3a3a3a; color:#aaa; border:1px solid #444; font-size:10px;\"\u003eChecking BSP Bridge...\u003c/span\u003e\n                        \u003cspan class=\"badge\" style=\"background:var(--accent-orange); color:#000; font-size:10px;\"\u003eTDup Machine Model\u003c/span\u003e\n                    \u003c/div\u003e\n                \u003c/div\u003e\n                \u003cp style=\"font-size:12px; color:#aaa; margin:6px 0 12px 0;\"\u003eEnter an enemy Torn User ID for their \u003cstrong\u003ePredicted Total Battle Stats (TBS)\u003c/strong\u003e.\u003c/p\u003e\n                \u003cdiv style=\"display:flex; gap:10px; margin-bottom:8px;\"\u003e\n                    \u003cinput type=\"text\" id=\"twa-enemyIdInput\" class=\"api-input\" placeholder=\"Enemy Torn ID (e.g. 2899019)\" style=\"padding:10px 14px; flex:1;\"\u003e\n                    \u003cbutton id=\"twa-scoutBtn\" class=\"btn-analyze\" style=\"background:var(--accent-blue); color:#fff; padding:10px 20px;\"\u003eScout \u0026 Predict Stats\u003c/button\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-bspBridgeStatus\" style=\"font-size:11px; color:#888; margin-bottom:8px;\"\u003e\u003c/div\u003e\n                \u003cdiv id=\"twa-enemyScoutResult\" style=\"font-size:13px; color:#ddd;\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 2: GYM \u0026 BUILD (GYMIQ) ==================== --\u003e\n        \u003cdiv id=\"twa-tab-gym\" class=\"tab-content\"\u003e\n            \u003c!-- Target Goal Selector with GymIQ Standards --\u003e\n            \u003cdiv class=\"goal-selector-card\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\"\u003e\n                    \u003cdiv style=\"font-weight: bold; font-size: 14px; color:#ff5252;\"\u003e🎯 Select Your Combat \u0026 Gym Target Ratio:\u003c/div\u003e\n                    \u003cspan class=\"badge\" style=\"background:#82c91e; color:#000; font-size:10px;\"\u003e⚡ Powered by GymIQ Standards\u003c/span\u003e\n                \u003c/div\u003e\n                \n                \u003cselect id=\"twa-goalSelector\"\u003e\n                    \u003coptgroup label=\"⚖️ Baldr\u0027s Specialist Ratios (100 Primary : 80 Secondary : 72 : 72)\"\u003e\n                        \u003coption value=\"baldr_dex\"\u003e💨 Baldr\u0027s Dex Whore (100 Dex : 80 Def : 72 Str : 72 Spd — The Elites + Balboa\u0027s)\u003c/option\u003e\n                        \u003coption value=\"baldr_def\"\u003e🛡️ Baldr\u0027s Defense Tank (100 Def : 80 Dex : 72 Str : 72 Spd — Isoyama + Balboa\u0027s)\u003c/option\u003e\n                        \u003coption value=\"baldr_str\"\u003e🏋️ Baldr\u0027s Strength Whore (100 Str : 80 Spd : 72 Def : 72 Dex — Gym 3000 + Frontline)\u003c/option\u003e\n                        \u003coption value=\"baldr_spd\"\u003e⚡ Baldr\u0027s Speed Whore (100 Spd : 80 Str : 72 Def : 72 Dex — Total Rebound + Frontline)\u003c/option\u003e\n                        \u003coption value=\"baldr_ratio\"\u003e⚖️ Baldr\u0027s Auto-Balanced (Auto-Pick Top 2 Stats as Primary \u0026 Secondary)\u003c/option\u003e\n                        \u003coption value=\"pure_balanced\"\u003e🛡️ Pure Balanced Titan (1 : 1 : 1 : 1 — Equal 25% All Stats)\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                    \u003coptgroup label=\"🥊 GymIQ Heavy Specialist (100 : 70 : 70 : 70)\"\u003e\n                        \u003coption value=\"gymi_heavy_specialist\"\u003e🥊 GymIQ Heavy Specialist (100 Primary : 70 : 70 : 70 Balanced Others)\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                    \u003coptgroup label=\"🔥 Hank\u0027s Extreme Specialist Ratios (100 : 80 : 80 : 28 Max Dump)\"\u003e\n                        \u003coption value=\"hank_dex\"\u003e💨 Hank\u0027s Dex Whore (100 Dex : 80 Spd : 80 Str : 28 Def Dump)\u003c/option\u003e\n                        \u003coption value=\"hank_def\"\u003e🛡️ Hank\u0027s Defense Tank (100 Def : 80 Str : 80 Spd : 28 Dex Dump)\u003c/option\u003e\n                        \u003coption value=\"hank_str\"\u003e🏋️ Hank\u0027s Strength Whore (100 Str : 80 Def : 80 Dex : 28 Spd Dump)\u003c/option\u003e\n                        \u003coption value=\"hank_spd\"\u003e⚡ Hank\u0027s Speed Demon (100 Spd : 80 Def : 80 Dex : 28 Str Dump)\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                    \u003coptgroup label=\"🚀 GymIQ Late-Game Scaling\"\u003e\n                        \u003coption value=\"se_rush\"\u003e🚀 Stat Enhancer (SE) Rush: Fast-Track 1.5B in Highest Stat\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                \u003c/select\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Target Goal Strategy Roadmap --\u003e\n            \u003cdiv class=\"advice-box\" id=\"twa-goalRoadmapBox\" style=\"border: 2px solid var(--accent-orange);\"\u003e\n                \u003ch3 id=\"twa-goalTitle\"\u003e🎯 Calculated Gym Ratio \u0026 Roadmap\u003c/h3\u003e\n                \u003cdiv id=\"twa-gymUnlockBanner\"\u003e\u003c/div\u003e\n                \u003cdiv id=\"twa-goalAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Training Progression Economy: Happy Jumps vs Energy Cans vs Stat Enhancers (SE) --\u003e\n            \u003cdiv class=\"advice-box\" style=\"border: 2px solid var(--accent-orange); background: #242424;\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\"\u003e\n                    \u003ch3 style=\"margin:0; color:#ff5252;\"\u003e⚡ Training Progression Economy: Happy Jumps, Energy Cans \u0026 Stat Enhancers\u003c/h3\u003e\n                    \u003cspan class=\"badge\" style=\"background:#82c91e; color:#000;\"\u003eFull Lifetime ROI Engine\u003c/span\u003e\n                \u003c/div\u003e\n                \u003cp style=\"font-size:12px; color:var(--text-muted); margin:8px 0 14px 0;\"\u003eStage roadmap: \u003cstrong\u003eHappy Jumps (&lt;400k-800k)\u003c/strong\u003e &rarr; \u003cstrong\u003e3x Xanax + Energy Cans (to 1.5B)\u003c/strong\u003e &rarr; \u003cstrong\u003eStat Enhancers (1.5B+)\u003c/strong\u003e.\u003c/p\u003e\n                \u003cdiv id=\"twa-boosterRoiContainer\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 3: GEAR \u0026 LOADOUT ==================== --\u003e\n        \u003cdiv id=\"twa-tab-gear\" class=\"tab-content\"\u003e\n            \u003c!-- Equipped Gear \u0026 Ammo Audit Card --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎒 Equipped Arsenal \u0026 Special Ammo (Live from API v2)\u003c/h3\u003e\n                \u003cdiv id=\"twa-ammoAlertContainer\"\u003e\u003c/div\u003e\n                \u003cdiv id=\"twa-equippedGearGrid\" class=\"gear-grid\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Weapons Advice --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎯 Weapon Mastery \u0026 Loadout Audit\u003c/h3\u003e\n                \u003cdiv id=\"twa-weaponAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Dynamic Weapon Mods Recommendation Engine --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;\"\u003e\n                    \u003ch3 style=\"margin:0;\"\u003e🔧 Weapon Mods Optimization \u0026 Playstyle Recommendations\u003c/h3\u003e\n                    \u003cspan class=\"badge\" style=\"background:var(--accent-orange); color:#000; font-size:11px; padding:4px 10px;\"\u003eDynamic Build Synergy\u003c/span\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-weaponModAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- General War \u0026 Defensive Advice --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🛡️ Armor \u0026 Next-Step Gear Upgrades\u003c/h3\u003e\n                \u003cdiv id=\"twa-defenseAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 4: MERITS \u0026 DISCIPLINE ==================== --\u003e\n        \u003cdiv id=\"twa-tab-merits\" class=\"tab-content\"\u003e\n            \u003c!-- Recent Attacks \u0026 Chaining Audit --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e⚔️ Recent 100 Attacks \u0026 Chaining Analysis\u003c/h3\u003e\n                \u003cdiv id=\"twa-recentAttacksAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Veteran War Prep \u0026 Discipline --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎖️ Veteran War Prep \u0026 Discipline (Revives, Xanax \u0026 Hit Types)\u003c/h3\u003e\n                \u003cdiv id=\"twa-veteranPrepAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Education \u0026 Gym Courses Checklist --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎓 Mandatory Combat \u0026 Gym Education Checklist\u003c/h3\u003e\n                \u003cdiv id=\"twa-educationAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Merits \u0026 Perk Optimization --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e✨ Merits \u0026 Combat Perks Audit\u003c/h3\u003e\n                \u003cdiv id=\"twa-meritsAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 5: ECONOMY \u0026 NETWORTH ==================== --\u003e\n        \u003cdiv id=\"twa-tab-economy\" class=\"tab-content\"\u003e\n            \u003c!-- Networth, Stocks \u0026 Inventory Valuation --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🏦 Networth, Stocks \u0026 Inventory Valuation\u003c/h3\u003e\n                \u003cdiv id=\"twa-networthBreakdown\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 8: MISSIONS ==================== --\u003e\n        \u003cdiv id=\"twa-tab-missions\" class=\"tab-content\"\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎯 Mission Tracker\u003c/h3\u003e\n                \u003cdiv id=\"twa-missionsTracker\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n    \u003c/div\u003e\n\u003c/div\u003e\r\n\u003c/div\u003e";
+    const TWA_EMBEDDED_HTML = "\u003cdiv id=\"twa-app\"\u003e\r\n\u003cdiv class=\"container\"\u003e\n    \u003cdiv class=\"header\"\u003e\n        \u003ch1\u003e⚔️ Torn War Readiness \u0026 Combat Advisor\u003c/h1\u003e\n        \u003cp\u003eRanked War Optimizer for Torn City.\u003c/p\u003e\n    \u003c/div\u003e\n\n    \u003cdiv class=\"api-card\"\u003e\n        \u003cinput type=\"password\" id=\"twa-apiKeyInput\" class=\"api-input\" placeholder=\"Paste 16-character Torn API Key...\" autocomplete=\"off\"\u003e\n        \u003cbutton id=\"twa-analyzeBtn\" class=\"btn-analyze\"\u003eAnalyze Combat Profile\u003c/button\u003e\n        \u003cbutton id=\"twa-clearKeyBtn\" class=\"btn-analyze\" style=\"background:#6a6a6a; color:#fff;\"\u003eClear Key\u003c/button\u003e\n    \u003c/div\u003e\n\n    \u003cdiv id=\"twa-loading\" class=\"loading-spinner\"\u003eAuditing war stats, API v2 equipment, special ammo, merits, and last 100 attacks...\u003c/div\u003e\n\n    \u003cdiv id=\"twa-results\"\u003e\n        \u003c!-- Profile Overview Action Bar --\u003e\n        \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; gap:12px; flex-wrap:wrap;\"\u003e\n            \u003c!-- Quick Next Buy Recommendation Card --\u003e\n            \u003cdiv id=\"twa-quickNextBuyCard\" style=\"flex:1; min-width:280px; background:#383838; border:1px solid #444444; border-radius:0; padding:10px 14px; display:flex; align-items:center; justify-content:space-between; gap:10px; box-shadow: 0 2px 8px rgba(0,0,0,0.3);\"\u003e\n                \u003cdiv style=\"display:flex; align-items:center; gap:10px;\"\u003e\n                    \u003cdiv style=\"font-size:22px;\" id=\"twa-nextBuyIcon\"\u003e🛒\u003c/div\u003e\n                    \u003cdiv\u003e\n                        \u003cdiv style=\"font-size:11px; text-transform:uppercase; letter-spacing:0.5px; color:#d5d5d5;\"\u003eRecommended Next Buy\u003c/div\u003e\n                        \u003cdiv id=\"twa-nextBuyTitle\" style=\"font-size:13px; font-weight:bold; color:#fff;\"\u003eAnalyzing profile...\u003c/div\u003e\n                    \u003c/div\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-nextBuyTag\" style=\"background:var(--accent-orange); color:#000; font-size:11px; font-weight:bold; padding:4px 10px; border-radius:0; white-space:nowrap;\"\u003e\n                    Value: Evaluating\n                \u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Discord War Card Copy Button --\u003e\n            \u003cbutton id=\"twa-copyDiscordBtn\" style=\"background:#5865F2; color:#fff; border:none; padding:11px 18px; border-radius:0; font-weight:bold; cursor:pointer; font-size:13px; height:100%; white-space:nowrap; display:flex; align-items:center; gap:6px;\"\u003e\n                📋 Copy War Card for Discord\n            \u003c/button\u003e\n        \u003c/div\u003e\n        \u003cdiv class=\"grid\"\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eCombat Identity\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-playerName\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-archetypeBadge\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eTotal Battle Stats\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-totalStatsDisplay\" style=\"color:#ff5252;\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-seThreshold\" style=\"font-size: 12px; color: var(--text-muted);\"\u003eSE Threshold: Calculating...\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eCareer Defend Rate\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-defendRateDisplay\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-defendStatus\" style=\"font-size: 12px;\"\u003eEvaluating...\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"card\"\u003e\n                \u003cdiv class=\"card-title\"\u003eRecent 100 War Hits\u003c/div\u003e\n                \u003cdiv class=\"card-value\" id=\"twa-recentWarRateDisplay\" style=\"color: var(--accent-blue);\"\u003e-\u003c/div\u003e\n                \u003cdiv id=\"twa-recentWarStatus\" style=\"font-size: 12px;\"\u003eAnalyzing attacks...\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- Career Defend Explainer Box --\u003e\n        \u003cdiv class=\"card\" style=\"margin-bottom: 20px;\"\u003e\n            \u003cdiv class=\"card-title\"\u003eDefend Win Rate Breakdown \u0026 Explanation\u003c/div\u003e\n            \u003cdiv class=\"defend-explainer\" id=\"twa-defendExplainerText\"\u003e\n                Loading career defend analysis...\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- Stat Distribution \u0026 Current Ratio Card --\u003e\n        \u003cdiv class=\"card\" style=\"margin-bottom: 20px;\"\u003e\n            \u003cdiv class=\"card-title\"\u003eCurrent Battle Stats \u0026 Ratio Breakdown\u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eStrength\u003c/span\u003e\u003cb id=\"twa-strVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-strBar\" class=\"stat-fill fill-str\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eDefense\u003c/span\u003e\u003cb id=\"twa-defVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-defBar\" class=\"stat-fill fill-def\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eSpeed\u003c/span\u003e\u003cb id=\"twa-spdVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-spdBar\" class=\"stat-fill fill-spd\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n            \u003cdiv class=\"stat-bar-container\"\u003e\n                \u003cdiv class=\"stat-label\"\u003e\u003cspan\u003eDexterity\u003c/span\u003e\u003cb id=\"twa-dexVal\"\u003e-\u003c/b\u003e\u003c/div\u003e\n                \u003cdiv class=\"stat-progress\"\u003e\u003cdiv id=\"twa-dexBar\" class=\"stat-fill fill-dex\" style=\"width: 25%\"\u003e\u003c/div\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003cdiv class=\"ratio-box\" id=\"twa-currentRatioBox\"\u003e\n                Loading ratio analysis...\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- 6-Tab Navigation System for Clean Readability --\u003e\n        \u003cdiv class=\"tab-bar\"\u003e\n            \u003cbutton class=\"tab-btn active\" id=\"twa-tabBtn-war\"\u003e⚔️ War \u0026 Targets\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-gym\"\u003e🏋️ Gym \u0026 Build (GymIQ)\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-gear\"\u003e🎒 Gear \u0026 Loadout\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-merits\"\u003e🎖️ Merits \u0026 Discipline\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-economy\"\u003e💰 Economy \u0026 Networth\u003c/button\u003e\n            \u003cbutton class=\"tab-btn\" id=\"twa-tabBtn-missions\"\u003e🎯 Missions\u003c/button\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 1: WAR \u0026 TARGETS ==================== --\u003e\n        \u003cdiv id=\"twa-tab-war\" class=\"tab-content active\"\u003e\n            \u003c!-- Active War Targets \u0026 Doable FF Roster Scanner --\u003e\n            \u003cdiv class=\"advice-box\" style=\"border-color:#ff5252; background: #242424;\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;\"\u003e\n                    \u003cdiv\u003e\n                        \u003ch3 style=\"margin:0; color:#ff5252;\"\u003e⚔️ Active Ranked War Target Scanner (Best Fair Fight \u0026 Respect Farm)\u003c/h3\u003e\n                        \n                    \u003c/div\u003e\n                    \u003cbutton id=\"twa-scanWarBtn\" class=\"btn-analyze\" style=\"background:var(--accent-orange); color:#000; font-weight:bold; padding:8px 18px; border-radius:0; cursor:pointer;\"\u003e\n                        🔄 Scan War Targets\n                    \u003c/button\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-warScanStatus\" style=\"margin-top:12px; font-size:12px; color:#ccc;\"\u003e\n                    Click \u003cstrong\u003e\"Scan War Targets\"\u003c/strong\u003e to detect your active war and rank enemy faction members by farmability.\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-warRosterContainer\" style=\"margin-top:12px; overflow-x:auto;\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Enemy Target Spy / Quick Compare --\u003e\n            \u003cdiv class=\"advice-box\" style=\"border-color: var(--accent-blue);\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\"\u003e\n                    \u003ch3 style=\"margin:0;\"\u003e🎯 Enemy Target Scout (BSP Stat Predictor Engine)\u003c/h3\u003e\n                    \u003cdiv style=\"display:flex; gap:6px;\"\u003e\n                        \u003cspan id=\"twa-bspBridgeBadge\" class=\"badge\" style=\"background:#3a3a3a; color:#aaa; border:1px solid #444; font-size:10px;\"\u003eChecking BSP Bridge...\u003c/span\u003e\n                        \u003cspan class=\"badge\" style=\"background:var(--accent-orange); color:#000; font-size:10px;\"\u003eTDup Machine Model\u003c/span\u003e\n                    \u003c/div\u003e\n                \u003c/div\u003e\n                \u003cp style=\"font-size:12px; color:#aaa; margin:6px 0 12px 0;\"\u003eEnter an enemy Torn User ID for their \u003cstrong\u003ePredicted Total Battle Stats (TBS)\u003c/strong\u003e.\u003c/p\u003e\n                \u003cdiv style=\"display:flex; gap:10px; margin-bottom:8px;\"\u003e\n                    \u003cinput type=\"text\" id=\"twa-enemyIdInput\" class=\"api-input\" placeholder=\"Enemy Torn ID (e.g. 2899019)\" style=\"padding:10px 14px; flex:1;\"\u003e\n                    \u003cbutton id=\"twa-scoutBtn\" class=\"btn-analyze\" style=\"background:var(--accent-blue); color:#fff; padding:10px 20px;\"\u003eScout \u0026 Predict Stats\u003c/button\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-bspBridgeStatus\" style=\"font-size:11px; color:#888; margin-bottom:8px;\"\u003e\u003c/div\u003e\n                \u003cdiv id=\"twa-enemyScoutResult\" style=\"font-size:13px; color:#ddd;\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 2: GYM \u0026 BUILD (GYMIQ) ==================== --\u003e\n        \u003cdiv id=\"twa-tab-gym\" class=\"tab-content\"\u003e\n            \u003c!-- Target Goal Selector with GymIQ Standards --\u003e\n            \u003cdiv class=\"goal-selector-card\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\"\u003e\n                    \u003cdiv style=\"font-weight: bold; font-size: 14px; color:#ff5252;\"\u003e🎯 Select Your Combat \u0026 Gym Target Ratio:\u003c/div\u003e\n                    \u003cspan class=\"badge\" style=\"background:#82c91e; color:#000; font-size:10px;\"\u003e⚡ Powered by GymIQ Standards\u003c/span\u003e\n                \u003c/div\u003e\n                \n                \u003cselect id=\"twa-goalSelector\"\u003e\n                    \u003coptgroup label=\"⚖️ Baldr\u0027s Specialist Ratios (100 Primary : 80 Secondary : 72 : 72)\"\u003e\n                        \u003coption value=\"baldr_dex\"\u003e💨 Baldr\u0027s Dex Whore (100 Dex : 80 Def : 72 Str : 72 Spd — The Elites + Balboa\u0027s)\u003c/option\u003e\n                        \u003coption value=\"baldr_def\"\u003e🛡️ Baldr\u0027s Defense Tank (100 Def : 80 Dex : 72 Str : 72 Spd — Isoyama + Balboa\u0027s)\u003c/option\u003e\n                        \u003coption value=\"baldr_str\"\u003e🏋️ Baldr\u0027s Strength Whore (100 Str : 80 Spd : 72 Def : 72 Dex — Gym 3000 + Frontline)\u003c/option\u003e\n                        \u003coption value=\"baldr_spd\"\u003e⚡ Baldr\u0027s Speed Whore (100 Spd : 80 Str : 72 Def : 72 Dex — Total Rebound + Frontline)\u003c/option\u003e\n                        \u003coption value=\"baldr_ratio\"\u003e⚖️ Baldr\u0027s Auto-Balanced (Auto-Pick Top 2 Stats as Primary \u0026 Secondary)\u003c/option\u003e\n                        \u003coption value=\"pure_balanced\"\u003e🛡️ Pure Balanced Titan (1 : 1 : 1 : 1 — Equal 25% All Stats)\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                    \u003coptgroup label=\"🥊 GymIQ Heavy Specialist (100 : 70 : 70 : 70)\"\u003e\n                        \u003coption value=\"gymi_heavy_specialist\"\u003e🥊 GymIQ Heavy Specialist (100 Primary : 70 : 70 : 70 Balanced Others)\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                    \u003coptgroup label=\"🔥 Hank\u0027s Extreme Specialist Ratios (100 : 80 : 80 : 28 Max Dump)\"\u003e\n                        \u003coption value=\"hank_dex\"\u003e💨 Hank\u0027s Dex Whore (100 Dex : 80 Spd : 80 Str : 28 Def Dump)\u003c/option\u003e\n                        \u003coption value=\"hank_def\"\u003e🛡️ Hank\u0027s Defense Tank (100 Def : 80 Str : 80 Spd : 28 Dex Dump)\u003c/option\u003e\n                        \u003coption value=\"hank_str\"\u003e🏋️ Hank\u0027s Strength Whore (100 Str : 80 Def : 80 Dex : 28 Spd Dump)\u003c/option\u003e\n                        \u003coption value=\"hank_spd\"\u003e⚡ Hank\u0027s Speed Demon (100 Spd : 80 Def : 80 Dex : 28 Str Dump)\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                    \u003coptgroup label=\"🚀 GymIQ Late-Game Scaling\"\u003e\n                        \u003coption value=\"se_rush\"\u003e🚀 Stat Enhancer (SE) Rush: Fast-Track 1.5B in Highest Stat\u003c/option\u003e\n                    \u003c/optgroup\u003e\n                \u003c/select\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Target Goal Strategy Roadmap --\u003e\n            \u003cdiv class=\"advice-box\" id=\"twa-goalRoadmapBox\" style=\"border: 2px solid var(--accent-orange);\"\u003e\n                \u003ch3 id=\"twa-goalTitle\"\u003e🎯 Calculated Gym Ratio \u0026 Roadmap\u003c/h3\u003e\n                \u003cdiv id=\"twa-gymUnlockBanner\"\u003e\u003c/div\u003e\n                \u003cdiv id=\"twa-goalAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Training Progression Economy: Happy Jumps vs Energy Cans vs Stat Enhancers (SE) --\u003e\n            \u003cdiv class=\"advice-box\" style=\"border: 2px solid var(--accent-orange); background: #242424;\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;\"\u003e\n                    \u003ch3 style=\"margin:0; color:#ff5252;\"\u003e⚡ Training Progression Economy: Happy Jumps, Energy Cans \u0026 Stat Enhancers\u003c/h3\u003e\n                    \u003cspan class=\"badge\" style=\"background:#82c91e; color:#000;\"\u003eFull Lifetime ROI Engine\u003c/span\u003e\n                \u003c/div\u003e\n                \u003cp style=\"font-size:12px; color:var(--text-muted); margin:8px 0 14px 0;\"\u003eStage roadmap: \u003cstrong\u003eHappy Jumps (&lt;400k-800k)\u003c/strong\u003e &rarr; \u003cstrong\u003e3x Xanax + Energy Cans (to 1.5B)\u003c/strong\u003e &rarr; \u003cstrong\u003eStat Enhancers (1.5B+)\u003c/strong\u003e.\u003c/p\u003e\n                \u003cdiv id=\"twa-boosterRoiContainer\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 3: GEAR \u0026 LOADOUT ==================== --\u003e\n        \u003cdiv id=\"twa-tab-gear\" class=\"tab-content\"\u003e\n            \u003c!-- Equipped Gear \u0026 Ammo Audit Card --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎒 Equipped Arsenal \u0026 Special Ammo (Live from API v2)\u003c/h3\u003e\n                \u003cdiv id=\"twa-ammoAlertContainer\"\u003e\u003c/div\u003e\n                \u003cdiv id=\"twa-equippedGearGrid\" class=\"gear-grid\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Weapons Advice --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎯 Weapon Mastery \u0026 Loadout Audit\u003c/h3\u003e\n                \u003cdiv id=\"twa-weaponAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Dynamic Weapon Mods Recommendation Engine --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003cdiv style=\"display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;\"\u003e\n                    \u003ch3 style=\"margin:0;\"\u003e🔧 Weapon Mods Optimization \u0026 Playstyle Recommendations\u003c/h3\u003e\n                    \u003cspan class=\"badge\" style=\"background:var(--accent-orange); color:#000; font-size:11px; padding:4px 10px;\"\u003eDynamic Build Synergy\u003c/span\u003e\n                \u003c/div\u003e\n                \u003cdiv id=\"twa-weaponModAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- General War \u0026 Defensive Advice --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🛡️ Armor \u0026 Next-Step Gear Upgrades\u003c/h3\u003e\n                \u003cdiv id=\"twa-defenseAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 4: MERITS \u0026 DISCIPLINE ==================== --\u003e\n        \u003cdiv id=\"twa-tab-merits\" class=\"tab-content\"\u003e\n            \u003c!-- Recent Attacks \u0026 Chaining Audit --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e⚔️ Recent 100 Attacks \u0026 Chaining Analysis\u003c/h3\u003e\n                \u003cdiv id=\"twa-recentAttacksAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Veteran War Prep \u0026 Discipline --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎖️ Veteran War Prep \u0026 Discipline (Revives, Xanax \u0026 Hit Types)\u003c/h3\u003e\n                \u003cdiv id=\"twa-veteranPrepAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Education \u0026 Gym Courses Checklist --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎓 Mandatory Combat \u0026 Gym Education Checklist\u003c/h3\u003e\n                \u003cdiv id=\"twa-educationAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n\n            \u003c!-- Merits \u0026 Perk Optimization --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e✨ Merits \u0026 Combat Perks Audit\u003c/h3\u003e\n                \u003cdiv id=\"twa-meritsAdvice\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 5: ECONOMY \u0026 NETWORTH ==================== --\u003e\n        \u003cdiv id=\"twa-tab-economy\" class=\"tab-content\"\u003e\n            \u003c!-- Networth, Stocks \u0026 Inventory Valuation --\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🏦 Networth, Stocks \u0026 Inventory Valuation\u003c/h3\u003e\n                \u003cdiv id=\"twa-networthBreakdown\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n\n        \u003c!-- ==================== TAB 6: MISSIONS ==================== --\u003e\n        \u003cdiv id=\"twa-tab-missions\" class=\"tab-content\"\u003e\n            \u003cdiv class=\"advice-box\"\u003e\n                \u003ch3\u003e🎯 Mission Tracker\u003c/h3\u003e\n                \u003cdiv id=\"twa-missionsTracker\"\u003e\u003c/div\u003e\n            \u003c/div\u003e\n        \u003c/div\u003e\n    \u003c/div\u003e\n\u003c/div\u003e\r\n\u003c/div\u003e";
 
     function initAdvisorLogic() {
         console.log('[TornWarAdvisor] Initializing advisor dashboard logic...');
 
         const redactUrl = (u) => String(u).replace(/([?&]key=)[^&\s]+/gi, '$1***');
 
-        // Universal GM_xmlhttpRequest fetcher for both Torn API & TDup lol-manager
+        // Universal GM_xmlhttpRequest fetcher for both Torn API & TDup lol-manager.
+        // Mirrors fetchGymLive: the GM bridge is preferred (it bypasses page
+        // CORS), but every failure mode — bridge absent, silent, erroring or
+        // timing out — recovers through a page-side fetch. Previously Analyze
+        // had NO fallback, so one wedged GM bridge failed every panel at once.
+        const TWA_FETCH_WATCHDOG_MS = 8000;
         const twaFetch = function(url) {
             return new Promise((resolve, reject) => {
+                let settled = false;
+                let pageFetchStarted = false;
+                const done = function(fn, value) {
+                    if (settled) return;
+                    settled = true;
+                    fn(value);
+                };
+                const parseAndCheck = function(text) {
+                    try {
+                        const data = JSON.parse(text);
+                        if (data && data.error) {
+                            done(reject, new Error(data.error.error || JSON.stringify(data.error)));
+                        } else {
+                            done(resolve, data);
+                        }
+                    } catch (e) {
+                        done(reject, new Error('JSON parse error from Torn API.'));
+                    }
+                };
+                const fail = function() {
+                    done(reject, new Error('Torn API request failed. Check your connection and API key.'));
+                };
+                const viaPageFetch = function() {
+                    if (pageFetchStarted) return;
+                    pageFetchStarted = true;
+                    if (typeof fetch !== 'function') { fail(); return; }
+                    console.log('[TornWarAdvisor] GM bridge unavailable/silent — falling back to page fetch:', redactUrl(url));
+                    fetch(url, { headers: { 'Accept': 'application/json' } })
+                        .then(function(r) { return r.text(); })
+                        .then(parseAndCheck)
+                        .catch(fail);
+                };
+
+                if (typeof GM_xmlhttpRequest !== 'function') { viaPageFetch(); return; }
+
                 console.log('[TornWarAdvisor] Requesting via GM_xmlhttpRequest:', redactUrl(url));
+                const watchdog = setTimeout(function() {
+                    if (settled || pageFetchStarted) return;
+                    console.warn('[TornWarAdvisor] GM bridge silent — falling back to page fetch:', redactUrl(url));
+                    viaPageFetch();
+                }, TWA_FETCH_WATCHDOG_MS);
                 GM_xmlhttpRequest({
                     method: 'GET',
                     url: url,
                     headers: { 'Accept': 'application/json' },
                     timeout: 20000,
                     ontimeout: function() {
-                        reject(new Error('Torn API request timed out.'));
+                        clearTimeout(watchdog);
+                        viaPageFetch();
                     },
                     onload: function(res) {
-                        try {
-                            const data = JSON.parse(res.responseText);
-                            if (data && data.error) {
-                                reject(new Error(data.error.error || JSON.stringify(data.error)));
-                            } else {
-                                resolve(data);
-                            }
-                        } catch (e) {
-                            reject(new Error('JSON parse error from Torn API.'));
-                        }
+                        clearTimeout(watchdog);
+                        parseAndCheck(res.responseText);
                     },
                     onerror: function(err) {
+                        clearTimeout(watchdog);
                         console.error('[TornWarAdvisor] GM_xmlhttpRequest failed:', err && err.status ? ('HTTP ' + err.status) : 'network error');
-                        reject(new Error('Torn API request failed. Check your connection and API key.'));
+                        viaPageFetch();
                     }
                 });
             });
@@ -228,7 +267,6 @@
         };
 
         const requestBspFromExtension = twaBsp;
-        const requestBspDirect = twaBsp;
 
         // Auto-load saved Torn API key from GM_getValue (never leak key to localStorage)
         const savedKey = (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_torn_key', '') : '') || '';
@@ -329,11 +367,10 @@
     let globalStockMarket = {};
     let globalPointPrice = 0;
     let globalBarsData = {};
-    let globalCooldownsData = {};
-    let globalRefillsData = {};
-    let globalTravelData = null;
-    let globalWorkStatsData = {};
-    let globalPropertiesData = {};
+    // Live perk buckets (book/education/faction/job/…). Read by
+    // getEnergyDrinkMultiplier() so booster ROI follows the player's real
+    // perks instead of assuming Voracity is owned.
+    let globalPerksData = {};
     let globalMissionsData = [];
 
     const formatNumber = (num) => {
@@ -362,6 +399,77 @@
         return parts.join(' ');
     };
 
+    // ---------------------------------------------------------------------------
+    // Shared predicates & market helpers (top-level so every panel can use them).
+    // ---------------------------------------------------------------------------
+
+    // Torn weapon sub_type is a weapon CLASS: guns are Pistol/Rifle/Shotgun/SMG/
+    // Machine gun/Heavy artillery, melee weapons are Clubbing/Piercing/Slashing/
+    // Mechanical, and there is a Temporary class. There is NO literal 'Melee'
+    // value, so the old `sub_type !== 'Melee'` guard never fired and every melee
+    // weapon was counted as a firearm — false "no special ammo loaded" warnings
+    // plus nonsense ammo recommendations for melee builds. This is a strict
+    // subset of the old predicate, so no firearm can be newly excluded.
+    const MELEE_WEAPON_SUBTYPES = ['Clubbing', 'Piercing', 'Slashing', 'Mechanical'];
+    function isFirearmItem(item) {
+        if (!item) return false;
+        const isWeapon = item.type === 'Weapon' || ['Primary', 'Secondary'].includes(item.sub_type);
+        if (!isWeapon) return false;
+        if (item.sub_type === 'Temporary') return false;
+        if (MELEE_WEAPON_SUBTYPES.includes(item.sub_type)) return false;
+        return true;
+    }
+
+    // Route gate for the native in-page panels. A bare `href.includes('stock')`
+    // can fire on unrelated query strings; this requires the token to START a
+    // path/query/hash segment and to not be a prefix of a longer word, so
+    // 'stock' never matches 'stockexchange' and 'points' still matches both
+    // `page.php?sid=points` and `points.php`.
+    function twaOnPage(token) {
+        const href = window.location.href.toLowerCase();
+        const t = String(token || '').toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        if (!t) return false;
+        return new RegExp('[?&=/#]' + t + '(?![a-z0-9])').test(href);
+    }
+
+    // Stat Enhancer market price (Boxing Gloves 330 / Dumbbells 331 /
+    // Skateboard 329 / Parachute 106). The ROI matrix and the "Recommended Next
+    // Buy" card used to hardcode "~$460M" and "$30.67 / stat", which went stale
+    // the moment the market moved even though the live price was already
+    // available in globalItemPrices.
+    const SE_ITEM_IDS = { 'Strength': 330, 'Defense': 331, 'Speed': 329, 'Dexterity': 106 };
+    function getSeMarketPrice(dominantName) {
+        const id = SE_ITEM_IDS[dominantName] || 330;
+        const entry = globalItemPrices && globalItemPrices[id];
+        const live = entry && Number(entry.market_value);
+        return (live && live > 0) ? live : 450000000;
+    }
+
+    // Energy-drink multiplier derived from the player's LIVE perk list instead
+    // of assuming the +50% Voracity / Excursion faction perk is owned. Defaults
+    // to 1.0 so players without the perk get honest (not inflated) $/E and MCS
+    // ROI figures.
+    function getEnergyDrinkMultiplier() {
+        let perks = globalPerksData;
+        if (!perks || typeof perks !== 'object' || !Object.keys(perks).length) {
+            if (typeof GM_getValue === 'function') {
+                try { perks = JSON.parse(GM_getValue('twa_cached_perks', '{}') || '{}'); } catch (e) { perks = {}; }
+            }
+        }
+        let pct = 0;
+        Object.keys(perks || {}).forEach(function(bucket) {
+            const list = perks[bucket];
+            if (!Array.isArray(list)) return;
+            list.forEach(function(raw) {
+                const s = String(raw || '').toLowerCase();
+                if (s.indexOf('voracity') === -1 && s.indexOf('energy drink') === -1) return;
+                const m = s.match(/(\d+(?:\.\d+)?)\s*%/);
+                if (m) pct = Math.max(pct, parseFloat(m[1]));
+            });
+        });
+        return 1 + pct / 100;
+    }
+
     // Standalone-only block removed by the userscript build.
 
     async function startAnalysis() {
@@ -383,16 +491,21 @@
             const nowSec = Math.floor(Date.now() / 1000);
             const thirtyDaysAgo = nowSec - (30 * 86400);
 
-            const v1Url = `https://api.torn.com/user/?selections=profile,battlestats,personalstats,weaponexp,merits,perks,attacks,education,networth,bars,cooldowns,refills,travel,workstats,properties,missions,stocks,money,gym&key=${key}`;
-            const v2EquipUrl = `https://api.torn.com/v2/user/equipment?key=${key}`;
-            const histXanUrl = `https://api.torn.com/user/?selections=personalstats&timestamp=${thirtyDaysAgo}&stat=xantaken&key=${key}`;
-            const marketItemsUrl = `https://api.torn.com/torn/530,532,533,553,554,555,985,986,987,367,206,366,197,330,331,329,106,364,365,368,369,370,817,818?selections=items&key=${key}`;
+            // Key is URL-encoded so a non-alphanumeric key can never truncate a
+            // selection or leak into the query structure. `cooldowns,refills,
+            // travel,workstats,properties` were dropped: they only fed five
+            // globals that were assigned and never read.
+            const encKey = encodeURIComponent(key);
+            const v1Url = `https://api.torn.com/user/?selections=profile,battlestats,personalstats,weaponexp,merits,perks,attacks,education,networth,bars,missions,stocks,money,gym&key=${encKey}`;
+            const v2EquipUrl = `https://api.torn.com/v2/user/equipment?key=${encKey}`;
+            const histXanUrl = `https://api.torn.com/user/?selections=personalstats&timestamp=${thirtyDaysAgo}&stat=xantaken&key=${encKey}`;
+            const marketItemsUrl = `https://api.torn.com/torn/530,532,533,553,554,555,985,986,987,367,206,366,197,330,331,329,106,364,365,368,369,370,817,818?selections=items&key=${encKey}`;
             // Live stock market: per-share prices + benefit share requirements,
             // so the stocks panel recommends real block costs instead of guesses.
-            const stockMarketUrl = `https://api.torn.com/torn/?selections=stocks&key=${key}`;
+            const stockMarketUrl = `https://api.torn.com/torn/?selections=stocks&key=${encKey}`;
             // Live points market (lowest listing per point) — prices PTS's
             // 100-point weekly payout exactly instead of a baked estimate.
-            const pointsMarketUrl = `https://api.torn.com/market/?selections=pointsmarket&key=${key}`;
+            const pointsMarketUrl = `https://api.torn.com/market/?selections=pointsmarket&key=${encKey}`;
 
             const [data, equipData, histData, marketItemsData, stockMarketData, pointsMarketData] = await Promise.all([
                 fetchWithFallback(v1Url),
@@ -435,11 +548,7 @@
                 return best;
             })();
             globalBarsData = data.bars || {};
-            globalCooldownsData = data.cooldowns || {};
-            globalRefillsData = data.refills || {};
-            globalTravelData = data.travel || null;
-            globalWorkStatsData = data.workstats || {};
-            globalPropertiesData = data.properties || {};
+            globalPerksData = (data.perks && typeof data.perks === 'object') ? data.perks : {};
 
             // Cache data in GM storage for native in-page embeds (Ammo, Merits, Items)
             if (typeof GM_setValue !== 'undefined') {
@@ -761,7 +870,7 @@
             const seItem = seItemMap[dominantName] || 'Stat Enhancer';
             iconEl.innerText = '💊';
             titleEl.innerHTML = `${seItem} (+1% to ${dominantName})`;
-            tagEl.innerText = `~$460M • +${formatShortNumber(highestStat * 0.01)} Stats`;
+            tagEl.innerText = `~$${(getSeMarketPrice(dominantName) / 1e6).toFixed(1)}M • +${formatShortNumber(highestStat * 0.01)} Stats`;
             tagEl.style.background = 'var(--accent-purple)';
             tagEl.style.color = '#fff';
             return;
@@ -988,10 +1097,12 @@
             { id: 555, name: 'Can of X-MASS', baseE: 30, defaultPrice: 3600000, note: '30e holiday variant' }
         ];
 
-        // Compute runtime price, boosted energy (+50% faction perk), and cost per energy point
+        // Compute runtime price, boosted energy (live perk multiplier — see
+        // getEnergyDrinkMultiplier) and cost per energy point.
+        const edMult = getEnergyDrinkMultiplier();
         const calculatedCans = canConfigs.map(c => {
             const price = getItemPrice(c.id, c.defaultPrice);
-            const boostedE = c.baseE * 1.5; // +50% Voracity perk
+            const boostedE = c.baseE * edMult; // Voracity/Excursion +50% when owned, else base
             const costPerE = Math.round(price / boostedE);
             const dailyE = boostedE * 12; // 24h / 2h per can = 12 cans daily
             return {
@@ -1097,13 +1208,11 @@
         // 2. LIFETIME PROGRESSION $/STAT COMPARISON INDEX (HAPPY JUMP VS CANS VS SE)
         // =========================================================================
         let seDiagnosis = '';
-        const seGain = Math.max(1, highestStat * 0.01);
-        const seCostPoint = (seCost / seGain).toFixed(2);
         if (highestStat >= 1.5e9) {
             seDiagnosis = `
                 <div class="advice-item success">
                     <strong>🎉 1.5B Threshold Achieved for ${dominantName}!</strong><br>
-                    Your ${dominantName} is <strong>${formatShortNumber(highestStat)}</strong>. Using a <strong>${seName} (+1%)</strong> now yields <strong>+${formatShortNumber(currentSeGain)} stats</strong> for ~$460M (<strong>~$${currentSeCostPerStat} / stat</strong>).<br>
+                    Your ${dominantName} is <strong>${formatShortNumber(highestStat)}</strong>. Using a <strong>${seName} (+1%)</strong> now yields <strong>+${formatShortNumber(currentSeGain)} stats</strong> for ~$${(seCost / 1e6).toFixed(1)}M (<strong>~$${currentSeCostPerStat} / stat</strong>).<br>
                     👉 <strong>SEs are officially more cost-efficient than Cans and FHCs for your account.</strong> Start buying ${seName}s for your booster cooldown!
                 </div>
             `;
@@ -1112,9 +1221,9 @@
             seDiagnosis = `
                 <div class="advice-item warning">
                     <strong>⏳ Hold on Stat Enhancers (SEs) until 1.5B ${dominantName} (Gap: ${formatShortNumber(gap)}):</strong><br>
-                    • <strong>Current SE Efficiency:</strong> 1 ${seName} gives <strong>+${formatShortNumber(currentSeGain)} stats</strong> @ ~$460M (<strong>$${currentSeCostPerStat} / stat point</strong>).<br>
+                    • <strong>Current SE Efficiency:</strong> 1 ${seName} gives <strong>+${formatShortNumber(currentSeGain)} stats</strong> @ ~$${(seCost / 1e6).toFixed(1)}M (<strong>$${currentSeCostPerStat} / stat point</strong>).<br>
                     • <strong>At 1.5B Milestone:</strong> 1 ${seName} will yield <strong>+15,000,000 stats</strong> (<strong>$${targetSeCostPerStat} / stat point</strong>).<br>
-                    • <strong>Why Cans/FHCs Win Right Now:</strong> In a Specialist/George's gym with max perks, spending $460M on <strong>20e/25e Cans</strong> gives ~5,000–6,000 Energy, generating <strong>~12M–15M stats</strong>. Buying SEs right now wastes money compared to training energy boosters.
+                    • <strong>Why Cans/FHCs Win Right Now:</strong> In a Specialist/George's gym with max perks, spending ~$${(seCost / 1e6).toFixed(1)}M on <strong>20e/25e Cans</strong> gives ~5,000–6,000 Energy, generating <strong>~12M–15M stats</strong>. Buying SEs right now wastes money compared to training energy boosters.
                 </div>
             `;
         }
@@ -1160,9 +1269,9 @@
                         <tr style="border-bottom:1px solid #444444; background:${highestStat >= 1.5e9 ? 'rgba(130, 201, 30, 0.1)' : 'transparent'};">
                             <td style="padding:8px 6px; font-weight:bold; color:#ff5252;">${seName} (+1% SE)</td>
                             <td style="padding:8px 6px;">1.50 Billion to Infinity</td>
-                            <td style="padding:8px 6px; text-align:right;">~$460.0M</td>
+                            <td style="padding:8px 6px; text-align:right;">~$${(seCost / 1e6).toFixed(1)}M</td>
                             <td style="padding:8px 6px; text-align:right;">+15M+ stats / use</td>
-                            <td style="padding:8px 6px; text-align:right; font-weight:bold; color:#ff5252;">$30.67 / stat</td>
+                            <td style="padding:8px 6px; text-align:right; font-weight:bold; color:#ff5252;">~$${targetSeCostPerStat} / stat</td>
                             <td style="padding:8px 6px; font-size:11px;">${highestStat >= 1.5e9 ? '<span class="badge" style="background:var(--accent-orange); color:#000;">RECOMMENDED NOW</span>' : `<span style="color:var(--accent-red);">Wait (Current: $${currentSeCostPerStat}/stat)</span>`}</td>
                         </tr>
                     </tbody>
@@ -1172,7 +1281,7 @@
             <div style="margin-top:14px; background:#383838; border:1px solid #444444; border-radius:0; padding:12px; overflow-x:auto;">
                 <div style="font-weight:bold; font-size:13px; color:#ff5252; margin-bottom:6px; display:flex; justify-content:space-between;">
                     <span>📊 Energy Cans & FHC Price-to-Energy (ROI) Index</span>
-                    <span style="font-size:11px; color:#888;">*Assumes +50% Faction Energy Drink Perk (Voracity / Excursion)</span>
+                    <span style="font-size:11px; color:#888;">*Energy ×${edMult.toFixed(2)} from your live perks (${edMult > 1 ? 'Voracity / Excursion active' : 'no energy-drink perk detected'})</span>
                 </div>
                 <table style="width:100%; border-collapse:collapse; text-align:left;">
                     <thead>
@@ -1277,7 +1386,7 @@
 
         try {
             // 1. Fetch user faction and active ranked wars
-            const fUrl = `https://api.torn.com/faction/?selections=basic,rankedwars&key=${key}`;
+            const fUrl = `https://api.torn.com/faction/?selections=basic,rankedwars&key=${encodeURIComponent(key)}`;
             const fData = await fetchWithFallback(fUrl);
 
             if (fData.error) {
@@ -1322,7 +1431,7 @@
             statusEl.innerHTML = `⚔️ Identified War against <strong>${escapeHtml(enemyFactionName)}</strong> (ID: ${escapeHtml(enemyFactionId)}). Fetching enemy roster...`;
 
             // 2. Fetch Enemy Faction Roster
-            const enemyFactionUrl = `https://api.torn.com/faction/${enemyFactionId}?selections=basic&key=${key}`;
+            const enemyFactionUrl = `https://api.torn.com/faction/${enemyFactionId}?selections=basic&key=${encodeURIComponent(key)}`;
             const enemyFactionData = await fetchWithFallback(enemyFactionUrl);
 
             if (enemyFactionData.error) {
@@ -1544,7 +1653,7 @@
 
         out.innerHTML = 'Scouting target profile & computing BSP prediction model...';
         try {
-            const tornUrl = `https://api.torn.com/user/${enemyId}?selections=profile,personalstats&key=${key}`;
+            const tornUrl = `https://api.torn.com/user/${enemyId}?selections=profile,personalstats&key=${encodeURIComponent(key)}`;
             const data = await fetchWithFallback(tornUrl);
 
             if (data.error) {
@@ -1717,7 +1826,7 @@
                 let pageCount = 0;
                 while (targetFights.length < 10 && pageCount < 3 && toTimestamp && toTimestamp > 1600000000) {
                     pageCount++;
-                    const pageUrl = `https://api.torn.com/user/?selections=attacksfull&to=${toTimestamp}&key=${key}`;
+                    const pageUrl = `https://api.torn.com/user/?selections=attacksfull&to=${toTimestamp}&key=${encodeURIComponent(key)}`;
                     const pageData = await fetchWithFallback(pageUrl).catch(() => ({ attacks: {} }));
                     const pageAttacks = pageData.attacks || {};
                     const pageList = Object.values(pageAttacks);
@@ -2094,8 +2203,7 @@
         let specialAmmoCount = 0;
 
         equipment.forEach(item => {
-            const isWeapon = item.type === 'Weapon' || ['Primary', 'Secondary'].includes(item.sub_type);
-            if (isWeapon && item.sub_type !== 'Temporary' && item.sub_type !== 'Melee') {
+            if (isFirearmItem(item)) {
                 firearmCount++;
                 if (item.ammo) {
                     if (item.ammo.type === 'Standard') {
@@ -2888,129 +2996,150 @@
     }
 
     // Dynamic Weapon Mods Advisor based on Playstyle Archetype & Equipped Mods
+    // ===========================================================================
+    // SINGLE SOURCE OF TRUTH for weapon-mod tier lists.
+    // renderWeaponModAdvice() and getModSynergyData() each used to carry their
+    // own copy of these recommendations (different wording, and only the former
+    // had a B-Tier), so editing a mod suggestion in one place silently left the
+    // other stale. Both now read from MOD_TIER_PLANS via getArchetypeModPlan().
+    //   .desc        long copy shown in the dashboard Mod Advisor
+    //   .note        short copy shown in the native in-page embed
+    //   .matchNames  extra titles the shop verdict should also recognise
+    // ===========================================================================
+    const MOD_TIER_PLANS = {
+        def: {
+            title: 'Defense Tank / Juggernaut',
+            synergy: 'Tanks rely on surviving attrition. Maximize <strong>Magazine Capacity</strong> so you never spend turns reloading, and use <strong>Accuracy sights</strong> to negate your dumped Speed.',
+            synergyShort: 'Tanks fight prolonged 8–15 turn duels; reloading leaves you open to critical damage. Drum/Extended mag is mandatory to maintain uninterrupted fire, while accuracy sights negate your dumped Speed.',
+            sTier: [
+                { name: 'Extended Magazine / Drum Mag', slot: 'Magazine', desc: 'Adds +clip size. Tanks fight prolonged 8-15 turn duels; reloading leaves you open to critical damage. Drum/Extended mag is mandatory to maintain uninterrupted fire.', note: 'Essential to prevent fatal reload turns during attrition.' },
+                { name: 'Laser Pointer / Reflex Sight', slot: 'Underbarrel / Sight', desc: 'Adds raw accuracy (+1.5 - +2.5). Tanks often dump Speed, so sight mods compensate for low hit rate and guarantee consistent hit lands.', note: '+Accuracy to compensate for dumped Speed.' },
+                { name: 'Compensator / Heavy Barrel', slot: 'Muzzle / Barrel', desc: 'Increases weapon damage & stabilizes recoil, ensuring your low base Strength still punches through enemy armor.', note: '+Damage & recoil control to pierce enemy armor with low Strength.' }
+            ],
+            aTier: [
+                { name: 'ACOG Scope', slot: 'Sight', desc: '+Accuracy & +Crit Chance at longer ranges, complementing Execute weapons.', note: '+Accuracy & Crit Chance to finish opponents.' },
+                { name: 'Flashlight', slot: 'Underbarrel', desc: 'Blinds enemy on turn 1 to lower their accuracy against your high defense.', note: 'Blinds enemy on turn 1 to protect defense.' },
+                { name: 'Recoil Pad / Stock', slot: 'Stock', desc: 'Improves accuracy over sustained burst fire rounds.', note: 'Controls burst fire stability.' }
+            ],
+            bTier: [
+                { name: 'Bipod', slot: 'Underbarrel', desc: '+Accuracy in prolonged fire exchanges, but less versatile than Laser Pointer.', note: '+Accuracy in prolonged fire, but less versatile than Laser Pointer.' }
+            ],
+            avoid: [
+                { name: 'Silencer / Suppressor', slot: 'Muzzle', desc: 'Stealth is useless for a tank whose whole job is soaking and defending attacks.', note: 'Stealth provides zero value on a defense tank.' }
+            ]
+        },
+        str: {
+            title: 'Strength One-Punch / Heavy Brawler',
+            synergy: 'Strength builds have colossal damage but suffer from dumped Speed. Your mods <strong>MUST stack Accuracy</strong> (Reflex Sight + Laser Pointer + Muzzle Brake) to ensure your 1-shot kill connects.',
+            synergyShort: 'Strength builds have colossal damage but suffer from dumped Speed. Your mods MUST stack raw Accuracy (Reflex Sight + Laser Pointer + Muzzle Brake) to guarantee your knockout hit connects.',
+            sTier: [
+                { name: 'Reflex Sight / Red Dot Sight', slot: 'Sight', desc: 'Critical accuracy booster (+2.0 Acc). Strength builds dump Speed, making bonus accuracy your #1 priority so heavy hits actually connect.', note: 'Highest accuracy boost (+2.0 Acc) to fix dumped Speed.' },
+                { name: 'Laser Pointer', slot: 'Underbarrel', desc: 'Adds immediate turn-1 accuracy (+1.5 - +2.5 Acc). Combines with Flash Grenade to turn low Speed into guaranteed hits.', note: 'Guarantees turn-1 hit land before enemy can react.' },
+                { name: 'Muzzle Brake', slot: 'Muzzle', desc: 'Controls burst recoil on Armalite/Enfield to ensure multi-shot bursts land on the target.', note: 'Tames rifle recoil so multi-shot bursts hit.' }
+            ],
+            aTier: [
+                { name: 'Extended Magazine', slot: 'Magazine', desc: 'Prevents empty magazines when enemies try to stall with high evasion.', note: 'Prevents empty clips against evasive targets.' },
+                { name: 'ACOG Scope', slot: 'Sight', desc: '+Accuracy & +Crit Chance for catastrophic 1-shot KO headshots.', note: 'Crit damage synergy for devastating KO hits.' },
+                { name: 'Heavy Barrel', slot: 'Barrel', desc: 'Amplifies already massive single-hit damage.', note: 'Amplifies raw base bullet damage.' }
+            ],
+            bTier: [
+                { name: 'Flashlight', slot: 'Underbarrel', desc: 'Provides minor debuff but Laser Pointer is strictly superior for your accuracy needs.', note: 'Minor debuff — Laser Pointer is strictly better for accuracy.' }
+            ],
+            avoid: [
+                { name: 'Silencer / Suppressor', slot: 'Muzzle', desc: 'Trades raw weapon stats for stealth; Strength builds want raw stopping power and recoil control.', note: 'Reduces raw weapon damage/recoil stats for unwanted stealth.' }
+            ]
+        },
+        spd: {
+            title: 'Speed Demon / Chain Assassin',
+            synergy: 'Speed demons already have 100% accuracy against average targets. Your mods should focus on <strong>Stealth (Silencer)</strong> for anonymity and <strong>Damage/Crits (Compensator, ACOG Scope)</strong> to overcome lower Strength.',
+            synergyShort: 'Speed demons already have near 100% accuracy against average targets. Your mods should focus on Stealth (Silencer) for anonymous war hits and Damage/Crits (Compensator, ACOG) to overcome lower Strength.',
+            sTier: [
+                { name: 'Silencer / Suppressor', slot: 'Muzzle', desc: 'Drastically enhances stealth rating. Speed demons excel at stealth kills to prevent retaliations and farm high-respect chain hits anonymously.', note: 'Guarantees stealth kills and prevents counter-attacks.' },
+                { name: 'Compensator / Choke', slot: 'Muzzle / Barrel', desc: 'Boosts flat damage and spread tightness. Speed builds have naturally high hit rates, so damage amplification compensates for lower base Strength.', note: 'Boosts flat damage and spread tightness to fix low Strength.' },
+                { name: 'Extended Magazine', slot: 'Magazine', desc: 'Allows continuous high-fire-rate SMG/Rifle bursts (BT MP9 / Armalite) without wasted reload turns.', note: 'Allows continuous high-RPM SMG sprays.' }
+            ],
+            aTier: [
+                { name: 'ACOG Scope / Telescopic Scope', slot: 'Sight', desc: 'Boosts Critical Hit chance. Since your hit rate is already near 100%, crit stacking turns every volley into armor-piercing crits.', note: 'Turns guaranteed hits into armor-piercing crits.' },
+                { name: 'Laser Pointer', slot: 'Underbarrel', desc: 'Pushes hit rate against extreme high-dexterity evasion targets.', note: 'Ensures hits against high-dexterity rogues.' },
+                { name: 'Speed Pull / Quick Release Mag', slot: 'Magazine', desc: 'Cuts reload turn cost in fast-paced skirmishes.', note: 'Instant reload in rapid skirmishes.' }
+            ],
+            bTier: [
+                { name: 'Reflex Sight', slot: 'Sight', desc: 'Solid +Accuracy, but ACOG or Scopes provide better crit synergy for speed builds.', note: 'Solid accuracy, but ACOG/scopes give better crit synergy.' }
+            ],
+            avoid: [
+                { name: 'Bipod / Heavy Stock', slot: 'Underbarrel / Stock', desc: 'Reduces mobility and wastes mod slots that could provide flat damage or stealth.', note: 'Reduces agility without granting damage.' }
+            ]
+        },
+        balanced: {
+            title: 'Balanced Titan (1:1:1:1 All-Rounder)',
+            synergy: 'Balanced builds excel at adaptability. Focus on the holy trinity of firearm mods: <strong>Extended Magazine</strong>, <strong>Laser Pointer</strong>, and <strong>Muzzle Brake/Compensator</strong>.',
+            synergyShort: 'Balanced builds excel at adaptability. Focus on the holy trinity of firearm mods: Extended Magazine, Laser Pointer, and Muzzle Brake / Compensator.',
+            sTier: [
+                { name: 'Extended Magazine / Drum Mag', slot: 'Magazine', desc: 'Ensures high sustained firepower for all combat situations with zero downtime.', note: 'Uninterrupted sustained firepower for all scenarios.' },
+                { name: 'Laser Pointer / Reflex Sight', slot: 'Underbarrel / Sight', desc: 'Gives decisive accuracy advantage against balanced or evasive targets.', note: 'Decisive accuracy edge over balanced opponents.' },
+                { name: 'Muzzle Brake / Compensator', slot: 'Muzzle', desc: 'Balances recoil control and raw damage for flexible engagement ranges.', note: 'Optimal balance of recoil control and bullet damage.' }
+            ],
+            aTier: [
+                { name: 'ACOG Scope', slot: 'Sight', desc: 'High synergy with primary rifles for crit scaling.', note: 'High synergy with primary rifles for crit scaling.' },
+                { name: 'Silencer / Suppressor', slot: 'Muzzle', desc: 'Excellent for war chaining and stealth operations.', note: 'Stealth utility for war chaining.' },
+                { name: 'Recoil Pad', slot: 'Stock', desc: 'Improves burst weapon consistency.', note: 'Improves burst weapon grouping.' }
+            ],
+            bTier: [
+                { name: 'Flashlight / Bipod', slot: 'Underbarrel', desc: 'Situational utility depending on primary weapon choice.', note: 'Situational utility depending on primary weapon.' }
+            ],
+            avoid: [
+                { name: 'Specialty niche mods on primary weapons', slot: 'Any', matchNames: ['gimmick specialty mods'], desc: 'Avoid sacrificing core accuracy or magazine size for gimmick mods.', note: 'Avoid sacrificing core accuracy or capacity for niche perks.' }
+            ]
+        },
+        dex: {
+            title: 'Dexterity Evasion Rogue',
+            synergy: 'Evasion builds win by not getting hit. Stack <strong>Extended Mag</strong> (so you never waste a turn reloading while dodging) and <strong>Silencer/Laser</strong> for precision stealth strikes.',
+            synergyShort: 'Evasion builds win by not getting hit. Stack Extended Mag (so you never waste a turn reloading while dodging) and Silencer / Laser for swift precision strikes.',
+            sTier: [
+                { name: 'Extended Magazine / Drum Mag', slot: 'Magazine', desc: 'Never get caught reloading! High Dex lets you dodge 90% of enemy shots, and a massive magazine ensures you keep firing while they miss.', note: 'Never reload while dodging 90% of enemy shots.' },
+                { name: 'Silencer / Suppressor', slot: 'Muzzle', desc: 'Prevents target from identifying you, maintaining the stealth advantage and hiding your evasion profile.', note: 'Hides your profile and keeps stealth rating intact.' },
+                { name: 'Laser Pointer / Reflex Sight', slot: 'Underbarrel / Sight', desc: 'Gives guaranteed first-turn accuracy to secure swift kills before lucky enemy hits slip through.', note: 'First-turn precision to end fights quickly.' }
+            ],
+            aTier: [
+                { name: 'Compensator', slot: 'Muzzle', desc: '+Damage output to end fights faster and minimize the turns an opponent has to land a lucky strike.', note: '+Damage output to minimize turns an enemy can land a lucky hit.' },
+                { name: 'ACOG Scope', slot: 'Sight', desc: '+Crit rate synergy with 10/10 Critical Hit merits.', note: 'Synergizes with Critical Hit merits.' },
+                { name: 'Muzzle Brake', slot: 'Muzzle', desc: 'Tames burst recoil on Armalite or Enfield.', note: 'Tames burst recoil on Armalite or Enfield.' }
+            ],
+            bTier: [
+                { name: 'Quick Release Mag', slot: 'Magazine', desc: 'Decent alternative if Extended Mag is unavailable on your weapon.', note: 'Fallback when Extended Mag is unavailable.' }
+            ],
+            avoid: [
+                { name: 'Heavy Bipod', slot: 'Underbarrel', desc: 'Stationary utility conflicts with agile evasion mechanics.', note: 'Stationary stability conflicts with agile evasion.' }
+            ]
+        }
+    };
+
+    function getArchetypeModPlan(goal) {
+        if (goal === 'hank_def' || goal === 'baldr_def') return MOD_TIER_PLANS.def;
+        if (goal === 'hank_str' || goal === 'baldr_str') return MOD_TIER_PLANS.str;
+        if (goal === 'hank_spd' || goal === 'baldr_spd') return MOD_TIER_PLANS.spd;
+        if (goal === 'pure_balanced') return MOD_TIER_PLANS.balanced;
+        return MOD_TIER_PLANS.dex;
+    }
+
     function renderWeaponModAdvice(equippedWeapons, d, goal, archetypeTitle) {
         const modContainer = twaEl('weaponModAdvice');
         if (!modContainer) return;
 
-        // Archetype mod synergy configuration
-        let buildType = 'dex';
-        let archetypeBadge = 'Dexterity Evasion Rogue';
-        let sTierMods = [];
-        let aTierMods = [];
-        let bTierMods = [];
-        let avoidMods = [];
-        let tacticalSynergy = '';
-
-        if (goal === 'hank_def' || goal === 'baldr_def') {
-            buildType = 'def';
-            archetypeBadge = 'Defense Tank / Juggernaut';
-            sTierMods = [
-                { name: 'Extended Magazine / Drum Mag', slot: 'Magazine', desc: 'Adds +clip size. Tanks fight prolonged 8-15 turn duels; reloading leaves you open to critical damage. Drum/Extended mag is mandatory to maintain uninterrupted fire.' },
-                { name: 'Laser Pointer / Reflex Sight', slot: 'Underbarrel / Sight', desc: 'Adds raw accuracy (+1.5 - +2.5). Tanks often dump Speed, so sight mods compensate for low hit rate and guarantee consistent hit lands.' },
-                { name: 'Compensator / Heavy Barrel', slot: 'Muzzle / Barrel', desc: 'Increases weapon damage & stabilizes recoil, ensuring your low base Strength still punches through enemy armor.' }
-            ];
-            aTierMods = [
-                { name: 'ACOG Scope', slot: 'Sight', desc: '+Accuracy & +Crit Chance at longer ranges, complementing Execute weapons.' },
-                { name: 'Flashlight', slot: 'Underbarrel', desc: 'Blinds enemy on turn 1 to lower their accuracy against your high defense.' },
-                { name: 'Recoil Pad / Stock', slot: 'Stock', desc: 'Improves accuracy over sustained burst fire rounds.' }
-            ];
-            bTierMods = [
-                { name: 'Bipod', slot: 'Underbarrel', desc: '+Accuracy in prolonged fire exchanges, but less versatile than Laser Pointer.' }
-            ];
-            avoidMods = [
-                { name: 'Silencer / Suppressor', slot: 'Muzzle', desc: 'Stealth is useless for a tank whose whole job is soaking and defending attacks.' }
-            ];
-            tacticalSynergy = 'Tanks rely on surviving attrition. Maximize <strong>Magazine Capacity</strong> so you never spend turns reloading, and use <strong>Accuracy sights</strong> to negate your dumped Speed.';
-
-        } else if (goal === 'hank_str' || goal === 'baldr_str') {
-            buildType = 'str';
-            archetypeBadge = 'Strength One-Punch / Heavy Brawler';
-            sTierMods = [
-                { name: 'Reflex Sight / Red Dot Sight', slot: 'Sight', desc: 'Critical accuracy booster (+2.0 Acc). Strength builds dump Speed, making bonus accuracy your #1 priority so heavy hits actually connect.' },
-                { name: 'Laser Pointer', slot: 'Underbarrel', desc: 'Adds immediate turn-1 accuracy (+1.5 - +2.5 Acc). Combines with Flash Grenade to turn low Speed into guaranteed hits.' },
-                { name: 'Muzzle Brake', slot: 'Muzzle', desc: 'Controls burst recoil on Armalite/Enfield to ensure multi-shot bursts land on the target.' }
-            ];
-            aTierMods = [
-                { name: 'Extended Magazine', slot: 'Magazine', desc: 'Prevents empty magazines when enemies try to stall with high evasion.' },
-                { name: 'ACOG Scope', slot: 'Sight', desc: '+Accuracy & +Crit Chance for catastrophic 1-shot KO headshots.' },
-                { name: 'Heavy Barrel', slot: 'Barrel', desc: 'Amplifies already massive single-hit damage.' }
-            ];
-            bTierMods = [
-                { name: 'Flashlight', slot: 'Underbarrel', desc: 'Provides minor debuff but Laser Pointer is strictly superior for your accuracy needs.' }
-            ];
-            avoidMods = [
-                { name: 'Silencer / Suppressor', slot: 'Muzzle', desc: 'Trades raw weapon stats for stealth; Strength builds want raw stopping power and recoil control.' }
-            ];
-            tacticalSynergy = 'Strength builds have colossal damage but suffer from dumped Speed. Your mods <strong>MUST stack Accuracy</strong> (Reflex Sight + Laser Pointer + Muzzle Brake) to ensure your 1-shot kill connects.';
-
-        } else if (goal === 'hank_spd' || goal === 'baldr_spd') {
-            buildType = 'spd';
-            archetypeBadge = 'Speed Demon / Chain Assassin';
-            sTierMods = [
-                { name: 'Silencer / Suppressor', slot: 'Muzzle', desc: 'Drastically enhances stealth rating. Speed demons excel at stealth kills to prevent retaliations and farm high-respect chain hits anonymously.' },
-                { name: 'Compensator / Choke', slot: 'Muzzle / Barrel', desc: 'Boosts flat damage and spread tightness. Speed builds have naturally high hit rates, so damage amplification compensates for lower base Strength.' },
-                { name: 'Extended Magazine', slot: 'Magazine', desc: 'Allows continuous high-fire-rate SMG/Rifle bursts (BT MP9 / Armalite) without wasted reload turns.' }
-            ];
-            aTierMods = [
-                { name: 'ACOG Scope / Telescopic Scope', slot: 'Sight', desc: 'Boosts Critical Hit chance. Since your hit rate is already near 100%, crit stacking turns every volley into armor-piercing crits.' },
-                { name: 'Laser Pointer', slot: 'Underbarrel', desc: 'Pushes hit rate against extreme high-dexterity evasion targets.' },
-                { name: 'Speed Pull / Quick Release Mag', slot: 'Magazine', desc: 'Cuts reload turn cost in fast-paced skirmishes.' }
-            ];
-            bTierMods = [
-                { name: 'Reflex Sight', slot: 'Sight', desc: 'Solid +Accuracy, but ACOG or Scopes provide better crit synergy for speed builds.' }
-            ];
-            avoidMods = [
-                { name: 'Bipod / Heavy Stock', slot: 'Underbarrel / Stock', desc: 'Reduces mobility and wastes mod slots that could provide flat damage or stealth.' }
-            ];
-            tacticalSynergy = 'Speed demons already have 100% accuracy against average targets. Your mods should focus on <strong>Stealth (Silencer)</strong> for anonymity and <strong>Damage/Crits (Compensator, ACOG Scope)</strong> to overcome lower Strength.';
-
-        } else if (goal === 'pure_balanced') {
-            buildType = 'balanced';
-            archetypeBadge = 'Balanced Titan (1:1:1:1 All-Rounder)';
-            sTierMods = [
-                { name: 'Extended Magazine / Drum Mag', slot: 'Magazine', desc: 'Ensures high sustained firepower for all combat situations with zero downtime.' },
-                { name: 'Laser Pointer / Reflex Sight', slot: 'Underbarrel / Sight', desc: 'Gives decisive accuracy advantage against balanced or evasive targets.' },
-                { name: 'Muzzle Brake / Compensator', slot: 'Muzzle', desc: 'Balances recoil control and raw damage for flexible engagement ranges.' }
-            ];
-            aTierMods = [
-                { name: 'ACOG Scope', slot: 'Sight', desc: 'High synergy with primary rifles for crit scaling.' },
-                { name: 'Silencer / Suppressor', slot: 'Muzzle', desc: 'Excellent for war chaining and stealth operations.' },
-                { name: 'Recoil Pad', slot: 'Stock', desc: 'Improves burst weapon consistency.' }
-            ];
-            bTierMods = [
-                { name: 'Flashlight / Bipod', slot: 'Underbarrel', desc: 'Situational utility depending on primary weapon choice.' }
-            ];
-            avoidMods = [
-                { name: 'Specialty niche mods on primary weapons', slot: 'Any', desc: 'Avoid sacrificing core accuracy or magazine size for gimmick mods.' }
-            ];
-            tacticalSynergy = 'Balanced builds excel at adaptability. Focus on the holy trinity of firearm mods: <strong>Extended Magazine</strong>, <strong>Laser Pointer</strong>, and <strong>Muzzle Brake/Compensator</strong>.';
-
-        } else {
-            // Default: Dex Whore (hank_dex, baldr_dex)
-            buildType = 'dex';
-            archetypeBadge = 'Dexterity Evasion Rogue';
-            sTierMods = [
-                { name: 'Extended Magazine / Drum Mag', slot: 'Magazine', desc: 'Never get caught reloading! High Dex lets you dodge 90% of enemy shots, and a massive magazine ensures you keep firing while they miss.' },
-                { name: 'Silencer / Suppressor', slot: 'Muzzle', desc: 'Prevents target from identifying you, maintaining the stealth advantage and hiding your evasion profile.' },
-                { name: 'Laser Pointer / Reflex Sight', slot: 'Underbarrel / Sight', desc: 'Gives guaranteed first-turn accuracy to secure swift kills before lucky enemy hits slip through.' }
-            ];
-            aTierMods = [
-                { name: 'Compensator', slot: 'Muzzle', desc: '+Damage output to end fights faster and minimize the turns an opponent has to land a lucky strike.' },
-                { name: 'ACOG Scope', slot: 'Sight', desc: '+Crit rate synergy with 10/10 Critical Hit merits.' },
-                { name: 'Muzzle Brake', slot: 'Muzzle', desc: 'Tames burst recoil on Armalite or Enfield.' }
-            ];
-            bTierMods = [
-                { name: 'Quick Release Mag', slot: 'Magazine', desc: 'Decent alternative if Extended Mag is unavailable on your weapon.' }
-            ];
-            avoidMods = [
-                { name: 'Heavy Bipod', slot: 'Underbarrel', desc: 'Stationary utility conflicts with agile evasion mechanics.' }
-            ];
-            tacticalSynergy = 'Evasion builds win by not getting hit. Stack <strong>Extended Mag</strong> (so you never waste a turn reloading while dodging) and <strong>Silencer/Laser</strong> for precision stealth strikes.';
-        }
+        // Tier lists come from the shared MOD_TIER_PLANS source so this panel
+        // can never drift from the native embed or the shop verdict. `.desc`
+        // is the long copy used here; `.note` is the short embed copy.
+        const plan = getArchetypeModPlan(goal);
+        const archetypeBadge = plan.title;
+        const tacticalSynergy = plan.synergy;
+        const sTierMods = plan.sTier;
+        const aTierMods = plan.aTier;
+        const bTierMods = plan.bTier;
+        const avoidMods = plan.avoid;
 
         // Audit Equipped Weapons for currently installed mods
         let equippedModsHtml = '';
-        const firearms = equippedWeapons.filter(w => ['Primary', 'Secondary'].includes(w.sub_type) || w.type === 'Weapon');
+        const firearms = equippedWeapons.filter(isFirearmItem);
 
         if (firearms.length === 0) {
             equippedModsHtml = `
@@ -3038,7 +3167,10 @@
                         const isSTier = sTierMods.some(s => mName.toLowerCase().includes(s.name.split(' ')[0].toLowerCase()));
                         const isAvoid = avoidMods.some(a => mName.toLowerCase().includes(a.name.split(' ')[0].toLowerCase()));
                         let badgeColor = 'background:#242424; color:#eee; border:1px solid #444;';
-                        if (isSTier) badgeColor = 'background:rgba(130, 201, 30,0.2); color:#ff5252; border:1px solid var(--accent-orange); font-weight:bold;';
+                        // Dark translucent fill -> light (on-palette green) text.
+                        // The old red-on-green combo read as an error state on an
+                        // S-tier mod and broke the light-fill/black-text rule.
+                        if (isSTier) badgeColor = 'background:rgba(130, 201, 30, 0.18); color:#82c91e; border:1px solid #82c91e; font-weight:bold;';
                         if (isAvoid) badgeColor = 'background:rgba(244,67,54,0.2); color:var(--accent-red); border:1px solid var(--accent-red);';
 
                         return `<span class="badge" style="${badgeColor} font-size:11px; padding:3px 8px; margin:2px 4px 2px 0;">🔧 ${mName}</span>`;
@@ -3165,7 +3297,9 @@
         const dex = bs.dexterity || 0;
         const total = str + def + spd + dex;
 
-        const goal = twaEl('goalSelector').value;
+        const goal = twaEl('goalSelector')?.value
+            || (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_selected_goal', '') : '')
+            || 'baldr_dex';
         if (typeof GM_setValue !== 'undefined') {
             GM_setValue('twa_selected_goal', goal);
         }
@@ -3357,7 +3491,7 @@
                                             ${isDeficit ? `-${formatShortNumber(s.deficit)}` : `+${formatShortNumber(Math.abs(s.deficit))} (Surplus)`}
                                         </td>
                                         <td style="padding:8px 12px;">
-                                            <span class="badge" style="background:${isDeficit ? '#332200' : '#003311'}; color:${isDeficit ? '#ffaa00' : '#44ff77'}; border:1px solid ${isDeficit ? '#774400' : '#006622'}; font-size:10px;">
+                                            <span class="badge" style="background:${isDeficit ? 'rgba(255, 82, 82, 0.14)' : 'rgba(130, 201, 30, 0.14)'}; color:${isDeficit ? '#ff5252' : '#82c91e'}; border:1px solid #444444; font-size:10px;">
                                                 ${isDeficit ? 'Needs Training' : 'Optimal'}
                                             </span>
                                         </td>
@@ -3536,8 +3670,7 @@
     // scout (with combat-log history) pre-filled with this target.
     // =========================================================================
     function checkAndInjectProfileBar() {
-        const href = window.location.href.toLowerCase();
-        if (!href.includes('profiles.php')) return;
+        if (!twaOnPage('profiles')) return; // profiles.php?id=…
 
         const targetId = (new URL(window.location.href).searchParams.get('XID') || '').replace(/[^0-9]/g, '');
         if (!targetId) return;
@@ -3583,7 +3716,7 @@
 
         try {
             const [profileData, bspData] = await Promise.all([
-                twaFetch(`https://api.torn.com/user/${encodeURIComponent(targetId)}?selections=profile,personalstats&key=${key}`),
+                twaFetch(`https://api.torn.com/user/${encodeURIComponent(targetId)}?selections=profile,personalstats&key=${encodeURIComponent(key)}`),
                 twaBsp(key, targetId)
             ]);
 
@@ -3794,108 +3927,24 @@
     // Native Torn UI Embed: Weapon Mods Recommendation on itemsMods page
     // URL: https://www.torn.com/page.php?sid=itemsMods
     // =========================================================================
+    // Mod-tier view for the native embed and the ammo-shop verdict. Reads the
+    // shared MOD_TIER_PLANS source (see getArchetypeModPlan) — no second copy
+    // of the tier lists lives here any more.
     function getModSynergyData(goal) {
-        if (goal === 'hank_def' || goal === 'baldr_def') {
-            return {
-                title: 'Defense Tank / Juggernaut',
-                badgeColor: '#2196f3',
-                tacticalSynergy: 'Tanks fight prolonged 8–15 turn duels; reloading leaves you open to critical damage. Drum/Extended mag is mandatory to maintain uninterrupted fire, while accuracy sights negate your dumped Speed.',
-                sTier: [
-                    { name: 'Extended Magazine / Drum Mag', slot: 'Magazine', note: 'Essential to prevent fatal reload turns during attrition.' },
-                    { name: 'Laser Pointer / Reflex Sight', slot: 'Sight/Underbarrel', note: '+Accuracy to compensate for dumped Speed.' },
-                    { name: 'Compensator / Heavy Barrel', slot: 'Muzzle/Barrel', note: '+Damage & recoil control to pierce enemy armor with low Strength.' }
-                ],
-                aTier: [
-                    { name: 'ACOG Scope', slot: 'Sight', note: '+Accuracy & Crit Chance to finish opponents.' },
-                    { name: 'Flashlight', slot: 'Underbarrel', note: 'Blinds enemy on turn 1 to protect defense.' },
-                    { name: 'Recoil Pad', slot: 'Stock', note: 'Controls burst fire stability.' }
-                ],
-                avoid: [
-                    { name: 'Silencer / Suppressor', slot: 'Muzzle', note: 'Stealth provides zero value on a defense tank.' }
-                ]
-            };
-        } else if (goal === 'hank_str' || goal === 'baldr_str') {
-            return {
-                title: 'Strength One-Punch / Heavy Brawler',
-                badgeColor: '#f44336',
-                tacticalSynergy: 'Strength builds have colossal damage but suffer from dumped Speed. Your mods MUST stack raw Accuracy (Reflex Sight + Laser Pointer + Muzzle Brake) to guarantee your knockout hit connects.',
-                sTier: [
-                    { name: 'Reflex Sight / Red Dot Sight', slot: 'Sight', note: 'Highest accuracy boost (+2.0 Acc) to fix dumped Speed.' },
-                    { name: 'Laser Pointer', slot: 'Underbarrel', note: 'Guarantees turn-1 hit land before enemy can react.' },
-                    { name: 'Muzzle Brake', slot: 'Muzzle', note: 'Tames rifle recoil so multi-shot bursts hit.' }
-                ],
-                aTier: [
-                    { name: 'Extended Magazine', slot: 'Magazine', note: 'Prevents empty clips against evasive targets.' },
-                    { name: 'ACOG Scope', slot: 'Sight', note: 'Crit damage synergy for devastating KO hits.' },
-                    { name: 'Heavy Barrel', slot: 'Barrel', note: 'Amplifies raw base bullet damage.' }
-                ],
-                avoid: [
-                    { name: 'Silencer / Suppressor', slot: 'Muzzle', note: 'Reduces raw weapon damage/recoil stats for unwanted stealth.' }
-                ]
-            };
-        } else if (goal === 'hank_spd' || goal === 'baldr_spd') {
-            return {
-                title: 'Speed Demon / Chain Assassin',
-                badgeColor: '#9c27b0',
-                tacticalSynergy: 'Speed demons already have near 100% accuracy against average targets. Your mods should focus on Stealth (Silencer) for anonymous war hits and Damage/Crits (Compensator, ACOG) to overcome lower Strength.',
-                sTier: [
-                    { name: 'Silencer / Suppressor', slot: 'Muzzle', note: 'Guarantees stealth kills and prevents counter-attacks.' },
-                    { name: 'Compensator / Choke', slot: 'Muzzle/Barrel', note: 'Boosts flat damage and spread tightness to fix low Strength.' },
-                    { name: 'Extended Magazine', slot: 'Magazine', note: 'Allows continuous high-RPM SMG sprays.' }
-                ],
-                aTier: [
-                    { name: 'ACOG Scope / Telescopic Scope', slot: 'Sight', note: 'Turns guaranteed hits into armor-piercing crits.' },
-                    { name: 'Laser Pointer', slot: 'Underbarrel', note: 'Ensures hits against high-dexterity rogues.' },
-                    { name: 'Speed Pull / Quick Release', slot: 'Magazine', note: 'Instant reload in rapid skirmishes.' }
-                ],
-                avoid: [
-                    { name: 'Bipod / Heavy Stock', slot: 'Underbarrel/Stock', note: 'Reduces agility without granting damage.' }
-                ]
-            };
-        } else if (goal === 'pure_balanced') {
-            return {
-                title: 'Balanced Titan (1:1:1:1 All-Rounder)',
-                badgeColor: '#82c91e',
-                tacticalSynergy: 'Balanced builds excel at adaptability. Focus on the holy trinity of firearm mods: Extended Magazine, Laser Pointer, and Muzzle Brake / Compensator.',
-                sTier: [
-                    { name: 'Extended Magazine / Drum Mag', slot: 'Magazine', note: 'Uninterrupted sustained firepower for all scenarios.' },
-                    { name: 'Laser Pointer / Reflex Sight', slot: 'Sight/Underbarrel', note: 'Decisive accuracy edge over balanced opponents.' },
-                    { name: 'Muzzle Brake / Compensator', slot: 'Muzzle', note: 'Optimal balance of recoil control and bullet damage.' }
-                ],
-                aTier: [
-                    { name: 'ACOG Scope', slot: 'Sight', note: 'High synergy with primary rifles for crit scaling.' },
-                    { name: 'Silencer / Suppressor', slot: 'Muzzle', note: 'Stealth utility for war chaining.' },
-                    { name: 'Recoil Pad', slot: 'Stock', note: 'Improves burst weapon grouping.' }
-                ],
-                avoid: [
-                    { name: 'Gimmick specialty mods', slot: 'Any', note: 'Avoid sacrificing core accuracy or capacity for niche perks.' }
-                ]
-            };
-        } else {
-            return {
-                title: 'Dexterity Rogue (Evasion Whore)',
-                badgeColor: '#cc0000',
-                tacticalSynergy: 'Evasion builds win by not getting hit. Stack Extended Mag (so you never waste a turn reloading while dodging) and Silencer / Laser for swift precision strikes.',
-                sTier: [
-                    { name: 'Extended Magazine / Drum Mag', slot: 'Magazine', note: 'Never reload while dodging 90% of enemy shots.' },
-                    { name: 'Silencer / Suppressor', slot: 'Muzzle', note: 'Hides your profile and keeps stealth rating intact.' },
-                    { name: 'Laser Pointer / Reflex Sight', slot: 'Sight/Underbarrel', note: 'First-turn precision to end fights quickly.' }
-                ],
-                aTier: [
-                    { name: 'Compensator', slot: 'Muzzle', note: '+Damage output to minimize turns an enemy can land a lucky hit.' },
-                    { name: 'ACOG Scope', slot: 'Sight', note: 'Synergizes with Critical Hit merits.' },
-                    { name: 'Muzzle Brake', slot: 'Muzzle', note: 'Tames burst recoil on Armalite or Enfield.' }
-                ],
-                avoid: [
-                    { name: 'Heavy Bipod', slot: 'Underbarrel', note: 'Stationary stability conflicts with agile evasion.' }
-                ]
-            };
-        }
+        const plan = getArchetypeModPlan(goal);
+        return {
+            title: plan.title,
+            // Short copy for the compact in-page embed.
+            tacticalSynergy: plan.synergyShort,
+            sTier: plan.sTier,
+            aTier: plan.aTier,
+            bTier: plan.bTier,
+            avoid: plan.avoid
+        };
     }
 
     function checkAndInjectItemsModsAdvisor() {
-        const href = window.location.href.toLowerCase();
-        if (!href.includes('itemsmods')) return;
+        if (!twaOnPage('itemsmods')) return;
         const existing = document.getElementById('twa-native-mods-advisor');
         if (existing) {
             if (existing.isConnected) return;
@@ -4249,7 +4298,7 @@
     //    bank/education/candy usage, so no honest single ROI exists — shown
     //    unranked as perks instead of fake percentages.
     const TORN_STOCK_BENEFITS = [
-        { acronym: 'MCS', name: 'Mc Smoogle Corporation', benefit: '+100 Energy every 7 days (accelerates training; caps at 10 blocks; valued via cheapest energy can, assumes Voracity +50%)', computed: 'energy' },
+        { acronym: 'MCS', name: 'Mc Smoogle Corporation', benefit: '+100 Energy every 7 days (accelerates training; caps at 10 blocks; valued via cheapest energy can at your live energy-drink perk multiplier)', computed: 'energy' },
         { acronym: 'FHG', name: 'Feathery Hotels Group', benefit: '1x Feathery Hotel Coupon (FHC) every 7 days', computed: 367 },
         { acronym: 'SYM', name: 'Symbiotic Ltd.', benefit: '1x Drug Pack every 7 days (10x Xanax or 10x Vicodin)', computed: 370, annualValue: 225422019, valueNote: 'fallback est.; live Drug Pack price used after Analyze' },
         { acronym: 'PRN', name: 'Performance Ribaldry', benefit: '1x Erotic DVD every 7 days', computed: 366 },
@@ -4310,13 +4359,15 @@
         });
         const priceOf = (id) => (itemPrices && itemPrices[id] && Number(itemPrices[id].market_value) > 0) ? Number(itemPrices[id].market_value) : 0;
 
-        // Cheapest verified energy-can cost per energy point (incl. the +50%
-        // faction Voracity perk), used to price MCS's 100-energy payout.
+        // Cheapest verified energy-can cost per energy point at the player's
+        // LIVE energy-drink perk multiplier (Voracity/Excursion +50% when
+        // owned, 1.0 otherwise), used to price MCS's 100-energy payout.
+        const edMult = getEnergyDrinkMultiplier();
         let bestCanCostPerE = 0;
         [[985, 5], [986, 10], [987, 15], [530, 20], [532, 25], [533, 30]].forEach(([id, e]) => {
             const p = priceOf(id);
             if (p) {
-                const cpe = p / (e * 1.5);
+                const cpe = p / (e * edMult);
                 if (!bestCanCostPerE || cpe < bestCanCostPerE) bestCanCostPerE = cpe;
             }
         });
@@ -4470,8 +4521,7 @@
     }
 
     function checkAndInjectAmmoAdvisor() {
-        const href = window.location.href.toLowerCase();
-        if (!href.includes('ammo')) return; // ammo locker: page.php?sid=ammo
+        if (!twaOnPage('ammo')) return; // ammo locker: page.php?sid=ammo
         const existing = document.getElementById('twa-native-ammo-advisor');
         if (existing) {
             if (existing.isConnected) return;
@@ -4492,7 +4542,7 @@
             // Retrieve equipped weapons from runtime or cached storage
             const runtimeEquip = (window.TornWarAdvisor && typeof window.TornWarAdvisor.getEquipment === 'function' ? window.TornWarAdvisor.getEquipment() : []);
             const equipment = (runtimeEquip && runtimeEquip.length) ? runtimeEquip : getStoredData('twa_cached_equipment', []);
-            const firearms = equipment.filter(e => (e.type === 'Weapon' || ['Primary', 'Secondary'].includes(e.sub_type)) && e.sub_type !== 'Temporary' && e.sub_type !== 'Melee');
+            const firearms = equipment.filter(isFirearmItem);
 
             let weaponRecommendationsHtml = '';
             let quickSummary = '';
@@ -4656,8 +4706,7 @@
     let twaShopStickTimer = null;
 
     function checkAndInjectMissionShopAdvisor() {
-        const href = window.location.href.toLowerCase();
-        if (!href.includes('sid=missions')) return;
+        if (!twaOnPage('missions')) return; // mission shop: page.php?sid=missions
         const existing = document.getElementById('twa-native-shop-advisor');
         if (existing) {
             if (existing.isConnected) return;
@@ -4850,8 +4899,7 @@
                 ? window.TornWarAdvisor.getEquipment() : [];
             const equipment = (runtime && runtime.length) ? runtime : getStoredData('twa_cached_equipment', []);
             return (Array.isArray(equipment) ? equipment : [])
-                .filter(e => e && (e.type === 'Weapon' || ['Primary', 'Secondary'].includes(e.sub_type)) &&
-                             e.sub_type !== 'Temporary' && e.sub_type !== 'Melee')
+                .filter(isFirearmItem)
                 .map(e => String(e.name || '').trim())
                 .filter(Boolean);
         }
@@ -4924,13 +4972,20 @@
             const data = getModSynergyData(goal);
             const t = String(title || '').toLowerCase();
             const words = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 3);
-            const hit = (entry) => {
-                const names = String(entry.name).toLowerCase().split('/').map(s => s.trim()).filter(Boolean);
+            const hitOne = (raw) => {
+                const names = String(raw).toLowerCase().split('/').map(s => s.trim()).filter(Boolean);
                 return names.some(n => t === n || t.indexOf(n) !== -1 || n.indexOf(t) !== -1 ||
                                        words(n).some(w => t.indexOf(w) !== -1));
             };
+            // `matchNames` carries the alternate phrasings a plan entry may be
+            // known by (e.g. the balanced avoid entry's "gimmick specialty
+            // mods"), so renaming the display copy cannot silently drop the
+            // shop's verdict matching.
+            const hit = (entry) => hitOne(entry.name) ||
+                (Array.isArray(entry.matchNames) && entry.matchNames.some(hitOne));
             if (data.sTier.some(hit)) return { tier: 's', entry: data.sTier.find(hit) };
             if (data.aTier.some(hit)) return { tier: 'a', entry: data.aTier.find(hit) };
+            if (data.bTier && data.bTier.some(hit)) return { tier: 'b', entry: data.bTier.find(hit) };
             if (data.avoid.some(hit)) return { tier: 'avoid', entry: data.avoid.find(hit) };
             return { tier: null, entry: null };
         }
@@ -4994,7 +5049,9 @@
             }
 
             const beats = best ? ('beats your ' + best.c.title) : 'fills an empty slot on your guns';
-            const fitNote = fit.tier === 's' ? 'S-tier for your build' : 'A-tier for your build';
+            const fitNote = fit.tier === 's' ? 'S-tier for your build'
+                : fit.tier === 'b' ? 'B-tier for your build'
+                : 'A-tier for your build';
             return {
                 level: 'buy',
                 label: 'BUY',
@@ -5239,10 +5296,10 @@
     }
 
     function checkAndInjectMeritsAdvisor() {
-        const href = window.location.href.toLowerCase();
         // Merits live on awards.php (#merits tab); merit resets/purchases on
-        // points.php — the audit is most useful in both places.
-        if (!href.includes('merits') && !href.includes('awards') && !href.includes('points.php')) return;
+        // points.php — the audit is most useful in both places. twaOnPage
+        // covers both `points.php` and the current `page.php?sid=points`.
+        if (!twaOnPage('awards') && !twaOnPage('points') && !twaOnPage('merits')) return;
         const existing = document.getElementById('twa-native-merits-advisor');
         if (existing) {
             if (existing.isConnected) return;
@@ -5581,8 +5638,9 @@
     }
 
     function checkAndInjectStocksAdvisor() {
-        const href = window.location.href.toLowerCase();
-        if (!href.includes('stock')) return; // stock exchange: stockexchange.php
+        // Stock exchange: page.php?sid=stocks is current, stockexchange.php is
+        // the legacy URL — match both (plus the older stockmarket.php form).
+        if (!twaOnPage('stocks') && !twaOnPage('stockexchange') && !twaOnPage('stockmarket')) return;
         const existing = document.getElementById('twa-native-stocks-advisor');
         if (existing) {
             if (existing.isConnected) return;
@@ -5853,11 +5911,12 @@
     }
     // Gym-gain modifiers from the API 'perks' selection, using the matching
     // rules validated by community tools against real API strings:
-    // must contain "gain", must NOT be a gym-"experience" perk, and must
-    // mention "gym" or "training" (e.g. "Increases speed gym gains by 20%"
-    // (Steadfast), "1% bonus to speed gains in the gym" (Sports Science),
-    // "Increases all gym gains by 20% for 31 days" (books)). Perks naming a
-    // stat boost that stat only; perks naming none boost all four.
+    // must NOT be a gym-"experience" perk, must mention "gym" or "training",
+    // and must read as a gain ("gain"/"bonus"/"increase"/"boost") — e.g.
+    // "Increases speed gym gains by 20%" (Steadfast), "1% bonus to speed gains
+    // in the gym" (Sports Science), "Increases all gym gains by 20% for 31 days"
+    // (books). Perks naming a stat boost that stat only; perks naming none
+    // boost all four.
     // MULTIPLICATIVE per the Vladar V2.0 formula: mod = (1+all%)×(1+stat%).
     const GYM_PERK_SOURCE_LABELS = { book: '📚 Book', education: '🎓 Education', faction: '🛡️ Steadfast', company: '💼 Company', job: '💼 Job', merits: '🎖️ Merits', enhancer: '👟 Enhancer', property: '🏠 Property', hobby: '🎯 Hobby' };
     function computeGymModifiers(perks) {
@@ -5868,12 +5927,24 @@
             if (!Array.isArray(list)) return;
             list.forEach((raw) => {
                 const s = String(raw || '').toLowerCase();
-                if (s.indexOf('gain') === -1) return;
-                if (s.indexOf('experience') !== -1) return;
-                if (s.indexOf('gym') === -1 && s.indexOf('training') === -1) return;
-                const m = s.match(/(\d+(?:\.\d+)?)\s*%/);
+                if (s.indexOf('experience') !== -1) return; // gym XP, not a stat gain
+                // Must be a gym/training modifier. Accept the common phrasings
+                // ("gains", "bonus", "increases", "boost") so a perk that never
+                // uses the literal word "gain" is not silently dropped — the old
+                // hard requirement on "gain" skipped valid entries.
+                const inGymContext = s.indexOf('gym') !== -1 || s.indexOf('training') !== -1;
+                const isGainPerk = s.indexOf('gain') !== -1 || s.indexOf('bonus') !== -1 ||
+                                   s.indexOf('increase') !== -1 || s.indexOf('boost') !== -1;
+                if (!inGymContext || !isGainPerk) return;
+                // Canonical phrasing is "…gains by 20%". When a string carries
+                // more than one percentage, prefer the one governed by "by"
+                // instead of blindly taking whichever appears first.
+                const byMatch = s.match(/by\s+(\d+(?:\.\d+)?)\s*%/);
+                const firstMatch = s.match(/(\d+(?:\.\d+)?)\s*%/);
+                const m = byMatch || firstMatch;
                 if (!m) return;
                 const pct = parseFloat(m[1]);
+                if (!Number.isFinite(pct) || pct <= 0) return;
                 let stat = null;
                 for (const [k, w] of Object.entries(STAT_WORDS)) {
                     if (s.indexOf(w) !== -1) { stat = k; break; }
@@ -5970,8 +6041,7 @@
             if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
             return n.toString();
         };
-        const href = window.location.href.toLowerCase();
-        if (!href.includes('gym')) return; // gym.php
+        if (!twaOnPage('gym')) return; // gym.php
         const existing = document.getElementById('twa-native-gym-advisor');
         if (existing) {
             if (existing.isConnected) return;
