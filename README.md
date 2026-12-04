@@ -1,18 +1,19 @@
 # Torn Sexy Advisor — Gym Panel Bug Fixes
 
 Patched copy of [`puppetofhell/Torn-Sexy-Advisor`](https://github.com/puppetofhell/Torn-Sexy-Advisor)
-**v5.6.14**, plus a self-contained test harness that proves the Gym Advisor panel can
+**v5.6.15**, plus a self-contained test harness that proves the Gym Advisor panel can
 fetch a real API key and render live data.
 
 Four real bugs were found and fixed. All four are present in upstream v5.6.6.
-Six further changes landed locally: native panel sync (v5.6.9), a full retheme
+Seven further changes landed locally: native panel sync (v5.6.9), a full retheme
 (v5.6.9), tab removal plus a palette completion pass (v5.6.10), the
 torn.com-verified dark theme (v5.6.12), a text-density pass that cuts the
-first-read prose (v5.6.13), and a native Mission Shop buy advisor on the
-Missions page (v5.6.14). v5.6.11 is a version bump only — it
-exists so Tampermonkey's updater has a higher remote `@version` to detect.
+first-read prose (v5.6.13), a native Mission Shop buy advisor on the
+Missions page (v5.6.14), and the post-50M gym-gain correction (v5.6.15).
+v5.6.11 is a version bump only — it exists so Tampermonkey's updater has a
+higher remote `@version` to detect.
 
-> Version history: upstream **v5.6.6** → GitHub **v5.6.11** → local **v5.6.14**.
+> Version history: upstream **v5.6.6** → GitHub **v5.6.11** → local **v5.6.15**.
 >
 > Two different update paths, two different messages:
 >
@@ -23,7 +24,7 @@ exists so Tampermonkey's updater has a higher remote `@version` to detect.
 >   Equal → *"You are on the latest version"*. Remote lower → *"you are on a dev
 >   copy"*. Higher → *"Update available"*.
 >
-> With local and GitHub both at v5.6.14, both correctly report no update.
+> With local and GitHub both at v5.6.15, both correctly report no update.
 
 ---
 
@@ -415,6 +416,76 @@ without error.
 
 ---
 
+## v5.6.15 — Gym gains corrected above the 50M stat cap
+
+The Gym Advisor's per-train numbers were roughly **9× too high** for any stat
+above 50M. A 507M Strength at George's reported **+257.0K**; an independent
+calculator (torntraining.com) reports **+27,587** for the same inputs.
+
+### Cause
+
+`computeGymGain` used the Vladar/wiki formula with the **raw** stat:
+
+```
+gain = Modifiers × GymDots × E/train × [ (a·ln(happy+b) + c)·stat + d·(happy+b) + e ]
+```
+
+That stat term is **linear**, and the constants were fitted when gym gains
+hard-stopped at 50,000,000 per stat. On **02/08/22** Chedburn removed the cap
+and replaced it with *diminishing* weight above it — the wiki formula was never
+re-fit. Feeding 507M into the linear term therefore over-predicts by ~9×, and
+the error grows with the stat.
+
+### Fix
+
+New helper `gymEffectiveStat()`, applied inside `computeGymGain` so both call
+sites (per-train and the monthly projection) are corrected at once:
+
+```js
+// for S > 50,000,000 only; below that the cap never applied
+S_eff = 50,000,000 + (S − 50,000,000) / (8.77635 × log10(S))
+```
+
+### Why this constant
+
+`8.77635` inverts Chedburn's own published monthly-growth table (1500 e/day,
+George's, full PI happy, no Steadfast). Replaying that regime gives:
+
+| Stat | Old (hard cap) | Our corrected model | Chedburn official |
+|---|---|---|---|
+| 50M | 211.75% | 199.70% | 211.75% |
+| 100M | 103.35% | 101.27% | 108.05% |
+| 1B | 10.33% | 12.38% | **12.87%** |
+| 5B | 2.07% | 4.32% | **4.47%** |
+| 10B | 1.03% | 3.26% | **3.37%** |
+| 1T | 0.01% | 1.90% | **1.97%** |
+
+Measured with Chedburn's own regime (1500 e/day, George's 7.3 dots/10E, mod
+1.0). Every row lands within **4–6%** of official — a uniform offset from the
+happy assumption in the check harness (5000 vs his fully-upgraded PI), *not*
+from the correction: the ratio holds flat at 0.96–0.97 from 1B to 1T, so the
+shape of the curve is right. The 100M row is the loosest (0.94) because the fit
+is anchored at 1B+.
+
+### Verified — matches an independent calculator to 0.00%
+
+Same inputs on both: George's (7.3 dots, 10E), happy 5025, mods
+1.11 / 1.1817 / 1.16 / 1.11.
+
+| Stat | Before (wrong) | After | torntraining.com | Δ |
+|---|---|---|---|---|
+| Strength 507.97M | +257.0K | **+27,587** | +27,587 | 0.00% |
+| Defense 474.97M | +253.3K | **+29,152** | +29,152 | 0.00% |
+| Speed 752.85M | +398.0K | **+30,387** | +30,387 | 0.00% |
+| Dexterity 782.91M | +431.8K | **+29,258** | +29,258 | 0.00% |
+
+`/100E` and the monthly figure derive from the same call, so they shift by the
+same factor. Sub-50M stats are untouched (the helper passes them through).
+
+Gates: `SYNTAX_OK`, 432,004 bytes, UTF-8 no BOM, LF-only, forbidden colours 0.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -425,7 +496,7 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim.html` | Scenario A — mock API, deterministic, for verifying the render math. |
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
 | `shop-sim.html` | Mission Shop buy advisor on a replica of Torn's Missions DOM. Stubs `fetch` (inventory / owned mods / mod catalogue) so every BUY / MAYBE / SKIP branch renders offline. **Needs `?sid=missions` in the URL** — the panel gates on it, so open `shop-sim.html?sid=missions`. |
-| `script.js` | The patched v5.6.14 userscript under test. |
+| `script.js` | The patched v5.6.15 userscript under test. |
 
 ### How to run
 

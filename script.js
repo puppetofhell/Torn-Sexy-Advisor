@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.14
+// @version      5.6.15
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.14';
+    const TWA_VERSION = '5.6.15';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -5773,11 +5773,30 @@
     // a = 3.480061091e-7, b = 250, c = 3.091619094e-6,
     // d = 6.82775184551527e-5, e = -0.0301431777 (torn wiki "Gym").
     // GymDots = the wiki/API "gains" value ÷ 10 (George's = 7.3). Books,
-    // steadfast, education and company perks stack on top — not modeled.
+    // steadfast, education and company perks stack on top — applied by the
+    // caller as a multiplier, not inside this function.
+    //
+    // POST-50M STAT CAP (Chedburn, 02/08/22): the constants above were fitted
+    // when gym gains hard-stopped at 50,000,000 per stat. The cap was removed
+    // and replaced with diminishing weight, so feeding a raw high stat straight
+    // into the linear stat term over-predicts badly — a 507M Strength read as
+    // +257K/train instead of the true ~+27.6K (≈9x too high). Invert
+    // Chedburn's published monthly-growth table for the effective stat:
+    //   S_eff = 50M + (S - 50M) / (8.77635 * log10(S))   for S > 50M
+    // Lands within ~4-6% of his published figures across 50M-1T (the residual
+    // is the happy assumption in the replay, not the curve shape), and matches
+    // independent post-cap calculators to <0.01%.
+    // Below 50M the cap never applied, so the raw stat passes through.
+    function gymEffectiveStat(statValue) {
+        const s = Number(statValue) || 0;
+        if (s <= 50000000) return s;
+        return 50000000 + (s - 50000000) / (8.77635 * Math.log10(s));
+    }
     function computeGymGain(statValue, happy, gymDots, energyPerTrain) {
         const a = 3.480061091e-7, b = 250, c = 3.091619094e-6;
         const d = 6.82775184551527e-5, e = -0.0301431777;
-        const inner = (a * Math.log((happy || 0) + b) + c) * (statValue || 0) + d * ((happy || 0) + b) + e;
+        const stat = gymEffectiveStat(statValue);
+        const inner = (a * Math.log((happy || 0) + b) + c) * stat + d * ((happy || 0) + b) + e;
         return Math.max(0, inner * gymDots * energyPerTrain);
     }
     // Standard gym ladder (torn wiki "Gym"). dots = per-stat gains (÷10 API
