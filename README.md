@@ -650,6 +650,93 @@ Gates: `SYNTAX_OK`, 465,997 bytes, UTF-8 no BOM, LF-only, forbidden colours 0.
 
 ---
 
+## v5.6.19 — Stock ROI Advisor: full coverage, marginal ranking, honest states
+
+A full review of the panel (engine + renderer + networth integration) against the
+official wiki and a live 30 Nov 2026 market snapshot found eight defects. All are
+fixed here; the methodology (benefit value ÷ block cost) is unchanged.
+
+### Coverage and classification
+
+- **All 35 benefit stocks** are now tracked, up from 22. The missing actives were
+  **BAG** (3,000,000 sh → Ammunition Pack) and **CBD** (350,000 sh → 50 nerve);
+  eleven passives were absent too (ELT, IIL, LOS, MSG, SYS, TCP, TCM, TGP, WSU,
+  WLT, YAZ). An owned 3M BAG block used to vanish from both the holdings list
+  and "~$ held".
+- **EVL** was flagged `perkOnly`, so a real 7-day dividend was ranked last and
+  never recommended. It is now an Active block, valued at 4× the live Ecstasy
+  price (1000 happy ÷ 250 happy/pill). Its `itemQty: 4` was declared but never
+  applied, understating EVL 4× when live prices existed.
+- **Offline ID map rebuilt.** The old table was shifted from ID 20 onward
+  (BAG=24, MCS=26) and still contained the retired TNG/TNE tickers. Rebuilt from
+  two independent live-API consumers that agree on all 35 IDs
+  (TSB=1 … EVL=28, MCS=29, CBD=33, LOS=34).
+
+### Ranking
+
+`plan.next` now maximises **marginal ROI** — the return on the next dollar —
+instead of first-block ROI. It compares:
+
+1. completing a partial block (the top-up earns the whole block),
+2. each owned active block's next doubling increment (minus shares already
+   banked), and
+3. a brand-new block.
+
+The sidebar card and the dashboard's "Recommended Next Buy" both use that
+number. In the harness a $1.05B FHG top-up at **70.5%/yr marginal** correctly
+outranks a fresh 36.7% TCT block, and MCS's next increment is shown as 38.3%
+rather than the 76.7% first-block headline. MCS's 10-block cap is respected.
+
+### Honest degradation
+
+- Missing market data no longer prints `(need $-400M more liquid)`. The header
+  now says **"Stock prices not cached — run Analyze (or press Prices)"** and
+  suppresses the gap/affordability branch.
+- Cash dividends (TSB/CNC/GRN/IOU/TMI/TCC/LAG/ASS/MUN/PTS) are labelled
+  **`no data`** or **`fallback est.`**, never `(perk)`. Only genuine perks and
+  the two unpriced loot payouts (BAG/CBD) are unranked.
+- Stale fallback notes are hidden when the number is live-computed (PTS/MUN
+  used to show "computed 29.1%" beside a fallback disclaimer).
+- The fallback table was refreshed to the 30 Nov 2026 snapshot (SYM 60.9%,
+  MCS 76.7%, TCT 36.7% — previously 26.9 / 57.8 / 19.6, which reordered the
+  list before the first Analyze).
+
+### Freshness
+
+The stocks page now fetches `torn/?selections=stocks` plus the payout items
+itself (30-minute TTL, cached key) and re-renders, with a `prices 3h ago` chip
+and a **↻ Prices** button for a forced refresh. Item prices merge into the
+existing cache instead of replacing the full Analyze list.
+
+### Networth copy
+
+The hardcoded "top-ROI core: SYM → TCI → FHG → MCS" is gone (TCI is a passive
+perk with no ROI rank), as is "PRN — Job points" (PRN pays Erotic DVDs). The
+Economy tab now lists the top five marginal purchases from the same engine and
+names the player's actual owned core.
+
+### Formatting / accessibility
+
+`$2.7B` instead of `$2699M`, compact share counts, and a contrast pass on the
+panel's 9–11px text (`#ff8a80` on `#333`, `#b3b3b3` on `#383838`).
+
+**Verified** with the new `stocks-sim.html` harness (headless Chrome,
+`--dump-dom`, 0 page errors):
+
+| Scenario | Result |
+|---|---|
+| default | 35 cards; BAG/CBD present; EVL `✓ OWNED` at 12.50% block / 6.25% marginal, priced `(computed)` from Ecstasy; FHG top-up is `BEST NEXT` at 70.5% marginal; header recommends FHG top-up, best affordable TCT |
+| `notype=1` | benefit.type missing → MCS/EVL still `ACTIVE (stackable)`, increments parsed; identical ranking to default |
+| `nomarket=1` | `Stock prices not cached`; no negative gap; TSB `(fallback est.)`, not `(perk)`; no `next buy` shown |
+| `noitems=1` | live costs retained; item payouts fall back per-stock (`fallback est.`), not per-panel; cash stocks stay `computed` |
+| `nomoney=1` | `$0 liquid`; gap stays positive |
+| `maxed=1` | MCS at the 10-block cap (358.05M sh) shows `✓ OWNED · MAX`, `max blocks owned`, no `next buy`, no marginal rank |
+| `nomarket=1&refresh=1` | auto-refresh writes `twa_stock_market_ts`, re-renders 35 priced cards, chip reads `prices just now` |
+
+Gates: `SYNTAX_OK`, 482,611 bytes, UTF-8 no BOM, LF-only, forbidden colours 0.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -661,7 +748,8 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
 | `shop-sim.html` | Mission Shop buy advisor on a replica of Torn's Missions DOM. Stubs `fetch` (inventory / owned mods / mod catalogue) so every BUY / MAYBE / SKIP branch renders offline. **Needs `?sid=missions` in the URL** — the panel gates on it, so open `shop-sim.html?sid=missions`. |
 | `profile-sim.html` | Profile dossier on a replica profile page. Stubs `GM_xmlhttpRequest` for the target profile, your faction's ranked war, and BSP. Open `profile-sim.html?profiles=1&XID=123`. Add `&scenario=nobsp`, `&scenario=samefaction`, `&scenario=thin`, `&scenario=nostats` or `&scenario=nowar` for the degraded branches, or `&action=full` / `&action=close` to exercise the buttons. |
-| `script.js` | The patched v5.6.18 userscript under test. |
+| `stocks-sim.html` | Stock ROI Advisor on a replica Stock Exchange page. Seeds the GM caches with a real 30 Nov 2026 market snapshot and a portfolio (MCS, SYM, full EVL/BAG, partial FHG). Open `stocks-sim.html?sid=stocks`; add `&notype=1`, `&nomarket=1`, `&noitems=1`, `&nomoney=1`, `&maxed=1`, or `&nomarket=1&refresh=1` for the refresh path. |
+| `script.js` | The patched v5.6.19 userscript under test. |
 
 ### How to run
 
@@ -695,7 +783,7 @@ Gain math independently re-derived outside the script:
 
 ## Notes
 
-- `sim/script.js` is **7,010 lines** — upstream v5.6.6 (5,747 lines) plus the fixes,
+- `sim/script.js` is **7,247 lines** — upstream v5.6.6 (5,747 lines) plus the fixes,
   less the two removed tab renderers, plus the native embeds added since.
 - No diagnostic/`console.error` scaffolding remains.
 - Files are UTF-8 **without BOM**. (Windows PowerShell 5.1 `Get-Content` reads

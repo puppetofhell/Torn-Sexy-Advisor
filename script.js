@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.18
+// @version      5.6.19
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.18';
+    const TWA_VERSION = '5.6.19';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -718,6 +718,7 @@
                         bankBalance: Number(data.money && data.money.bank && data.money.bank.balance) || 0
                     }));
                     GM_setValue('twa_cached_stock_market', JSON.stringify(globalStockMarket));
+                    GM_setValue('twa_stock_market_ts', Date.now());
                     GM_setValue('twa_cached_item_prices', JSON.stringify(globalItemPrices));
                     GM_setValue('twa_cached_point_price', JSON.stringify(globalPointPrice));
                     GM_setValue('twa_cached_bars', JSON.stringify(globalBarsData || {}));
@@ -981,18 +982,20 @@
         {
             const plan = buildStockPlan(d.stocks || {}, globalStockMarket, globalItemPrices, globalPointPrice);
             const nb = plan.next;
-            if (nb && nb.blockCost) {
+            if (nb && nb.marginalCost) {
                 const liquid = computeLiquidCash({ onhand: d.money_onhand, vault: d.vault_amount, cityBankAmount: d.city_bank && d.city_bank.amount, cityBankTimeLeft: d.city_bank && d.city_bank.time_left, cayman: d.cayman_bank, wallet: d.money && d.money.wallet, bankBalance: d.money && d.money.bank && d.money.bank.balance });
-                const cost = nb.nextIncrementCost || nb.blockCost;
+                const cost = nb.marginalCost;
+                const roi = nb.marginalRoi || nb.roiAnnual || 0;
+                const label = nb.isPartial ? 'Stock Top-Up' : (nb.isOwned ? 'Next Stock Block' : 'Stock Block');
                 iconEl.innerText = '📈';
-                titleEl.innerHTML = `${nb.acronym} Stock Block${nb.isPartial ? ' (Top-Up)' : ''} — ${nb.benefit.split('(')[0].trim()}`;
+                titleEl.innerHTML = `${nb.acronym} ${label} — ${nb.benefit.split('(')[0].trim()}`;
                 if (liquid >= cost) {
-                    tagEl.innerText = `~$${formatShortNumber(cost)} • ${(nb.roiAnnual * 100).toFixed(1)}%/yr ${nb.roiSource} • Affordable ✓`;
+                    tagEl.innerText = `~$${formatShortNumber(cost)} • ${(roi * 100).toFixed(1)}%/yr marginal ${nb.roiSource} • Affordable ✓`;
                     tagEl.style.background = 'var(--accent-green)';
                     tagEl.style.color = '#000';
                 } else {
                     const gap = cost - liquid;
-                    tagEl.innerText = `Save $${formatShortNumber(gap)} more → ${(nb.roiAnnual * 100).toFixed(1)}%/yr ${nb.roiSource}`;
+                    tagEl.innerText = `Save $${formatShortNumber(gap)} more → ${(roi * 100).toFixed(1)}%/yr marginal ${nb.roiSource}`;
                     tagEl.style.background = '#6a6a6a';
                     tagEl.style.color = '#fff';
                 }
@@ -1053,15 +1056,32 @@
             nwAdvice += `<div class="advice-item warning"><strong>⚠️ High Wallet Cash ($${Math.round(wallet).toLocaleString('en-US')}):</strong> Carrying over $50M in your wallet makes you a prime mugging target during Ranked Wars. Vault it, buy stocks, or store it in faction/ghost trades!</div>`;
         }
 
+        // Stock advice is driven by the same marginal-ROI engine as the Stock
+        // Exchange panel. The old copy hardcoded "SYM → TCI → FHG → MCS" as
+        // the "top-ROI core" (TCI is a passive perk with no ROI rank) and
+        // called PRN "Job points" (it pays Erotic DVDs) — both wrong, and both
+        // blind to what the player already owns.
+        const stockPlan = buildStockPlan(d.stocks || {}, globalStockMarket, globalItemPrices, globalPointPrice);
+        const liquidCash = computeLiquidCash({ onhand: d.money_onhand, vault: d.vault_amount, cityBankAmount: d.city_bank && d.city_bank.amount, cityBankTimeLeft: d.city_bank && d.city_bank.time_left, wallet: d.money && d.money.wallet, bankBalance: d.money && d.money.bank && d.money.bank.balance });
+        const stockPicks = stockPlan.rows
+            .filter(r => !r.perkOnly && r.marginalRoi > 0 && r.marginalCost > 0)
+            .sort((a, b) => b.marginalRoi - a.marginalRoi)
+            .slice(0, 5);
+        const ownedCore = stockPlan.rows
+            .filter(r => r.isOwned && !r.perkOnly && r.roiAnnual != null)
+            .sort((a, b) => b.roiAnnual - a.roiAnnual)
+            .slice(0, 5)
+            .map(r => r.acronym);
+
         if (stocks < total * 0.4 && bank >= 2000000000) {
-            nwAdvice += `<div class="advice-item"><strong>Top Stock Blocks by ROI Order:</strong> Invest excess cash into Torn's highest-ROI dividend blocks in this order:<br>
-            1. <strong>SYM</strong> (Symbiotic) — 1x Drug Pack every 7 days (~highest ROI)<br>
-            2. <strong>TCI</strong> (Torn City Investments) — +10% Bank Interest (essential with $2B bank)<br>
-            3. <strong>FHG</strong> (Feathery Hotels) — 1x Feathery Hotel Coupon every 7 days<br>
-            4. <strong>MCS</strong> (Mc Smoogle) — +100 Energy every 7 days<br>
-            5. <strong>HRG / PRN</strong> — Property upgrades & Job points</div>`;
+            const pickLines = stockPicks.length
+                ? stockPicks.map((r, i) => `${i + 1}. <strong>${r.acronym}</strong> — ${r.isPartial ? 'top-up' : (r.isOwned ? 'next block' : 'first block')} ~$${formatShortNumber(r.marginalCost)} @ <strong>${(r.marginalRoi * 100).toFixed(1)}%/yr</strong> marginal`).join('<br>')
+                : 'No priced blocks available yet — run Analyze on the dashboard.';
+            nwAdvice += `<div class="advice-item"><strong>Top Stock Blocks by Marginal ROI:</strong> Every block is ranked by the return on the <em>next</em> purchase — new block, partial top-up, or the next doubling increment of a block you already own.<br>
+            ${pickLines}<br>
+            <span style="color:#bbb;">Pick the highest return you can actually afford${liquidCash ? ` with ~$${formatShortNumber(liquidCash)} liquid` : ''}. Shares are sellable, but selling costs a 0.1% fee.</span></div>`;
         } else if (stocks >= total * 0.5) {
-            nwAdvice += `<div class="advice-item success"><strong>✅ Strong Stock Portfolio:</strong> Over 50% of your networth is working in the Stock Market. Make sure you already hold the top-ROI core: <strong>SYM → TCI → FHG → MCS</strong> before stacking lower-ROI blocks.</div>`;
+            nwAdvice += `<div class="advice-item success"><strong>✅ Strong Stock Portfolio:</strong> Over 50% of your networth is working in the Stock Market. Your current top-ROI holdings: <strong>${ownedCore.length ? ownedCore.join(' → ') : 'none ranked yet'}</strong>. Before stacking lower-ROI blocks, compare the next block's marginal return in the Stock Exchange panel.</div>`;
         }
 
         if (items > 200000000) {
@@ -4839,37 +4859,52 @@
     //
     // REGRESSION NOTE: the pre-5.4 stock-ID map was from the OLD (pre-2019)
     // stock market and was wrong for every benefit stock (e.g. it claimed
-    // SYM=11/FHG=19; the real new-market IDs are SYM=16/FHG=15). That bug made
-    // owned-block detection fail, so the panel kept recommending SYM to players
-    // who already owned it. Live data from torn/?selections=stocks is keyed by
-    // stock ID and includes the acronym — it is always authoritative; the map
-    // below is only an offline fallback. ID 1 is deliberately unmapped rather
-    // than guessed.
+    // SYM=11/FHG=19; the real market IDs are SYM=16/FHG=15). A later partial
+    // fix still shifted IDs 20+ (BAG was mapped to 24, MCS to 26) and kept the
+    // retired TNG/TNE tickers at 28/29. Rebuilt in 5.6.19 from two independent
+    // live-API consumers (R4G3RUNN3R's Stock Investment Advisor and the
+    // "Live Stock Roi" script), which agree on all 35 IDs. Live data from
+    // torn/?selections=stocks is keyed by stock ID and includes the acronym —
+    // it is always authoritative; this map is only for offline caches.
     // =========================================================================
     const TORN_STOCK_ID_FALLBACK = {
-        2: 'TCI', 3: 'SYS', 4: 'LAG', 5: 'IOU', 6: 'GRN', 7: 'THS', 8: 'YAZ',
-        9: 'TCT', 10: 'CNC', 11: 'MSG', 12: 'TMI', 13: 'TCP', 14: 'IIL',
-        15: 'FHG', 16: 'SYM', 17: 'LSC', 18: 'PRN', 19: 'EWM', 20: 'TSB',
-        21: 'MUN', 22: 'WSU', 23: 'IST', 24: 'BAG', 25: 'EVL', 26: 'MCS',
-        27: 'WLT', 28: 'TNG', 29: 'TNE', 30: 'HRG', 31: 'TGP', 32: 'ASS', 35: 'PTS'
+        1: 'TSB', 2: 'TCI', 3: 'SYS', 4: 'LAG', 5: 'IOU', 6: 'GRN',
+        7: 'THS', 8: 'YAZ', 9: 'TCT', 10: 'CNC', 11: 'MSG', 12: 'TMI',
+        13: 'TCP', 14: 'IIL', 15: 'FHG', 16: 'SYM', 17: 'LSC', 18: 'PRN',
+        19: 'EWM', 20: 'TCM', 21: 'ELT', 22: 'HRG', 23: 'TGP', 24: 'MUN',
+        25: 'WSU', 26: 'IST', 27: 'BAG', 28: 'EVL', 29: 'MCS', 30: 'WLT',
+        31: 'TCC', 32: 'ASS', 33: 'CBD', 34: 'LOS', 35: 'PTS'
     };
 
     // Benefit-block share requirements, verified against the Torn wiki
-    // (wiki.torn.com/wiki/Stock_Market, checked 2026-11). The live API
+    // (wiki.torn.com/wiki/Stock_Market, checked 2026-11). All 35 stocks that
+    // offer a benefit are listed here — the pre-5.6.19 table covered only 22,
+    // so BAG (owned by many players for the ammo pack) and the newer CBD were
+    // invisible, and eleven passive perks never appeared at all. The live API
     // benefit.requirement overrides these whenever available.
     const TORN_BENEFIT_REQUIREMENTS = {
-        SYM: 500000, TCI: 1500000, FHG: 2000000, LSC: 500000,
-        MCS: 350000, EVL: 100000, IST: 100000, TCT: 100000,
-        PRN: 1000000, ASS: 1000000, MUN: 5000000, PTS: 10000000,
-        HRG: 10000000, GRN: 500000, IOU: 3000000, TMI: 6000000,
-        CNC: 7500000, TSB: 3000000, EWM: 1000000, THS: 150000,
-        LAG: 750000, TCC: 7500000
+        // active dividends
+        SYM: 500000, FHG: 2000000, LSC: 500000, MCS: 350000, EVL: 100000,
+        TCT: 100000, PRN: 1000000, ASS: 1000000, MUN: 5000000, PTS: 10000000,
+        HRG: 10000000, GRN: 500000, IOU: 3000000, TMI: 6000000, CNC: 7500000,
+        TSB: 3000000, EWM: 1000000, THS: 150000, LAG: 750000, TCC: 7500000,
+        BAG: 3000000, CBD: 350000,
+        // passive perks (one block, binary)
+        TCI: 1500000, IST: 100000, ELT: 5000000, IIL: 1000000, LOS: 7500000,
+        MSG: 300000, SYS: 3000000, TCP: 1000000, TCM: 1000000, TGP: 2500000,
+        WSU: 1000000, WLT: 9000000, YAZ: 1000000
     };
 
     // Offline fallback (%/yr) used ONLY before the first Analyze (no live
-    // block cost available). Once prices are cached, value-based numbers win.
+    // block cost available), or when the API key cannot read prices. Refreshed
+    // in 5.6.19 from the 30 Nov 2026 market snapshot — the old table held six
+    // stale entries (SYM was listed at 26.9% when the live block yielded 60.9%,
+    // TCT 19.6% vs 36.7%), which reordered the list on a fresh install.
     const TORN_STOCK_FALLBACK_ANNUAL_ROI = {
-        MCS: 0.578, FHG: 0.414, SYM: 0.269, PRN: 0.327, HRG: 0.25, TCT: 0.196
+        MCS: 0.767, SYM: 0.609, FHG: 0.405, TCT: 0.367, PRN: 0.312,
+        PTS: 0.291, GRN: 0.284, IOU: 0.264, THS: 0.262, MUN: 0.261,
+        TMI: 0.217, HRG: 0.198, EWM: 0.190, TSB: 0.170, LSC: 0.165,
+        CNC: 0.151, EVL: 0.125, ASS: 0.101, LAG: 0.039, TCC: 0.014
     };
 
     // The benefit stocks this advisor ranks. Order here is irrelevant — the
@@ -4880,11 +4915,11 @@
     //  - "value est.": community-researched annual dollar value (Torn Stock
     //    Advisor 1.19.0 BENEFIT_VALUES + Torn wiki), divided by the live block
     //    cost. Replaces the old thin percentage guesses.
-    //  - perkOnly stocks (TCI/EVL/IST/LSC): value depends on the player's own
-    //    bank/education/candy usage, so no honest single ROI exists — shown
-    //    unranked as perks instead of fake percentages.
+    //  - perkOnly stocks (TCI/IST and the constant-company perks): value
+    //    depends on the player's own bank/education/company usage, so no honest
+    //    single ROI exists — shown unranked instead of fake percentages.
     const TORN_STOCK_BENEFITS = [
-        { acronym: 'MCS', name: 'Mc Smoogle Corporation', benefit: '+100 Energy every 7 days (accelerates training; caps at 10 blocks; valued via cheapest energy can at your live energy-drink perk multiplier)', computed: 'energy' },
+        { acronym: 'MCS', name: 'Mc Smoogle Corporation', benefit: '+100 Energy every 7 days (accelerates training; caps at 10 blocks; valued via cheapest energy can at your live energy-drink perk multiplier)', computed: 'energy', maxIncrements: 10 },
         { acronym: 'FHG', name: 'Feathery Hotels Group', benefit: '1x Feathery Hotel Coupon (FHC) every 7 days', computed: 367 },
         { acronym: 'SYM', name: 'Symbiotic Ltd.', benefit: '1x Drug Pack every 7 days (10x Xanax or 10x Vicodin)', computed: 370, annualValue: 225422019, valueNote: 'fallback est.; live Drug Pack price used after Analyze' },
         { acronym: 'PRN', name: 'Performance Ribaldry', benefit: '1x Erotic DVD every 7 days', computed: 366 },
@@ -4898,14 +4933,27 @@
         { acronym: 'IOU', name: 'Insured On Us', benefit: '$12,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 12000000 },
         { acronym: 'TCT', name: 'The Torn City Times', benefit: '$1,000,000 cash every 31 days', computed: 'cash', cashPerCycle: 1000000 },
         { acronym: 'MUN', name: 'Munster Beverage Corp.', benefit: '1x Six Pack of Energy Drink every 7 days', computed: 818, annualValue: 708852161, valueNote: 'fallback est.; live six-pack price used after Analyze' },
-        { acronym: 'LSC', name: 'Lucky Shots Casino', benefit: '1x Lottery Voucher every 7 days', computed: 369, annualValue: 50685516, valueNote: 'valued at live voucher market price' },
+        { acronym: 'LSC', name: 'Lucky Shots Casino', benefit: '1x Lottery Voucher every 7 days', computed: 369, annualValue: 50685516, valueNote: 'fallback est.; live voucher market price used after Analyze' },
         { acronym: 'TCC', name: 'Torn City Clothing', benefit: '1x Clothing Cache every 31 days', annualValue: 53869716, valueNote: 'cache value (community/FFScouter-derived; not live-priced)' },
         { acronym: 'ASS', name: 'Alcoholics Synonymous', benefit: '1x Six Pack of Alcohol every 7 days', computed: 817, annualValue: 36628584, valueNote: 'fallback est.; live six-pack price used after Analyze' },
-        { acronym: 'PTS', name: 'PointLess', benefit: '100 Points every 7 days', computed: 'points', annualValue: 500000000, valueNote: 'fallback ≈$9.6M/wk @ ~$96k/point (community)' },
+        { acronym: 'PTS', name: 'PointLess', benefit: '100 Points every 7 days', computed: 'points', annualValue: 500000000, valueNote: 'fallback ≈$9.6M/wk @ ~$96k/point (community); live points price used after Analyze' },
+        { acronym: 'EVL', name: 'Evil Ducks Candy Corp', benefit: '1000 Happy every 7 days (valued at the live Ecstasy price — 250 happy per pill)', computed: 197, itemQty: 4 },
+        { acronym: 'BAG', name: "Big Al's Gun Shop", benefit: '1x Ammunition Pack every 7 days (special ammo pack)', unpriced: true, valueNote: 'the pack has no stable market price — cost and ownership are tracked, ROI is not ranked' },
+        { acronym: 'CBD', name: 'Herbal Releaf Co.', benefit: '50 Nerve every 7 days', unpriced: true, valueNote: 'nerve has no direct market price — cost and ownership are tracked, ROI is not ranked' },
         { acronym: 'TCI', name: 'Torn City Investments', benefit: '+10% Bank Interest — worth 10% of YOUR bank interest/yr (max-bank ≈ $4.8M/yr)', perkOnly: true },
-        { acronym: 'EVL', name: 'Evil Ducks Candy Corp', benefit: '1000 Happy every 7 days (random)', perkOnly: true },
         { acronym: 'IST', name: 'International School TC', benefit: 'All education courses free (constant)', perkOnly: true },
-        { acronym: 'LAG', name: 'Legal Authorities Group', benefit: '1x Lawyer Business Card every 7 days', computed: 368 }
+        { acronym: 'LAG', name: 'Legal Authorities Group', benefit: '1x Lawyer Business Card every 7 days', computed: 368 },
+        { acronym: 'ELT', name: 'Empty Lunchbox Traders', benefit: '10% discount on all home upgrades (constant)', perkOnly: true },
+        { acronym: 'IIL', name: 'I Industries Ltd.', benefit: '50% faster virus coding (constant)', perkOnly: true },
+        { acronym: 'LOS', name: 'Lo Squalo Waste', benefit: '+25% mission credits and mission money (constant)', perkOnly: true },
+        { acronym: 'MSG', name: 'Messaging Inc.', benefit: 'Free classified advertising (constant)', perkOnly: true },
+        { acronym: 'SYS', name: 'Syscore MFG', benefit: 'Advanced firewall for you and your company (constant)', perkOnly: true },
+        { acronym: 'TCP', name: 'TC Media Productions', benefit: 'Company sales boost (constant)', perkOnly: true },
+        { acronym: 'TCM', name: 'Torn City Motors', benefit: '+10% racing skill gain (constant)', perkOnly: true },
+        { acronym: 'TGP', name: 'Tell Group Plc.', benefit: 'Company advertising boost (constant)', perkOnly: true },
+        { acronym: 'WSU', name: 'West Side University', benefit: '−10% education course time (constant)', perkOnly: true },
+        { acronym: 'WLT', name: 'Wind Lines Travel', benefit: 'Private jet access — immune to flight-delay company specials (constant)', perkOnly: true },
+        { acronym: 'YAZ', name: 'Yazoo', benefit: 'Free banner advertising (constant)', perkOnly: true }
     ];
 
     // ── Liquid cash ─────────────────────────────────────────
@@ -4932,6 +4980,78 @@
         // and Cayman (7-day withdrawal delay) are capital but not spendable.
         const maturedCity = (cityAmount > 0 && cityTimeLeft === 0) ? cityAmount : 0;
         return onhand + vault + maturedCity + legacyBank;
+    }
+
+    // ── Stock-price freshness ───────────────────────────────
+    // The stock panel used to wait for a full dashboard Analyze before it had
+    // any prices, so a fresh install ranked blocks from a stale hardcoded
+    // table. If a key is stored, fetch the two cheap selections the panel
+    // needs (market + the 15 payout items) at most once per 30 minutes and
+    // re-render. Kept at top level: the native stocks panel calls it outside
+    // the dashboard closure.
+    const TWA_STOCK_MARKET_TTL_MS = 30 * 60 * 1000;
+    const TWA_STOCK_ITEM_IDS = '364,365,366,367,368,369,370,197,817,818,985,986,987,530,532,533';
+
+    function twaFetchMarketJson(url) {
+        return new Promise((resolve, reject) => {
+            if (typeof GM_xmlhttpRequest === 'function') {
+                GM_xmlhttpRequest({
+                    method: 'GET',
+                    url: url,
+                    timeout: 10000,
+                    onload: (res) => {
+                        try {
+                            const data = JSON.parse((res && res.responseText) || '{}');
+                            if (data && data.error) reject(new Error(data.error.error || 'API error'));
+                            else resolve(data);
+                        } catch (e) { reject(e); }
+                    },
+                    onerror: () => reject(new Error('network error')),
+                    ontimeout: () => reject(new Error('timeout'))
+                });
+            } else if (typeof fetch === 'function') {
+                fetch(url).then(r => r.json()).then(resolve, reject);
+            } else {
+                reject(new Error('no transport'));
+            }
+        });
+    }
+
+    function twaRefreshStockMarket(onDone, force) {
+        if (typeof GM_getValue !== 'function' || typeof GM_setValue !== 'function') return false;
+        const key = GM_getValue('twa_torn_key', '') || '';
+        if (!key) return false;
+        const ts = Number(GM_getValue('twa_stock_market_ts', 0)) || 0;
+        const cached = getStoredData('twa_cached_stock_market', {});
+        if (!force && cached && Object.keys(cached).length && (Date.now() - ts) < TWA_STOCK_MARKET_TTL_MS) return false;
+        if (twaRefreshStockMarket._busy) return false;
+        twaRefreshStockMarket._busy = true;
+        const encKey = encodeURIComponent(key);
+        const finish = () => { twaRefreshStockMarket._busy = false; };
+        Promise.all([
+            twaFetchMarketJson(`https://api.torn.com/torn/?selections=stocks&key=${encKey}`),
+            twaFetchMarketJson(`https://api.torn.com/torn/${TWA_STOCK_ITEM_IDS}?selections=items&key=${encKey}`)
+        ]).then(([stockRes, itemRes]) => {
+            if (stockRes && stockRes.stocks && Object.keys(stockRes.stocks).length) {
+                // Cache only — globalStockMarket lives inside initAdvisorLogic,
+                // which this top-level function cannot reach. The panel now
+                // prefers the cache, so fresh prices still win.
+                GM_setValue('twa_cached_stock_market', JSON.stringify(stockRes.stocks));
+            }
+            if (itemRes && itemRes.items && Object.keys(itemRes.items).length) {
+                // Merge, don't replace: Analyze caches the full item list, and
+                // this panel only re-fetches the payout items it needs.
+                Object.assign(globalItemPrices, itemRes.items);
+                const cachedItems = getStoredData('twa_cached_item_prices', {}) || {};
+                Object.assign(cachedItems, itemRes.items);
+                GM_setValue('twa_cached_item_prices', JSON.stringify(cachedItems));
+            }
+            GM_setValue('twa_stock_market_ts', Date.now());
+            if (typeof onDone === 'function') onDone();
+        }).catch((e) => {
+            console.warn('[TornWarAdvisor] Stock price refresh failed:', e && e.message ? e.message : e);
+        }).then(finish, finish);
+        return true;
     }
 
     function buildStockPlan(userStocks, marketData, itemPrices, pointPrice) {
@@ -5011,11 +5131,19 @@
             const posEntry = positionsByAcronym[st.acronym] || null;
             // 'active' benefits stack in doubling increments; 'passive' ones are
             // binary — one block, extra shares earn nothing (API field
-            // benefit.type, Torn wiki).
-            const benefitType = (live && live.benefit && live.benefit.type === 'active') ? 'active' : 'passive';
+            // benefit.type, Torn wiki). When the API omits `type` (older v1
+            // responses, cached payloads), fall back to our own table: every
+            // ranked dividend stock is active, every perk is passive.
+            const apiType = live && live.benefit && live.benefit.type;
+            const benefitType = apiType
+                ? (apiType === 'active' ? 'active' : 'passive')
+                : (st.perkOnly ? 'passive' : 'active');
             const ownedShares = sharesByAcronym[st.acronym] || 0;
             const isOwned = req > 0 && ownedShares >= req;
             const isPartial = !isOwned && ownedShares > 0 && req > 0;
+            const freqDays = (live && live.benefit && Number(live.benefit.frequency) > 0)
+                ? Number(live.benefit.frequency)
+                : (st.cashPerCycle ? 31 : 7);
 
             let annualValue = null;
             let roiSource = 'est.';
@@ -5026,8 +5154,7 @@
                     // Known cash dividend (wiki-documented payout) — an exact
                     // value, not an estimate; annualized by the LIVE cycle
                     // length from the API (cash stocks pay every 31 days).
-                    const freq = (live && live.benefit && Number(live.benefit.frequency) > 0) ? Number(live.benefit.frequency) : 31;
-                    annualValue = st.cashPerCycle * (365 / freq);
+                    annualValue = st.cashPerCycle * (365 / freqDays);
                     roiSource = 'computed';
                 } else if (st.computed === 'points') {
                     // PTS pays 100 points/week — price them at the live
@@ -5036,17 +5163,29 @@
                     if (pp > 0) { annualValue = 100 * pp * 52; roiSource = 'computed'; }
                 } else if (Number(st.computed) > 0) {   // benefit item ID (FHC 367, EDVD 366 — verified)
                     const v = priceOf(Number(st.computed));
-                    if (v) { annualValue = v * 52; roiSource = 'computed'; }
+                    // itemQty > 1 for multi-item payouts (EVL's 1000 happy =
+                    // 4 Ecstasy pills at 250 happy each). Pre-5.6.19 this
+                    // multiplier was declared but never applied, so EVL was
+                    // understated 4× whenever live prices were available.
+                    if (v) { annualValue = v * (Number(st.itemQty) || 1) * 52; roiSource = 'computed'; }
                 }
             }
             if (annualValue === null && st.annualValue && blockCost) {
                 annualValue = st.annualValue;
                 roiSource = 'value est.';
             }
-            // Offline fallback (no live block cost): last-known community %/yr.
-            let roiAnnual = (blockCost && annualValue) ? annualValue / blockCost : (TORN_STOCK_FALLBACK_ANNUAL_ROI[st.acronym] || null);
-            if (roiSource === 'est.' && !TORN_STOCK_FALLBACK_ANNUAL_ROI[st.acronym]) roiSource = 'perk';
-            const roiCycle = roiAnnual ? roiAnnual / 52 : null;
+            // No live block cost -> last-known market %/yr, clearly labelled.
+            let roiAnnual = (blockCost && annualValue) ? annualValue / blockCost : null;
+            if (roiAnnual === null && TORN_STOCK_FALLBACK_ANNUAL_ROI[st.acronym]) {
+                roiAnnual = TORN_STOCK_FALLBACK_ANNUAL_ROI[st.acronym];
+                roiSource = 'fallback est.';
+            }
+            // Honest labels for unranked states. Pre-5.6.19 every stock without
+            // a live price was stamped "(perk)", so plain cash dividends looked
+            // like usage-dependent perks.
+            if (roiAnnual === null) {
+                roiSource = st.perkOnly ? 'perk' : (st.unpriced ? 'unpriced' : 'no data');
+            }
             // Benefit stacking: for 'active' benefits the cumulative shares of N
             // blocks = req × (2^N − 1), so bbCount = floor(log2(shares/req + 1));
             // 'passive' benefits are binary (one block max).
@@ -5057,31 +5196,61 @@
                 const cumulative = req * (Math.pow(2, incrementsOwned) - 1);
                 sharesAboveBlock = Math.max(0, ownedShares - cumulative);
             }
+            const maxedOut = !!(st.maxIncrements && benefitType === 'active' && incrementsOwned >= st.maxIncrements);
             // Next spend: the top-up REMAINDER for a partial block; the doubled
             // next increment for a stackable (active) owned block, minus shares
             // already banked toward it; nothing for a completed passive block
-            // (extra shares earn nothing — don't advertise a next buy).
+            // or a maxed-out stack (extra shares earn nothing).
             let nextIncrementCost = null;
-            if (blockCost && !isOwned && isPartial) {
-                nextIncrementCost = Math.round((req - ownedShares) * price) || blockCost;
-            } else if (blockCost && isOwned && benefitType === 'active' && price > 0) {
-                const sharesToNext = req * Math.pow(2, incrementsOwned) - sharesAboveBlock;
-                nextIncrementCost = Math.round(sharesToNext * price) || null;
-            } else if (blockCost) {
-                nextIncrementCost = blockCost;
+            if (blockCost && price > 0) {
+                if (isPartial) {
+                    nextIncrementCost = Math.round((req - ownedShares) * price) || blockCost;
+                } else if (isOwned && benefitType === 'active' && !maxedOut) {
+                    const sharesToNext = req * Math.pow(2, incrementsOwned) - sharesAboveBlock;
+                    nextIncrementCost = Math.round(sharesToNext * price) || null;
+                } else if (!isOwned && !st.perkOnly) {
+                    nextIncrementCost = blockCost;
+                }
             }
-            // 7-day dividend timer straight from the user's position entry
-            // (Stocks 3.0 user stocks carry dividend: {ready, progress, frequency}).
+            // Marginal ROI of the NEXT purchase — the number that actually
+            // decides where the next dollar goes. A partial top-up earns the
+            // whole block for the remainder cost; an owned active block earns
+            // one more increment for the doubled share count; a new block earns
+            // its first increment. Pre-5.6.19 the panel ranked first blocks
+            // only, so a fresh 36%-ROI stock beat a 38% increment the player
+            // already held, and top-ups were shown at full-block ROI.
+            let marginalCost = null;
+            let marginalRoi = null;
+            if (nextIncrementCost && !st.perkOnly && !maxedOut) {
+                const gainPerIncrement = annualValue || (roiAnnual && blockCost ? roiAnnual * blockCost : 0);
+                if (gainPerIncrement > 0) {
+                    marginalCost = nextIncrementCost;
+                    marginalRoi = gainPerIncrement / nextIncrementCost;
+                }
+            }
+            // Dividend timer straight from the user's position entry (Stocks
+            // 3.0 user stocks carry dividend: {ready, progress, frequency}).
             const div = posEntry && posEntry.dividend ? posEntry.dividend : null;
             const dividendReady = div ? (Number(div.ready) || 0) : 0;
             const dividendProgress = div ? `${Number(div.progress) || 0}/${Number(div.frequency) || 7}d` : null;
-            return Object.assign({}, st, { req, price, blockCost, isLive: price > 0, ownedShares, isOwned, isPartial, benefitType, incrementsOwned, sharesAboveBlock, nextIncrementCost, dividendReady, dividendProgress, annualValue, roiCycle, roiAnnual, roiSource });
+            return Object.assign({}, st, { req, price, blockCost, isLive: price > 0, ownedShares, isOwned, isPartial, benefitType, incrementsOwned, sharesAboveBlock, maxedOut, nextIncrementCost, marginalCost, marginalRoi, dividendReady, dividendProgress, annualValue, roiAnnual, roiSource, freqDays });
         });
 
-        // Perk stocks (no honest ROI) sort last, below everything ranked.
-        const sorted = rows.slice().sort((a, b) => (b.roiAnnual || 0) - (a.roiAnnual || 0) || (a.perkOnly ? 1 : 0) - (b.perkOnly ? 1 : 0));
-        const next = sorted.find(r => !r.isOwned && !r.perkOnly) || null;
-        return { rows: sorted, next: next, sharesByAcronym: sharesByAcronym };
+        // Rank by annual ROI. Unpriced stocks (BAG/CBD) cannot be ranked and
+        // perks depend on usage, so both sink below the ranked list — but they
+        // are still listed with cost and ownership.
+        const tier = (r) => r.perkOnly ? 2 : (r.roiAnnual == null ? 1 : 0);
+        const sorted = rows.slice().sort((a, b) =>
+            tier(a) - tier(b)
+            || (b.roiAnnual || 0) - (a.roiAnnual || 0)
+            || (b.marginalRoi || 0) - (a.marginalRoi || 0));
+        // The next dollar: highest marginal ROI among every purchasable
+        // increment (new block, partial top-up, or an owned block's next
+        // doubling), not merely the best first block.
+        const next = sorted
+            .filter(r => r.marginalRoi > 0 && r.marginalCost > 0)
+            .sort((a, b) => b.marginalRoi - a.marginalRoi || a.marginalCost - b.marginalCost)[0] || null;
+        return { rows: sorted, next: next, hasPrices: rows.some(r => r.blockCost), sharesByAcronym: sharesByAcronym };
     }
 
     // Bulletproof container locator across all Torn layouts & SPA views
@@ -6244,54 +6413,86 @@
         wrapper.setAttribute('style', 'margin: 6px 0 10px 0; font-family: Arial, sans-serif; box-sizing: border-box;');
 
         function renderStocksCard() {
-            // Retrieve user's owned stocks from runtime or cached storage
+            // Prefer the GM cache: Analyze writes it, and the panel's own
+            // price refresh updates it. The runtime getters are only a fallback
+            // for the (unlikely) case where the cache write failed.
             const runtimeStocks = (window.TornWarAdvisor && typeof window.TornWarAdvisor.getStocks === 'function' ? window.TornWarAdvisor.getStocks() : {});
-            const stocksData = (runtimeStocks && Object.keys(runtimeStocks).length) ? runtimeStocks : getStoredData('twa_cached_stocks', {});
+            const cachedStocks = getStoredData('twa_cached_stocks', {});
+            const stocksData = (cachedStocks && Object.keys(cachedStocks).length) ? cachedStocks : (runtimeStocks || {});
 
             // Live stock market data (per-share prices + benefit requirements),
-            // fetched during Analyze and cached. Falls back to wiki-verified
-            // requirements + tier estimates (labeled "est.") when offline.
+            // fetched during Analyze or by this panel's refresh.
             const runtimeMarket = (window.TornWarAdvisor && typeof window.TornWarAdvisor.getStockMarket === 'function' ? window.TornWarAdvisor.getStockMarket() : {});
-            const marketData = (runtimeMarket && Object.keys(runtimeMarket).length) ? runtimeMarket : getStoredData('twa_cached_stock_market', {});
+            const cachedMarket = getStoredData('twa_cached_stock_market', {});
+            const marketData = (cachedMarket && Object.keys(cachedMarket).length) ? cachedMarket : (runtimeMarket || {});
 
             const itemPrices = getStoredData('twa_cached_item_prices', {});
             const plan = buildStockPlan(stocksData, marketData, itemPrices, getStoredData('twa_cached_point_price', 0));
             const stockStatusList = plan.rows;
 
             // PORTFOLIO ANALYSIS: what you own, what it cost, what liquid cash
-            // you have (wallet + bank balance), and whether the next-best block
-            // is actually affordable right now.
+            // you have (wallet + bank balance), and whether the next-best
+            // purchase is actually affordable right now.
             const money = getStoredData('twa_cached_money', {});
             const liquid = computeLiquidCash(money);
-            const ownedBlocks = stockStatusList.filter(s => s.isOwned);
+            const shortMoney = (n) => {
+                const v = Number(n) || 0;
+                if (v >= 1e9) return '$' + (v / 1e9).toFixed(2).replace(/\.?0+$/, '') + 'B';
+                if (v >= 1e6) return '$' + (v / 1e6).toFixed(v >= 1e8 ? 0 : 1).replace(/\.0$/, '') + 'M';
+                if (v >= 1e3) return '$' + Math.round(v / 1e3) + 'k';
+                return '$' + Math.round(v);
+            };
+            const shortShares = (n) => {
+                const v = Number(n) || 0;
+                if (v >= 1e6) return (v / 1e6).toFixed(v % 1e6 ? 1 : 0).replace(/\.0$/, '') + 'M';
+                if (v >= 1e3) return Math.round(v / 1e3) + 'k';
+                return String(v);
+            };
             const holdings = stockStatusList.filter(s => s.ownedShares > 0);
             const investedValue = holdings.reduce((sum, s) => sum + s.ownedShares * (s.price || 0), 0);
             const holdingsLabel = holdings.length
                 ? holdings.map(s => s.isOwned
                     ? `${s.acronym}${s.incrementsOwned > 1 ? '×' + s.incrementsOwned : ''} ✓${s.dividendReady ? '★' : ''}`
-                    : `${s.acronym} (${(s.ownedShares / 1000).toFixed(0)}k/${(s.req / 1000).toFixed(0)}k sh)`).join(', ')
+                    : `${s.acronym} (${shortShares(s.ownedShares)}/${shortShares(s.req)} sh)`).join(', ')
                 : 'no blocks yet (run Analyze)';
-            const portfolioSummary = `Portfolio: ${holdingsLabel}${investedValue ? ' • ~$' + (investedValue / 1e6).toFixed(0) + 'M held' : ''} • $${(liquid / 1e6).toFixed(0)}M liquid`;
+            const portfolioSummary = `Portfolio: ${holdingsLabel}${investedValue ? ' • ~' + shortMoney(investedValue) + ' held' : ''} • ${shortMoney(liquid)} liquid`;
 
-            // Recommend the highest-ROI block you don't own, with affordability.
-            let nextStockToBuy = plan.next;
+            // Recommend the highest MARGINAL return per dollar — a partial
+            // top-up or an owned block's next doubling increment can easily
+            // beat a brand-new block.
+            const nextStockToBuy = plan.next;
             let bestAffordable = null;
-            if (nextStockToBuy) {
-                if (nextStockToBuy.nextIncrementCost && liquid >= nextStockToBuy.nextIncrementCost) {
-                    nextStockToBuy.affordable = true;
-                } else {
-                    bestAffordable = stockStatusList.find(s => !s.isOwned && !s.perkOnly && s.nextIncrementCost && s.nextIncrementCost <= liquid) || null;
-                }
+            if (nextStockToBuy && nextStockToBuy.marginalCost && liquid >= nextStockToBuy.marginalCost) {
+                nextStockToBuy.affordable = true;
+            } else if (nextStockToBuy) {
+                bestAffordable = stockStatusList
+                    .filter(s => s !== nextStockToBuy && s.marginalCost && s.marginalCost <= liquid)
+                    .sort((a, b) => b.marginalRoi - a.marginalRoi)[0] || null;
             }
+            const actLabel = (s) => s.isPartial ? 'top-up ' : (s.isOwned ? 'add block ' : '');
+            const nextRoi = nextStockToBuy ? (nextStockToBuy.marginalRoi || nextStockToBuy.roiAnnual) : null;
+            const pricesChip = (() => {
+                const hasMarket = marketData && Object.keys(marketData).length > 0;
+                if (!hasMarket) return '<span style="color:#ffb74d;">• prices not cached</span>';
+                const ts = Number(typeof GM_getValue !== 'undefined' ? GM_getValue('twa_stock_market_ts', 0) : 0) || 0;
+                if (!ts) return '<span style="color:#b3b3b3;">• prices from last Analyze</span>';
+                const mins = Math.round((Date.now() - ts) / 60000);
+                const label = mins < 1 ? 'just now' : (mins < 60 ? mins + 'm ago' : Math.round(mins / 60) + 'h ago');
+                return `<span style="color:#b3b3b3;">• prices ${label}</span>`;
+            })();
 
             const topBarRecommendation = portfolioSummary + ' — ' + (!nextStockToBuy
-                ? '<strong style="color:var(--accent-green, #82c91e);">All ROI Blocks Owned!</strong>'
-                : `<strong style="color:#ff5252;">${nextStockToBuy.acronym}</strong>` +
-                  (nextStockToBuy.nextIncrementCost ? ` ~$${(nextStockToBuy.nextIncrementCost / 1e6).toFixed(0)}M • ${(nextStockToBuy.roiAnnual * 100).toFixed(1)}%/yr ${nextStockToBuy.roiSource}` : ' (run Analyze for live cost)') +
-                  (nextStockToBuy.affordable
-                    ? ' <strong style="color:#82c91e;">✓ Affordable now</strong>'
-                    : ` <strong style="color:#ff8a80;">(need $${(((nextStockToBuy.nextIncrementCost || 0) - liquid) / 1e6).toFixed(0)}M more liquid)</strong>` +
-                      (bestAffordable ? ` • best affordable now: <strong style="color:#82c91e;">${bestAffordable.acronym}</strong> ~$${(bestAffordable.nextIncrementCost / 1e6).toFixed(0)}M @ ${(bestAffordable.roiAnnual * 100).toFixed(1)}%/yr` : '')) +
+                ? (plan.hasPrices
+                    ? '<strong style="color:var(--accent-green, #82c91e);">All ROI Blocks Owned!</strong>'
+                    : '<strong style="color:#ffb74d;">Stock prices not cached — run Analyze (or press Prices) to rank blocks.</strong>')
+                : `<strong style="color:#ff8a80;">${nextStockToBuy.acronym}</strong>` +
+                  (nextStockToBuy.marginalCost && nextRoi
+                    ? ` ${actLabel(nextStockToBuy)}~${shortMoney(nextStockToBuy.marginalCost)} • ${(nextRoi * 100).toFixed(1)}%/yr marginal` +
+                      (nextStockToBuy.affordable
+                        ? ' <strong style="color:#82c91e;">✓ Affordable now</strong>'
+                        : ` <strong style="color:#ffb74d;">(need ${shortMoney(Math.max(0, nextStockToBuy.marginalCost - liquid))} more liquid)</strong>` +
+                          (bestAffordable ? ` • best affordable now: <strong style="color:#82c91e;">${bestAffordable.acronym}</strong> ${actLabel(bestAffordable)}~${shortMoney(bestAffordable.marginalCost)} @ ${(bestAffordable.marginalRoi * 100).toFixed(1)}%/yr` : ''))
+                    : ' <span style="color:#aaa;">(cost data unavailable — press Prices or run Analyze)</span>') +
                   (nextStockToBuy.isPartial ? ` • top-up: ${nextStockToBuy.ownedShares.toLocaleString('en-US')}/${nextStockToBuy.req.toLocaleString('en-US')} sh` : ''));
 
             wrapper.innerHTML = `
@@ -6300,14 +6501,17 @@
                     <div style="background: linear-gradient(180deg, #555555 0%, #333333 100%); padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;">
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:13px;">📈</span>
-                            <strong style="color:#ff5252; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Stock ROI Advisor:</strong>
+                            <strong style="color:#ff8a80; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Stock ROI Advisor:</strong>
                             <span style="color:#ddd; font-size:11px;">
-                                ${topBarRecommendation} ${getDataAgeHtml()}
+                                ${topBarRecommendation} ${pricesChip} ${getDataAgeHtml()}
                             </span>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <button id="twa-toggle-stocks-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
                                 ${isExpanded ? '▲ Hide ROI Hierarchy' : '▼ Stock ROI Hierarchy'}
+                            </button>
+                            <button id="twa-stocks-refresh-btn" style="background:#3f6b3f; color:#fff; border:1px solid #4f8b4f; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;" title="Fetch live stock + payout prices now">
+                                ↻ Prices
                             </button>
                             <button id="twa-stocks-dashboard-btn" style="background:#82c91e; color:#000; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer;">
                                 Networth
@@ -6318,55 +6522,67 @@
                     <!-- Collapsible Stock Recommendations -->
                     <div id="twa-native-stocks-details" style="display: ${isExpanded ? 'block' : 'none'}; padding: 8px 10px; border-top: 1px solid #444444; background: #383838;">
                         <div style="background:rgba(130, 201, 30,0.08); border-left:3px solid #82c91e; padding:6px 8px; border-radius:0; margin-bottom:8px; font-size:11px; color:#eee;">
-                            <strong>🎯 ROI Rankings:</strong> Stocks are ranked by <strong>annualized ROI = (benefit value ÷ block cost) × 52 weeks</strong> — TornStats-style methodology, computed from live official-API prices. <strong>"computed"</strong> = benefit priced from live official-API data (item payouts: FHC/Drug Pack/six-packs/vouchers, energy cans, points market; or exact documented cash dividends); <strong>"value est."</strong> = researched value ÷ live block cost (HRG = expected value of a random property, wiki 1/13 Trailer→Private Island, ×0.75 estate-resale haircut ≈ $45.4M per 31-day payout — same methodology as FFScouter's investment-returns table). <strong>PERK</strong> stocks (TCI bank interest, IST education…) depend on your own usage, so they're listed unranked instead of getting fake percentages. Recommendations factor in your owned blocks AND your liquid cash (wallet + bank) — each extra block costs double.
+                            <strong>🎯 ROI Rankings:</strong> Each block is scored by <strong>annualized ROI = annual benefit value ÷ cost</strong>, computed from live official-API prices whenever available (exact cash dividends; item payouts: FHC/Drug Pack/six-packs/vouchers; energy cans; points market). <strong>"value est."</strong> = researched value ÷ live block cost (HRG = expected value of a random property, wiki 1/13 Trailer→Private Island, ×0.75 estate-resale haircut). <strong>"marginal"</strong> is the return on your <em>next</em> purchase: a partial top-up, the next doubling increment of a block you own, or a first block — the panel buys the best marginal return, not just the best headline percentage. <strong>PERK</strong> stocks (TCI bank interest, IST education…) depend on your own usage and are listed unranked; <strong>BAG/CBD</strong> pay loot that has no stable market price, so they are tracked but not ROI-ranked. Recommendations use liquid cash (wallet + vault + matured bank) only.
                         </div>
 
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px;">
                             ${stockStatusList.map((s, idx) => {
                                 const isNext = (nextStockToBuy && nextStockToBuy.acronym === s.acronym);
                                 let borderClass = 'border:1px solid #4a4a4a; border-left:3px solid #666;';
-                                let badgeHtml = '<span style="background:#444444; color:#aaa; font-size:9px; padding:1px 5px; border-radius:0;">Unowned</span>';
+                                let badgeHtml = '<span style="background:#444444; color:#ccc; font-size:9px; padding:1px 5px; border-radius:0;">Unowned</span>';
 
                                 if (s.perkOnly) {
                                     badgeHtml = '<span style="background:#242424; color:#90caf9; font-size:9px; padding:1px 5px; border-radius:0;">PERK (value varies)</span>';
                                 } else if (s.isOwned) {
                                     borderClass = 'border:1px solid #2e4432; border-left:3px solid var(--accent-green, #82c91e); background:#18201a;';
-                                    badgeHtml = '<span style="background:var(--accent-green, #82c91e); color:#000; font-weight:bold; font-size:9px; padding:1px 5px; border-radius:0;">✓ OWNED</span>';
+                                    badgeHtml = '<span style="background:var(--accent-green, #82c91e); color:#000; font-weight:bold; font-size:9px; padding:1px 5px; border-radius:0;">✓ OWNED' + (isNext ? ' · BEST NEXT' : '') + (s.maxedOut ? ' · MAX' : '') + '</span>';
                                 } else if (s.isPartial) {
                                     borderClass = 'border:1px solid #82c91e; border-left:4px solid #82c91e; background:#24200f;';
-                                    badgeHtml = '<span style="background:#82c91e; color:#000; font-weight:bold; font-size:9px; padding:1px 6px; border-radius:0;">⚡ TOP UP (' + s.ownedShares.toLocaleString('en-US') + '/' + s.req.toLocaleString('en-US') + ' sh)</span>';
+                                    badgeHtml = '<span style="background:#82c91e; color:#000; font-weight:bold; font-size:9px; padding:1px 6px; border-radius:0;">⚡ TOP UP (' + shortShares(s.ownedShares) + '/' + shortShares(s.req) + ' sh)</span>';
                                 } else if (isNext) {
                                     borderClass = 'border:1px solid #82c91e; border-left:4px solid #82c91e; background:#1e2f16;';
-                                    badgeHtml = '<span style="background:#82c91e; color:#000; font-weight:800; font-size:9px; padding:1px 6px; border-radius:0;">⚡ BUY NEXT (#' + (idx + 1) + ' ROI)</span>';
+                                    badgeHtml = '<span style="background:#82c91e; color:#000; font-weight:800; font-size:9px; padding:1px 6px; border-radius:0;">⚡ BEST NEXT BUY</span>';
+                                } else if (s.unpriced) {
+                                    badgeHtml = '<span style="background:#333333; color:#ffb74d; border:1px solid #665522; font-size:9px; padding:1px 5px; border-radius:0;">UNPRICED</span>';
                                 }
 
                                 const ownedNote = s.ownedShares > 0 && !s.isOwned
-                                    ? ` (you own ${s.ownedShares.toLocaleString('en-US')})`
+                                    ? ` (you own ${shortShares(s.ownedShares)})`
                                     : '';
+                                const rankLabel = s.roiAnnual != null ? '#' + (idx + 1) : '—';
+                                const roiHtml = s.marginalRoi
+                                    ? `<strong style="color:var(--accent-green, #82c91e);">${(s.marginalRoi * 100).toFixed(2)}% / yr</strong> <span style="color:#b3b3b3;">(marginal, ${s.roiSource})</span>` +
+                                      (s.roiAnnual && Math.abs(s.marginalRoi - s.roiAnnual) > 0.0005 ? ` <span style="color:#b3b3b3;">· block ${(s.roiAnnual * 100).toFixed(2)}%</span>` : '')
+                                    : (s.roiAnnual
+                                        ? `<strong style="color:var(--accent-green, #82c91e);">${(s.roiAnnual * 100).toFixed(2)}% / yr</strong> <span style="color:#b3b3b3;">(${s.roiSource})</span>`
+                                        : `<strong style="color:#b3b3b3;">—</strong> <span style="color:#b3b3b3;">(${s.roiSource})</span>`);
+                                const nextBuyHtml = s.marginalCost
+                                    ? ` • next buy: <strong>${shortMoney(s.marginalCost)}</strong>`
+                                    : (s.maxedOut ? ' • max blocks owned' : '');
 
                                 return `
                                     <div style="${borderClass} border-radius:0; padding:6px 8px;">
                                         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:3px;">
                                             <div>
-                                                <strong style="color:#fff; font-size:11px;">#${idx + 1} ${escapeHtml(s.acronym)}</strong>
-                                                <span style="color:#888; font-size:10px;">(${escapeHtml(s.name)})</span>
+                                                <strong style="color:#fff; font-size:11px;">${rankLabel} ${escapeHtml(s.acronym)}</strong>
+                                                <span style="color:#b3b3b3; font-size:10px;">(${escapeHtml(s.name)})</span>
                                             </div>
                                             <div>${badgeHtml}</div>
                                         </div>
                                         <div style="font-size:10px; color:#ddd;">
-                                            Cost: ${s.blockCost ? `<strong>$${(s.blockCost / 1e6).toFixed(0)}M</strong> <span style="color:${s.isLive ? '#82c91e;' : '#888;'};">(${s.isLive ? 'live' : 'est.'})</span>` : '<strong>N/A</strong> <span style="color:#888;">(run Analyze)</span>'} (${s.req ? s.req.toLocaleString('en-US') : '?'} sh${ownedNote}) • ROI: <strong style="color:var(--accent-green, #82c91e);">${s.roiAnnual ? (s.roiAnnual * 100).toFixed(2) + '% / yr' : '—'}</strong> <span style="color:${s.roiSource === 'computed' ? '#82c91e;' : '#888;'};">(${s.roiSource})</span>
+                                            1st block: ${s.blockCost ? `<strong>${shortMoney(s.blockCost)}</strong> <span style="color:${s.isLive ? '#82c91e;' : '#b3b3b3'};">(${s.isLive ? 'live' : 'fallback'})</span>` : '<strong>N/A</strong> <span style="color:#b3b3b3;">(no price data)</span>'} (${s.req ? s.req.toLocaleString('en-US') : '?'} sh${ownedNote}) • ROI: ${roiHtml}${nextBuyHtml}
                                         </div>
-                                        <div style="font-size:10px; color:#aaa; margin-top:2px; line-height:1.3;">
-                                            ${s.isOwned ? `<span style="color:var(--accent-green, #82c91e); font-weight:bold;">Benefit ACTIVE</span>${s.benefitType === 'active' ? ' <span style="color:#888;">(stackable)</span>' : ' <span style="color:#888;">(passive — extra shares don&rsquo;t stack)</span>'}${s.dividendProgress ? ` • payout timer: <strong>${s.dividendProgress}</strong>${s.dividendReady ? ' — <strong style="color:#82c91e;">ready!</strong>' : ''}` : ''} • ` : ''}Benefit: ${escapeHtml(s.benefit)}${s.valueNote ? ` <span style="color:#777;">[${escapeHtml(s.valueNote)}]</span>` : ''}${s.isOwned && s.incrementsOwned > 0 && s.nextIncrementCost ? ` • next block (×${s.incrementsOwned + 1}): <strong>$${(s.nextIncrementCost / 1e6).toFixed(0)}M</strong>` : ''}${s.isPartial && s.nextIncrementCost ? ` • top-up cost: <strong style="color:#cc0000;">$${(s.nextIncrementCost / 1e6).toFixed(1)}M</strong>` : ''}
+                                        <div style="font-size:10px; color:#ccc; margin-top:2px; line-height:1.3;">
+                                            ${s.isOwned ? `<span style="color:var(--accent-green, #82c91e); font-weight:bold;">Benefit ${s.benefitType === 'active' ? 'ACTIVE (stackable)' : 'PASSIVE (one block)'}</span>${s.dividendProgress ? ` • payout timer: <strong>${s.dividendProgress}</strong>${s.dividendReady ? ' — <strong style="color:#82c91e;">ready!</strong>' : ''}` : ''} • ` : ''}Benefit: ${escapeHtml(s.benefit)}${s.valueNote && s.roiSource !== 'computed' ? ` <span style="color:#b3b3b3;">[${escapeHtml(s.valueNote)}]</span>` : ''}${s.isOwned && !s.maxedOut && s.nextIncrementCost ? ` • next block (×${s.incrementsOwned + 1}): <strong>${shortMoney(s.nextIncrementCost)}</strong>` : ''}${s.isPartial && s.nextIncrementCost ? ` • top-up cost: <strong style="color:#ff8a80;">${shortMoney(s.nextIncrementCost)}</strong>` : ''}
                                         </div>
                                     </div>
                                 `;
                             }).join('')}
                         </div>
 
-                        <div style="margin-top:8px; font-size:10px; color:#888; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px;">
-                            <span>💡 <em>Holding blocks for 7 consecutive days unlocks passive dividend items automatically. Each extra block costs double.</em></span>
-                            <span style="color:#aaa;">Target: Max $2B Bank first, then compound into the highest-ROI blocks above.</span>
+                        <div style="margin-top:8px; font-size:10px; color:#b3b3b3; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px;">
+                            <span>💡 <em>Hold blocks for 7 consecutive days to unlock the dividend automatically. Each extra block costs double; selling shares costs a 0.1% fee.</em></span>
+                            <span style="color:#ccc;">Target: Max $2B Bank first, then compound into the highest-ROI blocks above.</span>
                         </div>
                     </div>
                 </div>
@@ -6389,6 +6605,23 @@
                     if (window.TornWarAdvisor) window.TornWarAdvisor.openDashboard('economy');
                 });
             }
+
+            const refreshBtn = wrapper.querySelector('#twa-stocks-refresh-btn');
+            if (refreshBtn) {
+                refreshBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    if (refreshBtn.disabled) return;
+                    refreshBtn.disabled = true;
+                    refreshBtn.textContent = '…';
+                    const started = twaRefreshStockMarket(renderStocksCard, true);
+                    // Restore the label even if the request fails or the key is
+                    // missing; a successful refresh re-renders first.
+                    setTimeout(() => {
+                        const btn = wrapper.querySelector('#twa-stocks-refresh-btn');
+                        if (btn) { btn.disabled = false; btn.textContent = '↻ Prices'; }
+                    }, started ? 12000 : 0);
+                });
+            }
         }
 
         renderStocksCard();
@@ -6398,6 +6631,10 @@
         } else {
             targetContainer.appendChild(wrapper);
         }
+
+        // Refresh live prices in the background (30-min TTL) and re-render once
+        // they arrive; the first paint above already shows cached data.
+        twaRefreshStockMarket(renderStocksCard, false);
 
         // Same late-paint wipe protection as the ammo panel.
         let stickTries = 0;
