@@ -595,6 +595,61 @@ Gates: `SYNTAX_OK`, 438,858 bytes, UTF-8 no BOM, LF-only, forbidden colours 0.
 
 ---
 
+## v5.6.18 — profile dossier: strategy from behaviour, not just stats
+
+**Problem.** The profile-page bar compared BSP-predicted TBS against your total
+and then emitted ratio-band tips: avoid above 1.25×, farm below 0.5×, "prime
+respect target" above 2× FF. It ignored almost everything else a public profile
+exposes, gave the same advice for a 46%-defend tank and a stealth rogue at the
+same stat ratio, and showed nothing useful when BSP was unavailable.
+
+**New engine.** The bar now fuses six independent signals before it writes a
+plan:
+
+| Signal | What it reads | What it changes |
+|---|---|---|
+| Build inference | Career stealth-win %, one-hit-kill %, critical %, defend hold %, special-ammo mix (Piercing / Hollow Point / Tracer / Incendiary) | Names the likely build, attaches a confidence (`high` / `medium` / `low`) and lists the evidence. Ties resolve to "Balanced / Unknown" instead of guessing. |
+| Threat score | Stat pressure (0–55), defensive durability (0–15), activity (0–12), war relevance (0–8), offensive record (0–10) | Renders a 0–100 badge with the component breakdown, not a single ratio verdict. |
+| Counter-loadout | Inferred build + your own archetype | Picks the turn-1 temp, ammo type and armor posture, and adds a `your build vs their build` matchup note. |
+| Attack window | Hospital / Jail / Traveling / Abroad timers, last-action age | Tells you to queue the hit for the exit, wait for landing, or expect online retaliation. |
+| Ranked-war context | Viewer's live `faction/?selections=basic,rankedwars`, cached for 10 minutes | Flags an active war target and switches the advice to Hospitalize/Leave (mugs do not score). |
+| Head-to-head | Persisted `twa_attack_archive` (merged with the live buffer) | Shows your W/L/draw record plus the last result, age and Fair Fight multiplier. |
+
+**Honest degradation.** Missing signals are omitted, not invented:
+
+- BSP unavailable → the ratio/FF chips disappear, the plan falls back to career
+  history + activity + war context, and the evidence says so.
+- Your stats are not cached → a note points at **Full Strategy**; the engine also
+  reads `twa_cached_battlestats` directly, so a fresh page load no longer needs
+  another Analyze run before the ratio works.
+- Too few career fights → `low` confidence and a "verify after the first
+  exchange" caveat.
+- No archive fights against the target → the head-to-head block is skipped.
+- Target is in your own faction → intel only (build read, status, activity), no
+  attack plan and no Full Strategy button.
+
+The visible card stays compact: threat badge, chips, the concrete plan, then a
+`Why this plan?` disclosure with the evidence and threat breakdown. Dismiss and
+Full Strategy keep their previous behaviour.
+
+**Verified** with the new `profile-sim.html` harness (headless Chrome,
+`--dump-dom`, 0 page errors):
+
+| Scenario | Result |
+|---|---|
+| default | `THREAT 84/100 • AVOID SOLO`; Defense Tank (high); 2W–0L; WAR TARGET; hospital + revive timing |
+| `scenario=nobsp` | still renders; `No BSP projection`; build-driven plan |
+| `scenario=samefaction` | faction-mate bar; no plan, no Full Strategy button |
+| `scenario=thin` | `Balanced / Unknown`, low-confidence copy, small-sample warning |
+| `scenario=nostats` | ratio/FF omitted; cached-stats note shown |
+| `scenario=nowar` | no WAR TARGET chip; threat drops by 8 |
+| `action=full` | modal opens (`display:flex`) with the target pre-filled |
+| `action=close` | bar removed and re-injection stays suppressed |
+
+Gates: `SYNTAX_OK`, 465,997 bytes, UTF-8 no BOM, LF-only, forbidden colours 0.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -605,7 +660,8 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim.html` | Scenario A — mock API, deterministic, for verifying the render math. |
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
 | `shop-sim.html` | Mission Shop buy advisor on a replica of Torn's Missions DOM. Stubs `fetch` (inventory / owned mods / mod catalogue) so every BUY / MAYBE / SKIP branch renders offline. **Needs `?sid=missions` in the URL** — the panel gates on it, so open `shop-sim.html?sid=missions`. |
-| `script.js` | The patched v5.6.17 userscript under test. |
+| `profile-sim.html` | Profile dossier on a replica profile page. Stubs `GM_xmlhttpRequest` for the target profile, your faction's ranked war, and BSP. Open `profile-sim.html?profiles=1&XID=123`. Add `&scenario=nobsp`, `&scenario=samefaction`, `&scenario=thin`, `&scenario=nostats` or `&scenario=nowar` for the degraded branches, or `&action=full` / `&action=close` to exercise the buttons. |
+| `script.js` | The patched v5.6.18 userscript under test. |
 
 ### How to run
 
@@ -639,7 +695,7 @@ Gain math independently re-derived outside the script:
 
 ## Notes
 
-- `sim/script.js` is **6,336 lines** — upstream v5.6.6 (5,747 lines) plus the fixes,
+- `sim/script.js` is **7,010 lines** — upstream v5.6.6 (5,747 lines) plus the fixes,
   less the two removed tab renderers, plus the native embeds added since.
 - No diagnostic/`console.error` scaffolding remains.
 - Files are UTF-8 **without BOM**. (Windows PowerShell 5.1 `Get-Content` reads

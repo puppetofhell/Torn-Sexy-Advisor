@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.17
+// @version      5.6.18
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.17';
+    const TWA_VERSION = '5.6.18';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -3686,13 +3686,674 @@
     }
 
     // =========================================================================
+    // Target Dossier engine — profile-page strategy bar.
+    //
+    // v5.6.18 replaces the old "stat ratio + generic tips" bar. Torn hides
+    // battle stats, but a public profile leaks far more: career attack/defend
+    // records, stealth-win and one-hit-kill rates, special-ammo habits,
+    // activity, status timing, faction war context and your own head-to-head
+    // archive. The engine fuses those into a threat score, a build inference
+    // (with confidence), a concrete counter-loadout and an attack window —
+    // and degrades honestly when any signal is missing (including BSP).
+    // =========================================================================
+    const PROFILE_WAR_CTX_KEY = 'twa_war_ctx_cache';
+    const PROFILE_WAR_CTX_TTL = 10 * 60 * 1000;
+
+    function twaFmtAgo(secs) {
+        secs = Math.max(0, Math.round(Number(secs) || 0));
+        if (secs < 60) return secs + 's ago';
+        if (secs < 3600) return Math.round(secs / 60) + 'm ago';
+        if (secs < 86400) return Math.round(secs / 3600) + 'h ago';
+        return Math.round(secs / 86400) + 'd ago';
+    }
+
+    function twaLastActionSecs(profileData) {
+        const ts = Number(profileData && profileData.last_action && profileData.last_action.timestamp) || 0;
+        if (ts > 0) return Math.max(0, Math.floor(Date.now() / 1000) - ts);
+        return null;
+    }
+
+    // Your own battle stats, even on a fresh page load where Analyze has not
+    // run yet. Falls back to the GM cache the dashboard already writes.
+    function getProfileMyStats() {
+        const pick = function(src) {
+            if (!src) return null;
+            const bs = src.strength !== undefined ? src : (src.battlestats || {});
+            const total = (Number(bs.strength) || 0) + (Number(bs.defense) || 0) +
+                          (Number(bs.speed) || 0) + (Number(bs.dexterity) || 0);
+            return total > 0 ? bs : null;
+        };
+        let bs = pick(globalPlayerData);
+        if (bs) return bs;
+        try {
+            if (typeof GM_getValue === 'function') {
+                bs = pick(JSON.parse(GM_getValue('twa_cached_battlestats', '{}') || '{}'));
+            }
+        } catch (e) { /* cache is best-effort */ }
+        return bs || {};
+    }
+
+    // Merge the live buffer with the persisted archive so head-to-head works
+    // immediately after a reload instead of waiting for another Analyze run.
+    function getProfileAttackArchive() {
+        let archive = Object.assign({}, globalAttacks || {});
+        try {
+            if (typeof GM_getValue === 'function') {
+                const raw = GM_getValue('twa_attack_archive', null);
+                if (raw) archive = Object.assign({}, JSON.parse(raw), archive);
+            }
+        } catch (e) { /* archive is best-effort */ }
+        return archive;
+    }
+
+    // Viewer's active Ranked War, cached for 10 minutes so browsing many
+    // profiles costs at most one extra API call per window. Any failure
+    // returns the stale cache (or null) — the dossier then simply omits the
+    // war signal instead of failing.
+    async function getProfileWarContext(key) {
+        let cached = null;
+        try {
+            const raw = (typeof GM_getValue === 'function' ? GM_getValue(PROFILE_WAR_CTX_KEY, 'null') : 'null') || 'null';
+            cached = JSON.parse(raw);
+        } catch (e) { cached = null; }
+        if (cached && cached.ts && (Date.now() - cached.ts) < PROFILE_WAR_CTX_TTL) return cached;
+
+        try {
+            const fData = await twaFetch(`https://api.torn.com/faction/?selections=basic,rankedwars&key=${encodeURIComponent(key)}`);
+            if (!fData || fData.error) return cached;
+
+            const myFactionId = String(fData.ID || '');
+            const wars = fData.rankedwars || {};
+            let active = null;
+            for (const warId of Object.keys(wars)) {
+                const war = (wars[warId] && wars[warId].war) || {};
+                if (war.end === 0 || war.winner === 0) { active = wars[warId]; break; }
+            }
+
+            const ctx = {
+                ts: Date.now(),
+                myFactionId: myFactionId,
+                myFactionName: fData.name || '',
+                active: !!active,
+                enemyFactionId: '',
+                enemyFactionName: ''
+            };
+            if (active) {
+                const factions = active.factions || {};
+                const enemyId = Object.keys(factions).find(function(id) { return String(id) !== myFactionId; });
+                ctx.enemyFactionId = String(enemyId || '');
+                ctx.enemyFactionName = (factions[enemyId] && factions[enemyId].name) || '';
+            }
+            if (typeof GM_setValue === 'function') {
+                try { GM_setValue(PROFILE_WAR_CTX_KEY, JSON.stringify(ctx)); } catch (e) { /* cache is best-effort */ }
+            }
+            return ctx;
+        } catch (e) {
+            return cached;
+        }
+    }
+
+    // Infer a build from PUBLIC career patterns. Every signal is optional: the
+    // result carries confidence and evidence so a thin sample can never
+    // masquerade as a confident read.
+    function inferTargetBuild(pstats) {
+        pstats = pstats || {};
+        const num = function(k) { return Number(pstats[k]) || 0; };
+
+        const won = num('attackswon');
+        const lost = num('attackslost');
+        const draws = num('attacksdraw');
+        const defWon = num('defendswon');
+        const defLost = num('defendslost');
+        const defDraw = num('defendsstalemated');
+        const stealth = num('attacksstealthed');
+        const ohk = num('onehitkills');
+        const crit = num('criticalhits');
+        const hitCount = num('hits');
+        const special = num('specialammoused');
+        const piercing = num('piercingammoused');
+        const hollow = num('hollowpointammoused');
+        const tracer = num('tracerammoused');
+        const incendiary = num('incendiaryammoused');
+
+        const fights = won + lost + draws;
+        const defends = defWon + defLost + defDraw;
+        const defRate = defends > 0 ? defWon / defends : null;
+        const stealthRate = won > 0 ? stealth / won : null;
+        const ohkRate = won > 0 ? ohk / won : null;
+        const critRate = hitCount > 0 ? crit / hitCount : null;
+        const specialTotal = special || (piercing + hollow + tracer + incendiary);
+
+        const scores = { tank: 0, rogue: 0, str: 0 };
+        const evidence = [];
+        const add = function(key, pts, text) {
+            scores[key] += pts;
+            if (text) evidence.push(text);
+        };
+        const pct = function(v) { return Math.round(v * 100) + '%'; };
+
+        if (defends >= 40 && defRate !== null) {
+            if (defRate >= 0.40) add('tank', 2, pct(defRate) + ' defend hold over ' + formatNumber(defends) + ' defends');
+            else if (defRate >= 0.25) add('tank', 1, pct(defRate) + ' defend hold over ' + formatNumber(defends) + ' defends');
+        }
+        if (fights >= 60) {
+            if (stealthRate !== null && stealthRate >= 0.22) {
+                add('rogue', 2, pct(stealthRate) + ' of ' + formatNumber(won) + ' wins were stealth hits');
+            }
+            if (ohkRate !== null && ohkRate >= 0.06) {
+                add('str', 2, pct(ohkRate) + ' of ' + formatNumber(won) + ' wins were one-hit kills');
+            }
+            if (critRate !== null && hitCount >= 100 && critRate >= 0.18) {
+                add('rogue', 1, pct(critRate) + ' critical-hit rate across ' + formatNumber(hitCount) + ' hits');
+            }
+        }
+        if (specialTotal >= 200) {
+            const share = function(n) { return n / specialTotal; };
+            if (share(piercing) >= 0.50) {
+                add('tank', 1, pct(share(piercing)) + ' of special rounds were Piercing (armor-bypass habit)');
+            }
+            if (share(hollow) >= 0.50) {
+                add('str', 1, pct(share(hollow)) + ' of special rounds were Hollow Point (damage habit)');
+            }
+            if (share(incendiary) >= 0.50) {
+                add('str', 1, pct(share(incendiary)) + ' of special rounds were Incendiary (armor-burn habit)');
+            }
+        }
+
+        let key = 'balanced';
+        let best = 0;
+        ['tank', 'rogue', 'str'].forEach(function(k) {
+            if (scores[k] > best) { best = scores[k]; key = k; }
+        });
+        // Two equally strong, conflicting signals = no confident read.
+        const tied = Object.keys(scores).filter(function(k) { return best > 0 && scores[k] === best; }).length;
+        if (tied > 1) key = 'balanced';
+
+        let confidence = 'low';
+        const sample = fights + defends;
+        if (best >= 3 && sample >= 300) confidence = 'high';
+        else if (best >= 2 && sample >= 100) confidence = 'medium';
+        else if (best >= 1 && sample >= 40) confidence = 'low';
+
+        const labels = {
+            tank: 'Defense Tank',
+            rogue: 'Speed/Dex Rogue',
+            str: 'Strength Bruiser',
+            balanced: 'Balanced / Unknown'
+        };
+        return {
+            key: key,
+            label: labels[key],
+            confidence: confidence,
+            evidence: evidence,
+            fights: fights,
+            defends: defends,
+            defRate: defRate,
+            stealthRate: stealthRate,
+            ohkRate: ohkRate,
+            critRate: critRate,
+            specialTotal: specialTotal,
+            ammo: { piercing: piercing, hollow: hollow, tracer: tracer, incendiary: incendiary }
+        };
+    }
+
+    // Threat score (0-100) with transparent components. Stat pressure is the
+    // biggest single input, but durability, activity, war relevance and the
+    // target's offensive record can push an otherwise-even target over the
+    // line — exactly what a stat-only bar could never see.
+    function computeTargetThreat(input) {
+        const parts = [];
+        let score = 0;
+
+        let statPts = 25; // unknown stats = treat as an even matchup
+        if (input.ratio !== null) {
+            const r = input.ratio;
+            statPts = r >= 2 ? 55 : r >= 1.5 ? 48 : r >= 1.25 ? 42 : r >= 1.0 ? 34 : r >= 0.75 ? 24 : r >= 0.5 ? 14 : 6;
+        }
+        score += statPts;
+        parts.push({ label: input.ratio !== null ? 'Stat pressure' : 'Stats unknown (even assumed)', pts: statPts, max: 55 });
+
+        let defPts = 2;
+        if (input.defRate !== null) {
+            const d = input.defRate;
+            defPts = d >= 0.40 ? 15 : d >= 0.30 ? 12 : d >= 0.20 ? 9 : d >= 0.10 ? 5 : 2;
+        }
+        score += defPts;
+        parts.push({ label: 'Defensive durability', pts: defPts, max: 15 });
+
+        let actPts = 2;
+        if (input.lastActionSecs !== null) {
+            const s = input.lastActionSecs;
+            actPts = s < 600 ? 12 : s < 3600 ? 9 : s < 21600 ? 6 : s < 86400 ? 4 : s < 604800 ? 2 : 0;
+        }
+        score += actPts;
+        parts.push({ label: 'Activity', pts: actPts, max: 12 });
+
+        let warPts = 0;
+        if (input.warTarget) warPts = 8;
+        else if (input.factionLeader) warPts = 4;
+        score += warPts;
+        if (warPts > 0) parts.push({ label: input.warTarget ? 'Active war target' : 'Faction leader', pts: warPts, max: 8 });
+
+        let offPts = 2;
+        if (input.attackWinRate !== null && input.attackSample >= 50) {
+            const w = input.attackWinRate;
+            offPts = w >= 0.75 ? 10 : w >= 0.60 ? 7 : w >= 0.45 ? 4 : 2;
+        }
+        score += offPts;
+        parts.push({ label: 'Offensive record', pts: offPts, max: 10 });
+
+        score = Math.max(0, Math.min(100, Math.round(score)));
+        let band = 'FARM TARGET';
+        let fill = '#82c91e';
+        let ink = '#000';
+        if (score >= 75) { band = 'AVOID SOLO'; fill = '#b71c1c'; ink = '#fff'; }
+        else if (score >= 60) { band = 'DANGEROUS'; fill = '#c62828'; ink = '#fff'; }
+        else if (score >= 45) { band = 'EVEN MATCH'; fill = '#1565c0'; ink = '#fff'; }
+        else if (score >= 25) { band = 'FAVORABLE'; fill = '#82c91e'; ink = '#000'; }
+        return { score: score, band: band, fill: fill, ink: ink, parts: parts };
+    }
+
+    // Counter-loadout per inferred build. Mirrors the advice the dashboard
+    // gives its own archetypes, so the two cannot contradict each other about
+    // which temp/ammo counters which build.
+    function getTargetCounter(buildKey) {
+        const plans = {
+            tank: {
+                temp: 'Flash Grenade',
+                ammo: 'Piercing',
+                gear: '5/5 armor + Piercing; do not trade reloads against mitigation.',
+                why: 'Tanks dump Speed — Flash guts their accuracy and Piercing bypasses their armor.'
+            },
+            rogue: {
+                temp: 'Pepper Spray',
+                ammo: 'Hollow Point',
+                gear: 'Light armor is fine; remove their dodge before they stack evades.',
+                why: 'Rogues live on Dexterity/Speed — Pepper Spray strips 80% Dex and Hollow Point ends it fast.'
+            },
+            str: {
+                temp: 'Flash Grenade',
+                ammo: 'Hollow Point',
+                gear: 'Full 5/5 armor; their burst is the whole threat.',
+                why: 'Strength builds dump Speed — Flash cuts their hit rate and full armor blunts the burst.'
+            },
+            balanced: {
+                temp: 'Flash Grenade',
+                ammo: 'Piercing',
+                gear: '5/5 armor; Piercing is the safest default when the build is unclear.',
+                why: 'No dominant pattern — speed debuff + armor penetration covers the most cases.'
+            }
+        };
+        return plans[buildKey] || plans.balanced;
+    }
+
+    // Matchup matrix: only shown when BOTH builds are known.
+    function getMatchupNote(myBuildKey, targetBuildKey) {
+        const notes = {
+            'rogue|tank': 'Tough matchup: their armor blunts your low Strength. Only engage grouped or when they are already hurt.',
+            'rogue|str': 'Favorable: they dump Speed, so your evasion holds while Pepper Spray + Hollow Point end it fast.',
+            'rogue|rogue': 'Mirror match: Pepper Spray decides it and the first clean hit usually wins.',
+            'rogue|balanced': 'Even: Pepper Spray + Hollow Point; avoid reload wars.',
+            'tank|str': 'Favorable: their dumped Speed cannot crack your defense. Wear armor, load Piercing and outlast.',
+            'tank|rogue': 'Even: their evasion vs your mitigation. Piercing + Flash to remove their Speed edge.',
+            'tank|balanced': 'Favorable: outlast them; Piercing + armor wins the long fight.',
+            'tank|glass': 'Favorable: their burst cannot crack you. Piercing and patience.',
+            'str|tank': 'Rough: your burst vs their armor. Piercing is mandatory and Flash helps you land the big hit.',
+            'str|rogue': 'Favorable: Flash/Smoke removes their evasion and one clean hit usually ends the fight.',
+            'str|balanced': 'Even: Flash to land your burst; Piercing if they armor up.',
+            'str|glass': 'Coin flip: whoever lands first. Flash + full armor.',
+            'glass|tank': 'Bad matchup: low defense vs heavy armor. Do not solo — group or skip.',
+            'glass|rogue': 'Tricky: their evasion vs your burst. Flash/Smoke first, then Hollow Point.',
+            'glass|str': 'Coin flip: survive the opener with full armor, then race them.',
+            'glass|balanced': 'Your low defense is exploitable — only engage with a temp advantage.',
+            'balanced|tank': 'Even: Piercing + patience. Do not try to win a reload war.',
+            'balanced|rogue': 'Even: Pepper Spray + Hollow Point; expect a fast fight.',
+            'balanced|str': 'Even: Flash/Smoke + armor, then race them with Hollow Point.',
+            'balanced|glass': 'Favorable: their defense is low; Hollow Point burst ends it.'
+        };
+        return notes[myBuildKey + '|' + targetBuildKey] || '';
+    }
+
+    function classifyMyBuild(bs) {
+        bs = bs || {};
+        const str = Number(bs.strength) || 0;
+        const def = Number(bs.defense) || 0;
+        const spd = Number(bs.speed) || 0;
+        const dex = Number(bs.dexterity) || 0;
+        const total = str + def + spd + dex;
+        if (!total) return null;
+        if (dex > total * 0.35 && def < total * 0.20) return { key: 'rogue', label: 'Dex Rogue' };
+        if (def > total * 0.40) return { key: 'tank', label: 'Defense Tank' };
+        if (spd > total * 0.35 && str > total * 0.35) return { key: 'glass', label: 'Glass Cannon' };
+        if (str > total * 0.40) return { key: 'str', label: 'Strength' };
+        return { key: 'balanced', label: 'Balanced' };
+    }
+
+    function twaStatusTiming(status) {
+        const state = (status && status.state) || 'Okay';
+        const until = Number(status && status.until) || 0;
+        const now = Math.floor(Date.now() / 1000);
+        if (until > now) {
+            const secs = until - now;
+            const at = new Date(until * 1000);
+            const hh = String(at.getHours()).padStart(2, '0');
+            const mm = String(at.getMinutes()).padStart(2, '0');
+            const verb = state === 'Hospital' ? 'free at' : (state === 'Jail' ? 'released at' : 'available at');
+            return { state: state, secs: secs, freeAt: hh + ':' + mm, text: state + ' for ' + formatSeconds(secs) + ' → ' + verb + ' ' + hh + ':' + mm };
+        }
+        return { state: state, secs: 0, freeAt: '', text: state === 'Okay' ? 'Okay now' : state };
+    }
+
+    function buildProfileH2H(targetId) {
+        let w = 0;
+        let l = 0;
+        let d = 0;
+        let last = null;
+        let lastTs = -1;
+        const attackerWonResults = ['Attacked', 'Mugged', 'Hospitalized', 'Arrested'];
+
+        Object.values(getProfileAttackArchive()).forEach(function(atk) {
+            const aId = String(atk.attacker_id || '');
+            const dId = String(atk.defender_id || '');
+            if (aId !== targetId && dId !== targetId) return;
+
+            // This is YOUR archive, so in every fight involving the target you
+            // are the other side. That removes any need to know your own id.
+            const iAttacked = dId === targetId;
+            const attackerWon = attackerWonResults.indexOf(atk.result) !== -1;
+            let outcome;
+            if (iAttacked) outcome = attackerWon ? 'win' : (atk.result === 'Lost' ? 'loss' : 'draw');
+            else outcome = atk.result === 'Lost' ? 'win' : (attackerWon ? 'loss' : 'draw');
+
+            if (outcome === 'win') w++;
+            else if (outcome === 'loss') l++;
+            else d++;
+
+            const ts = Number(atk.timestamp_started || atk.timestamp || 0);
+            if (ts >= lastTs) {
+                lastTs = ts;
+                const ff = Number(atk.modifiers && atk.modifiers.fair_fight) || 0;
+                last = {
+                    result: atk.result || 'Unknown',
+                    outcome: outcome,
+                    ff: ff,
+                    secsAgo: ts ? Math.max(0, Math.floor(Date.now() / 1000) - ts) : null
+                };
+            }
+        });
+
+        const total = w + l + d;
+        return total > 0 ? { w: w, l: l, d: d, total: total, last: last } : null;
+    }
+
+    // The concrete "what do I actually do" line. Everything here is derived
+    // from the inferred build, the stat edge, the live status and the war flag.
+    function buildTargetPlan(ctx, build, counter, warTarget) {
+        const ratio = ctx.ratio;
+        const status = ctx.status;
+        const idle = ctx.lastActionSecs !== null && ctx.lastActionSecs >= 21600;
+        const online = ctx.lastActionSecs !== null && ctx.lastActionSecs < 900;
+        let plan;
+
+        if (ratio !== null && ratio > 1.25) {
+            plan = 'Do not solo — group assist or skip. If ordered: ' + counter.temp + ' on turn 1, ' + counter.ammo + ' ammo, and hit the instant they leave hospital. ' + counter.why;
+        } else if (ratio !== null && ratio < 0.5) {
+            plan = 'Safe farm: ' + counter.ammo + ' ammo; ' + counter.temp + ' is optional. ' +
+                (idle ? 'They are idle — hit now.' : (online ? 'They are online — wait for a hospital/travel exit.' : 'Hit after their next hospital exit.')) +
+                ' Use Leave hits to preserve chain.';
+        } else if (ratio === null) {
+            plan = 'No reliable stat comparison — open with ' + counter.temp + ' + ' + counter.ammo + ' ammo and adapt after the first exchange. ' + counter.why;
+        } else if (build.key === 'tank') {
+            plan = 'Outlast them: ' + counter.temp + ' turn 1, then ' + counter.ammo + ' ammo. ' + counter.gear;
+        } else if (build.key === 'rogue') {
+            plan = 'Remove their dodge: ' + counter.temp + ' turn 1, then ' + counter.ammo + ' ammo. ' + counter.gear;
+        } else if (build.key === 'str') {
+            plan = 'Survive the opener: ' + counter.gear + ' ' + counter.temp + ' turn 1, then ' + counter.ammo + ' ammo. Do not let them land a second hit.';
+        } else {
+            plan = counter.temp + ' turn 1 → ' + counter.ammo + ' ammo. ' + counter.why;
+        }
+
+        if (warTarget) plan += ' Ranked-war target: Hospitalize or Leave — mugs do not score.';
+        if (status.state === 'Hospital' && status.secs > 0) {
+            plan += ' They are hospitalized for ' + formatSeconds(status.secs) + ' — queue the hit for ' + status.freeAt + '.';
+        } else if (status.state === 'Jail' && status.secs > 0) {
+            plan += ' They are jailed for ' + formatSeconds(status.secs) + ' — be ready at ' + status.freeAt + '.';
+        } else if (status.state === 'Traveling' || status.state === 'Abroad') {
+            plan += ' They are ' + status.state.toLowerCase() + ' and cannot be attacked until they land.';
+        } else if (online && !warTarget) {
+            plan += ' They are online now — expect fast retaliation; keep a retreat plan.';
+        }
+        if (ctx.revivable) plan += ' Revives are open — line up a faction reviver for a re-hit.';
+        if (build.confidence === 'low' && build.key !== 'balanced') {
+            plan += ' Low-confidence build read — confirm it after the first exchange.';
+        }
+        return plan;
+    }
+
+    // Build the dossier card. The visible part stays compact (threat, chips,
+    // plan); the full evidence, score breakdown and timing live in a
+    // <details> so the profile page itself is not buried.
+    function renderTargetDossier(wrapper, ctx) {
+        const build = inferTargetBuild(ctx.pstats);
+        const status = ctx.status;
+        const activity = ctx.lastActionSecs === null ? 'unknown' : twaFmtAgo(ctx.lastActionSecs);
+        const factionLeader = /leader/i.test(String((ctx.profileData.faction && ctx.profileData.faction.position) || ''));
+
+        // Same-faction profiles get intel, not an attack plan.
+        if (ctx.sameFaction) {
+            wrapper.innerHTML = `
+                <div style="background:#333333; border:1px solid #444444; border-left:3px solid #1565c0; border-radius:0; padding:8px 10px; display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <div style="color:#ddd;">
+                        ⚔️ <strong style="color:#ff5252;">War Advisor:</strong>
+                        <strong style="color:#fff;">${escapeHtml(ctx.name)}</strong> is in <strong style="color:#82c91e;">your own faction</strong>${ctx.warCtx && ctx.warCtx.myFactionName ? ' (' + escapeHtml(ctx.warCtx.myFactionName) + ')' : ''} — no attack strategy.
+                        <span style="color:#888;">Build read: ${escapeHtml(build.label)} (${build.confidence}) • ${escapeHtml(status.text)} • last action ${escapeHtml(activity)}</span>
+                    </div>
+                    <button id="twa-profile-close-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer;" title="Hide for this profile">✕</button>
+                </div>
+            `;
+            return;
+        }
+
+        const attackWon = Number(ctx.pstats.attackswon) || 0;
+        const attackLost = Number(ctx.pstats.attackslost) || 0;
+        const attackSample = attackWon + attackLost;
+        const attackWinRate = attackSample > 0 ? attackWon / attackSample : null;
+
+        const threat = computeTargetThreat({
+            ratio: ctx.ratio,
+            defRate: build.defRate,
+            lastActionSecs: ctx.lastActionSecs,
+            warTarget: ctx.warTarget,
+            factionLeader: factionLeader,
+            attackWinRate: attackWinRate,
+            attackSample: attackSample
+        });
+
+        const counter = getTargetCounter(build.key);
+        const myBuild = classifyMyBuild(ctx.myBs);
+        const matchup = myBuild ? getMatchupNote(myBuild.key, build.key) : '';
+        const plan = buildTargetPlan(ctx, build, counter, ctx.warTarget);
+
+        // --- evidence bullets ---
+        const bullets = [];
+
+        if (ctx.tbs) {
+            let edge = '';
+            if (ctx.ratio !== null) {
+                edge = ctx.ratio >= 1
+                    ? ' — they hold a <strong>' + ctx.ratio.toFixed(2) + '×</strong> stat edge'
+                    : ' — you hold a <strong>' + (1 / Math.max(0.01, ctx.ratio)).toFixed(2) + '×</strong> stat edge';
+            }
+            bullets.push('BSP projects <strong>~' + formatShortNumber(ctx.tbs) + ' TBS</strong> (±15%)' + edge +
+                (ctx.myTotal ? ' vs your ' + formatShortNumber(ctx.myTotal) + '.' : '.'));
+        } else {
+            bullets.push('No BSP projection for this target — the plan below uses public career history, activity and war context only.');
+        }
+
+        if (build.evidence.length) {
+            bullets.push('<strong>Build read: ' + build.label + '</strong> (' + build.confidence + ' confidence) — ' + build.evidence.join('; ') + '.');
+        } else {
+            bullets.push('Not enough public attack history to infer a build — treat them as balanced and verify with the first hit.');
+        }
+
+        if (build.defRate !== null) {
+            const dr = Math.round(build.defRate * 100);
+            bullets.push('Career defends: <strong>' + dr + '% hold</strong> over ' + formatNumber(build.defends) + ' fights — ' +
+                (dr >= 30 ? 'durable: bring Piercing and patience.' : dr >= 15 ? 'average: standard openers work.' : 'soft: attackers beat them regularly.'));
+        } else {
+            bullets.push('No career defends recorded yet — durability unknown; assume they can hold a hit.');
+        }
+
+        if (attackSample >= 50) {
+            bullets.push('Offensive record: <strong>' + Math.round((attackWinRate || 0) * 100) + '% win rate</strong> over ' + formatNumber(attackSample) + ' attacks — ' +
+                (attackWinRate >= 0.70 ? 'active, successful attacker; expect retaliation.' : attackWinRate >= 0.50 ? 'average aggressor.' : 'loses a lot of fights; farmable when offline.'));
+        } else if (attackSample > 0) {
+            bullets.push('Small offensive sample (' + formatNumber(attackSample) + ' attacks) — the win-rate signal is weak.');
+        } else {
+            bullets.push('No recorded attacks — this may be a farm or storage account.');
+        }
+
+        if (build.specialTotal >= 200) {
+            const ammo = build.ammo;
+            const ranked = [
+                ['Piercing', ammo.piercing],
+                ['Hollow Point', ammo.hollow],
+                ['Tracer', ammo.tracer],
+                ['Incendiary', ammo.incendiary]
+            ].filter(function(x) { return x[1] > 0; }).sort(function(a, b) { return b[1] - a[1]; });
+            if (ranked.length) {
+                const top = ranked[0];
+                const share = Math.round((top[1] / build.specialTotal) * 100);
+                const advice = top[0] === 'Piercing'
+                    ? 'they build to punch through armor — wear armor and race damage'
+                    : top[0] === 'Hollow Point'
+                        ? 'damage-focused — full armor matters'
+                        : top[0] === 'Tracer'
+                            ? 'accuracy-focused — expect fewer misses'
+                            : 'armor-burn — bring spare armor';
+                bullets.push('Ammo habit: <strong>' + share + '% ' + top[0] + '</strong> across ' + formatNumber(build.specialTotal) + ' special rounds — ' + advice + '.');
+            }
+        }
+
+        if (ctx.warTarget) {
+            bullets.push('⚔️ <strong>Active Ranked War target</strong> — faction <strong>' + escapeHtml(ctx.warCtx.enemyFactionName || ('#' + ctx.factionId)) + '</strong>. War hits count; mugs do not.');
+        }
+
+        if (ctx.h2h && ctx.h2h.total > 0) {
+            let h2hLine = '📜 Your record: <strong>' + ctx.h2h.w + 'W - ' + ctx.h2h.l + 'L</strong>' +
+                (ctx.h2h.d ? ' (' + ctx.h2h.d + ' stalemate' + (ctx.h2h.d > 1 ? 's' : '') + ')' : '') + '.';
+            if (ctx.h2h.last) {
+                const lf = ctx.h2h.last;
+                const outcome = lf.outcome === 'win' ? 'win' : (lf.outcome === 'loss' ? 'loss' : 'draw');
+                h2hLine += ' Last: <strong>' + outcome + '</strong>' +
+                    (lf.secsAgo !== null ? ' ' + twaFmtAgo(lf.secsAgo) : '') +
+                    (lf.ff ? ' at ' + lf.ff.toFixed(2) + '× FF' : '') +
+                    ' (' + escapeHtml(lf.result) + ').';
+            }
+            bullets.push(h2hLine);
+        }
+
+        bullets.push('Timing: <strong>' + escapeHtml(status.text) + '</strong>' +
+            (ctx.lastActionSecs !== null ? ' • last action <strong>' + activity + '</strong>' : '') + '.');
+
+        if (ctx.revivable) {
+            bullets.push('⛔ <strong>Revives are OPEN</strong> — coordinate with a faction reviver for a re-hit after revive.');
+        }
+
+        if (ctx.ff) {
+            bullets.push('Estimated respect: <strong>' + ctx.ff.toFixed(2) + '× FF</strong>' +
+                (ctx.warTarget ? ' plus war score.' : (ctx.ff < 1.2 ? ' — near the 1.0× floor; use this for chains, not respect.' : '.')));
+        }
+
+        if (matchup) {
+            bullets.push('<strong>Your ' + myBuild.label + ' vs their ' + build.label + ':</strong> ' + matchup);
+        }
+
+        if (!ctx.myTotal) {
+            bullets.push('Your battle stats are not cached yet — click <strong>Full Strategy</strong> once (or Analyze in the dashboard) to enable the ratio and Fair Fight estimate.');
+        }
+
+        const threatParts = threat.parts.map(function(x) {
+            return x.label + ' ' + x.pts + '/' + x.max;
+        }).join(' • ');
+
+        const chips = [];
+        chips.push('TBS ' + (ctx.tbs ? '~' + formatShortNumber(ctx.tbs) + ' <span style="color:#888;">(±15%)</span>' : 'N/A'));
+        if (ctx.ratio !== null) chips.push('vs you ' + Math.round(ctx.ratio * 100) + '%');
+        if (ctx.ff) chips.push('FF ~' + ctx.ff.toFixed(2) + '×');
+        chips.push('Last action ' + escapeHtml(activity));
+        chips.push('Status ' + escapeHtml(status.state));
+        chips.push('Build ' + escapeHtml(build.label) + ' <span style="color:#888;">(' + build.confidence + ')</span>');
+        if (ctx.warTarget) chips.push('<strong style="color:#ff5252;">⚔️ WAR TARGET</strong>');
+
+        wrapper.innerHTML = `
+            <div style="background:#333333; border:1px solid #444444; border-top:3px solid ${threat.fill}; border-radius:0; box-shadow:0 1px 4px rgba(0,0,0,0.4);">
+                <div style="background:linear-gradient(180deg,#555555 0%,#333333 100%); padding:5px 10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; border-radius:0;">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <span style="font-size:13px;">⚔️</span>
+                        <strong style="color:#ff5252; font-size:11px; text-transform:uppercase; letter-spacing:0.5px;">Target Dossier:</strong>
+                        <strong style="color:#fff; font-size:12px;">${escapeHtml(ctx.name)}</strong>
+                        <span style="color:#888;">[${escapeHtml(ctx.targetId)}] Lvl ${escapeHtml(String(ctx.lvl))} • ${escapeHtml(ctx.rank)} • ${escapeHtml(ctx.faction)}</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span style="background:${threat.fill}; color:${threat.ink}; font-weight:bold; font-size:10px; padding:2px 8px; border-radius:0; white-space:nowrap;">THREAT ${threat.score}/100 • ${threat.band}</span>
+                        <button id="twa-profile-full-strategy-btn" style="background:#82c91e; color:#000; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer; white-space:nowrap;">Full Strategy</button>
+                        <button id="twa-profile-close-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer;" title="Hide for this profile">✕</button>
+                    </div>
+                </div>
+                <div style="padding:8px 10px; border-top:1px solid #444444; background:#383838; border-radius:0;">
+                    <div style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:6px; font-size:11px; color:#ddd;">
+                        ${chips.map(function(c) { return '<span>' + c + '</span>'; }).join('')}
+                    </div>
+                    <div style="font-size:12px; color:#f2f2f2; margin-bottom:4px; padding-left:10px; border-left:2px solid ${threat.fill};">
+                        <strong style="color:#ff5252;">PLAN:</strong> ${escapeHtml(plan)}
+                    </div>
+                    <details style="margin-top:6px;">
+                        <summary style="cursor:pointer; color:#d5d5d5; font-size:11px;">Why this plan? — evidence, threat score &amp; timing</summary>
+                        <div style="margin-top:6px; color:#ccc; line-height:1.5; font-size:11px;">
+                            ${bullets.map(function(b) { return '<div style="margin:3px 0; padding-left:10px; border-left:2px solid #444444;">• ' + b + '</div>'; }).join('')}
+                            <div style="margin-top:6px; color:#888; font-size:10px;">Threat score: ${threatParts} = <strong style="color:#fff;">${threat.score}/100</strong>. Inferences are probabilistic — verify with the first hit.</div>
+                        </div>
+                    </details>
+                </div>
+            </div>
+        `;
+    }
+
+    function wireProfileBarButtons(wrapper, targetId) {
+        const fullBtn = wrapper.querySelector('#twa-profile-full-strategy-btn');
+        if (fullBtn) {
+            fullBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                const input = twaEl('enemyIdInput');
+                if (input) input.value = targetId;
+                toggleModal();
+                switchTwaTab('war');
+                scoutEnemy();
+            });
+        }
+        const closeBtn = wrapper.querySelector('#twa-profile-close-btn');
+        if (closeBtn) {
+            closeBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                dismissedProfileIds.add(targetId);
+                wrapper.remove();
+            });
+        }
+    }
+
+    function profileBarError(message) {
+        return `<div style="background:#333333; border:1px solid #444444; border-left:3px solid #f44336; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#f44336;">War Advisor:</strong> ${escapeHtml(redactKey(message || 'Profile lookup failed'))}</div>`;
+    }
+
+    // =========================================================================
     // Profile Page Strategy Bar — injected on torn.com/profiles.php?XID=<id>.
     // Shows target intel (BSP-predicted stats, Fair Fight, threat verdict) and
     // a concrete "how to beat them" plan. "Full Strategy" opens the dashboard
     // scout (with combat-log history) pre-filled with this target.
     // =========================================================================
     function checkAndInjectProfileBar() {
-        if (!twaOnPage('profiles')) return; // profiles.php?id=…
+        if (!twaOnPage('profiles')) return; // profiles.php?XID=…
 
         const targetId = (new URL(window.location.href).searchParams.get('XID') || '').replace(/[^0-9]/g, '');
         if (!targetId) return;
@@ -3717,7 +4378,7 @@
         wrapper.id = 'twa-profile-bar';
         wrapper.dataset.twaXid = targetId;
         wrapper.setAttribute('style', 'margin: 6px 0 10px 0; font-family: Arial, sans-serif; box-sizing: border-box; color: #f2f2f2; font-size: 11px;');
-        wrapper.innerHTML = `<div style="background:#333333; border:1px solid #444444; border-left:3px solid #82c91e; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#ff5252;">War Advisor:</strong> Loading target intel for ID ${escapeHtml(targetId)}…</div>`;
+        wrapper.innerHTML = `<div style="background:#333333; border:1px solid #444444; border-left:3px solid #82c91e; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#ff5252;">War Advisor:</strong> Building target dossier for ID ${escapeHtml(targetId)}…</div>`;
 
         if (targetContainer.firstChild) {
             targetContainer.insertBefore(wrapper, targetContainer.firstChild);
@@ -3734,187 +4395,90 @@
     }
 
     async function renderProfileStrategyBar(wrapper, targetId, key) {
-        const render = (html) => { wrapper.innerHTML = html; };
+        const render = function(html) { wrapper.innerHTML = html; };
 
         try {
-            const [profileData, bspData] = await Promise.all([
+            const [profileResult, bspResult] = await Promise.allSettled([
                 twaFetch(`https://api.torn.com/user/${encodeURIComponent(targetId)}?selections=profile,personalstats&key=${encodeURIComponent(key)}`),
                 twaBsp(key, targetId)
             ]);
 
-            if (profileData && profileData.error) {
-                render(`<div style="background:#333333; border:1px solid #444444; border-left:3px solid #f44336; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#f44336;">War Advisor:</strong> ${escapeHtml(redactKey(profileData.error.error || 'Profile lookup failed'))}</div>`);
+            if (profileResult.status !== 'fulfilled' || !profileResult.value) {
+                const reason = profileResult.status === 'rejected' && profileResult.reason ? profileResult.reason.message : 'Profile lookup failed';
+                render(profileBarError(reason));
                 return;
             }
 
-            // --- my reference stats (only if the dashboard has been analyzed) ---
-            const myBs = globalPlayerData
-                ? (globalPlayerData.strength !== undefined ? globalPlayerData : (globalPlayerData.battlestats || {}))
-                : {};
-            const myTotal = (myBs.strength || 0) + (myBs.defense || 0) + (myBs.speed || 0) + (myBs.dexterity || 0);
+            const profileData = profileResult.value;
+            if (profileData.error) {
+                render(profileBarError(profileData.error.error || 'Profile lookup failed'));
+                return;
+            }
 
-            // --- target predicted stats (TDup BSP) ---
-            let parsedBsp = bspData;
-            if (typeof bspData === 'string') {
-                try { parsedBsp = JSON.parse(bspData); } catch (e) { /* keep raw */ }
+            // --- target predicted stats (TDup BSP); failure is not fatal ---
+            let parsedBsp = bspResult.status === 'fulfilled' ? bspResult.value : null;
+            if (typeof parsedBsp === 'string') {
+                try { parsedBsp = JSON.parse(parsedBsp); } catch (e) { parsedBsp = null; }
             }
             let tbs = 0;
-            if (parsedBsp && (parsedBsp.TBS || parsedBsp.TBS_Raw || parsedBsp.EstimatedStats || parsedBsp.Result)) {
+            let bspBss = 0;
+            if (parsedBsp) {
                 tbs = Math.round(Number(parsedBsp.TBS || parsedBsp.TBS_Raw || parsedBsp.EstimatedStats || parsedBsp.Result) || 0);
+                bspBss = Number(parsedBsp.BSS) || 0;
             }
 
-            const name = profileData.name || `Player ${targetId}`;
-            const lvl = profileData.level || '?';
-            const rank = profileData.rank || 'Unknown';
-            const faction = (profileData.faction && profileData.faction.faction_name) || 'No faction';
-            const lastAction = (profileData.last_action && profileData.last_action.relative) || 'Unknown';
-            const statusState = (profileData.status && profileData.status.state) || 'Okay';
-            const statusDesc = (profileData.status && profileData.status.description) || 'Okay';
-            const statusUntil = Number(profileData.status && profileData.status.until) || 0;
-            const revivable = profileData.revivable === 1;
-            const pstats = profileData.personalstats || {};
-            const tDefWon = pstats.defendswon || 0;
-            const tDefLost = pstats.defendslost || 0;
-            const tDefRate = (tDefWon + tDefLost) > 0 ? Math.round((tDefWon / (tDefWon + tDefLost)) * 100) : null;
+            // --- my reference stats (live session or the GM cache) ---
+            const myBs = getProfileMyStats();
+            const myTotal = (Number(myBs.strength) || 0) + (Number(myBs.defense) || 0) +
+                            (Number(myBs.speed) || 0) + (Number(myBs.dexterity) || 0);
 
-            // --- comparison + Fair Fight estimate ---
             let ratio = null;
             let ff = null;
             if (myTotal > 0 && tbs > 0) {
                 ratio = tbs / myTotal;
-                ff = estimateFairFight(myBs, tbs, parsedBsp && parsedBsp.BSS);
+                ff = estimateFairFight(myBs, tbs, bspBss);
             }
 
-            // --- head-to-head record from the local attack archive ---
-            let h2hW = 0;
-            let h2hL = 0;
-            let h2hD = 0;
-            if (globalPlayerData && globalPlayerData.player_id) {
-                const myId = String(globalPlayerData.player_id);
-                Object.values(globalAttacks || {}).forEach((atk) => {
-                    const aId = String(atk.attacker_id || '');
-                    const dId = String(atk.defender_id || '');
-                    if (aId !== targetId && dId !== targetId) return;
-                    const isMeAttacker = aId === myId;
-                    const attackerWon = ['Attacked', 'Mugged', 'Hospitalized', 'Arrested'].includes(atk.result);
-                    if (isMeAttacker) {
-                        if (attackerWon) h2hW++;
-                        else if (atk.result === 'Lost') h2hL++;
-                        else h2hD++;
-                    } else {
-                        if (atk.result === 'Lost') h2hW++; // they attacked you and lost
-                        else if (attackerWon) h2hL++;
-                        else h2hD++;
-                    }
-                });
-            }
+            const factionId = String((profileData.faction && profileData.faction.faction_id) || '');
+            const warCtx = await getProfileWarContext(key);
+            const myFactionId = String(
+                (warCtx && warCtx.myFactionId) ||
+                (globalPlayerData && globalPlayerData.faction && globalPlayerData.faction.faction_id) ||
+                ''
+            );
 
-            // --- verdict + concrete strategy tips ---
-            let verdict = 'Even Match — Prep Required';
-            let verdictColor = '#cc0000';
-            const tips = [];
+            const ctx = {
+                name: profileData.name || ('Player ' + targetId),
+                targetId: String(targetId),
+                lvl: profileData.level || '?',
+                rank: profileData.rank || 'Unknown',
+                faction: (profileData.faction && profileData.faction.faction_name) || 'No faction',
+                factionId: factionId,
+                profileData: profileData,
+                pstats: profileData.personalstats || {},
+                tbs: tbs,
+                bspBss: bspBss,
+                ratio: ratio,
+                ff: ff,
+                myBs: myBs,
+                myTotal: myTotal,
+                status: twaStatusTiming(profileData.status),
+                lastActionSecs: twaLastActionSecs(profileData),
+                revivable: profileData.revivable === 1,
+                warCtx: warCtx,
+                warTarget: !!(warCtx && warCtx.active && factionId && factionId === String(warCtx.enemyFactionId)),
+                sameFaction: !!(myFactionId && factionId === myFactionId),
+                h2h: buildProfileH2H(String(targetId))
+            };
 
-            if (!tbs) {
-                verdict = 'Stats Unknown';
-                verdictColor = '#d5d5d5';
-                tips.push('BSP prediction unavailable (subscription inactive or no public data for this target). Scout manually before attacking.');
-            } else if (ratio === null) {
-                verdict = 'Run Analyze to Compare';
-                verdictColor = '#2196f3';
-                tips.push('Run <strong>Analyze Combat Profile</strong> in the ⚔️ War Advisor dashboard once, so your own battle stats can be compared against this target (stat ratio + Fair Fight).');
-            } else if (ratio > 1.25) {
-                verdict = '⚠️ High Threat — Avoid Solo';
-                verdictColor = '#f44336';
-                tips.push('They out-stat you — do <strong>not</strong> attack alone. If engagement is required: group attack, throw <strong>Flash/Smoke</strong> on turn 1, load <strong>Piercing</strong> ammo, and strike right as they leave the hospital.');
-                tips.push('Expect to lose straight duels. Breaking their chain momentum matters more than respect here.');
-            } else if (ratio < 0.5) {
-                verdict = 'Easy Farm (Low Respect)';
-                verdictColor = '#82c91e';
-                tips.push('Very safe win, but Fair Fight will sit near the 1.0x floor — minimal respect. Use <strong>Leave</strong> hits for chain farming and <strong>Hollow Point</strong> for 1-turn KOs.');
-                tips.push(`They were last active <strong>${escapeHtml(lastAction)}</strong> — long-offline targets are stress-free hits.`);
-            } else if (ff && ff >= 2.0) {
-                verdict = '🔥 Prime Respect Target';
-                verdictColor = '#82c91e';
-                tips.push(`Fair Fight <strong>${ff.toFixed(2)}x</strong> — high respect yield. Open with <strong>Flash/Smoke</strong> (they likely invest in Speed) and run <strong>Hollow Point</strong> for burst damage.`);
-                tips.push('Time the hit: attack right as they exit the hospital so retaliation windows stay short.');
-            } else {
-                tips.push('Comparable stats: <strong>temp openers decide this fight</strong> — Flash/Smoke against fast builds, Pepper Spray against evasion rogues.');
-                tips.push('Load <strong>Piercing</strong> if their defend record suggests tank, otherwise <strong>Hollow Point</strong> for damage.');
-            }
-
-            if (revivable) {
-                tips.push('⛔ <strong>Revives are OPEN</strong> on this target — coordinate with faction revivers to re-hit them after revive.');
-            }
-            if (statusState === 'Hospital' && statusUntil > 0) {
-                const secs = statusUntil - Math.floor(Date.now() / 1000);
-                if (secs > 0) {
-                    tips.push(`🏥 In hospital for another <strong>${formatSeconds(secs)}</strong> — time your hit for the exit moment.`);
-                }
-            }
-            if (tDefRate !== null) {
-                tips.push(`Their career defend rate is <strong>${tDefRate}%</strong> — ${tDefRate >= 30 ? 'a genuine tank: bring Piercing ammo and patience.' : (tDefRate >= 10 ? 'about average; standard openers work.' : 'a soft target: they rarely win defends.')}`);
-            }
-            if (h2hW + h2hL + h2hD > 0) {
-                tips.push(`📜 Your head-to-head record: <strong>${h2hW}W - ${h2hL}L</strong>${h2hD ? ` (${h2hD} stalemate${h2hD > 1 ? 's' : ''})` : ''}.`);
-            }
-
-            const ffHtml = ff ? `<div style="color:#ddd;">Fair Fight: <b style="color:#ff5252; font-size:13px;">${ff.toFixed(2)}x</b></div>` : '';
-            const ratioHtml = ratio !== null ? `<div style="color:#ddd;">Stats vs you: <b style="color:${ratio > 1.25 ? '#f44336' : '#82c91e'};">${Math.round(ratio * 100)}%</b></div>` : '';
-
-            render(`
-                <div style="background:#333333; border:1px solid #444444; border-top:3px solid ${verdictColor}; border-radius:0; box-shadow:0 1px 4px rgba(0,0,0,0.4);">
-                    <div style="background:linear-gradient(180deg,#555555 0%,#333333 100%); padding:5px 10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; border-radius:0;">
-                        <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
-                            <span style="font-size:13px;">⚔️</span>
-                            <strong style="color:#ff5252; font-size:11px; text-transform:uppercase; letter-spacing:0.5px;">Defeat Strategy:</strong>
-                            <strong style="color:#fff; font-size:12px;">${escapeHtml(name)}</strong>
-                            <span style="color:#888;">[${escapeHtml(targetId)}] Lvl ${escapeHtml(String(lvl))} • ${escapeHtml(rank)} • ${escapeHtml(faction)}</span>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:6px;">
-                            <span style="background:${verdictColor}; color:${verdictColor === '#82c91e' || verdictColor === '#d5d5d5' ? '#000' : '#fff'}; font-weight:bold; font-size:10px; padding:2px 8px; border-radius:0; white-space:nowrap;">${verdict}</span>
-                            <button id="twa-profile-full-strategy-btn" style="background:#82c91e; color:#000; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer; white-space:nowrap;">Full Strategy</button>
-                            <button id="twa-profile-close-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer;" title="Hide for this profile">✕</button>
-                        </div>
-                    </div>
-                    <div style="padding:8px 10px; border-top:1px solid #444444; background:#383838; border-radius:0;">
-                        <div style="display:flex; flex-wrap:wrap; gap:14px; margin-bottom:6px; font-size:11px;">
-                            <div style="color:#ddd;">Predicted TBS: <b style="color:#fff;">${tbs ? '~' + formatShortNumber(tbs) : 'N/A'}</b>${tbs ? ` <span style="color:#888;">(${formatShortNumber(Math.round(tbs * 0.85))}–${formatShortNumber(Math.round(tbs * 1.15))})</span>` : ''}</div>
-                            ${ratioHtml}
-                            ${ffHtml}
-                            <div style="color:#ddd;">Status: <b style="color:${statusState === 'Okay' ? '#82c91e' : '#cc0000'};">${escapeHtml(statusDesc)}</b></div>
-                            <div style="color:#ddd;">Last action: <b style="color:#fff;">${escapeHtml(lastAction)}</b></div>
-                        </div>
-                        <div style="color:#ccc; line-height:1.5;">
-                            ${tips.map(t => `<div style="margin:3px 0; padding-left:10px; border-left:2px solid ${verdictColor};">• ${t}</div>`).join('')}
-                        </div>
-                    </div>
-                </div>
-            `);
-
-            const fullBtn = wrapper.querySelector('#twa-profile-full-strategy-btn');
-            if (fullBtn) {
-                fullBtn.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    const input = twaEl('enemyIdInput');
-                    if (input) input.value = targetId;
-                    toggleModal();
-                    switchTwaTab('war');
-                    scoutEnemy();
-                });
-            }
-            const closeBtn = wrapper.querySelector('#twa-profile-close-btn');
-            if (closeBtn) {
-                closeBtn.addEventListener('click', (e) => {
-                    e.preventDefault();
-                    dismissedProfileIds.add(targetId);
-                    wrapper.remove();
-                });
-            }
+            renderTargetDossier(wrapper, ctx);
+            wireProfileBarButtons(wrapper, targetId);
         } catch (err) {
             console.error('[TornWarAdvisor] Profile bar failed:', redactKey(err && err.message ? err.message : err));
-            render(`<div style="background:#333333; border:1px solid #444444; border-left:3px solid #f44336; border-radius:0; padding:8px 10px;">⚔️ <strong style="color:#f44336;">War Advisor:</strong> Could not load target intel: ${escapeHtml(redactKey(err && err.message ? err.message : err))}</div>`);
+            render(profileBarError(err && err.message ? err.message : err));
         }
     }
+
 
     initAdvisorUI();
 
