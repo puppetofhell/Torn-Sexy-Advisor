@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.19
+// @version      5.6.20
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.19';
+    const TWA_VERSION = '5.6.20';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -680,19 +680,10 @@
             // (each listing = {price, quantity} bundle; divide to price/point,
             // keep the cheapest, sanity-banded so a malformed response can
             // never produce an absurd ROI).
-            globalPointPrice = (() => {
-                const listings = (pointsMarketData && Array.isArray(pointsMarketData.pointsmarket)) ? pointsMarketData.pointsmarket : [];
-                let best = 0;
-                listings.forEach((l) => {
-                    const q = Number(l && l.quantity) || 0;
-                    const p = Number(l && l.price) || 0;
-                    if (p > 0 && q > 0) {
-                        const per = p / q;
-                        if ((!best || per < best) && per >= 5000 && per <= 1000000) best = per;
-                    }
-                });
-                return best;
-            })();
+            // Lowest live price per point from the points market listings.
+            // The API field is `cost` (per point), not `price`; v1 returns an
+            // object keyed by listing id. See twaParsePointPrice().
+            globalPointPrice = twaParsePointPrice(pointsMarketData);
             globalBarsData = data.bars || {};
             globalPerksData = (data.perks && typeof data.perks === 'object') ? data.perks : {};
 
@@ -4902,7 +4893,7 @@
     // TCT 19.6% vs 36.7%), which reordered the list on a fresh install.
     const TORN_STOCK_FALLBACK_ANNUAL_ROI = {
         MCS: 0.767, SYM: 0.609, FHG: 0.405, TCT: 0.367, PRN: 0.312,
-        PTS: 0.291, GRN: 0.284, IOU: 0.264, THS: 0.262, MUN: 0.261,
+        GRN: 0.284, IOU: 0.264, THS: 0.262, MUN: 0.261,
         TMI: 0.217, HRG: 0.198, EWM: 0.190, TSB: 0.170, LSC: 0.165,
         CNC: 0.151, EVL: 0.125, ASS: 0.101, LAG: 0.039, TCC: 0.014
     };
@@ -4936,7 +4927,7 @@
         { acronym: 'LSC', name: 'Lucky Shots Casino', benefit: '1x Lottery Voucher every 7 days', computed: 369, annualValue: 50685516, valueNote: 'fallback est.; live voucher market price used after Analyze' },
         { acronym: 'TCC', name: 'Torn City Clothing', benefit: '1x Clothing Cache every 31 days', annualValue: 53869716, valueNote: 'cache value (community/FFScouter-derived; not live-priced)' },
         { acronym: 'ASS', name: 'Alcoholics Synonymous', benefit: '1x Six Pack of Alcohol every 7 days', computed: 817, annualValue: 36628584, valueNote: 'fallback est.; live six-pack price used after Analyze' },
-        { acronym: 'PTS', name: 'PointLess', benefit: '100 Points every 7 days', computed: 'points', annualValue: 500000000, valueNote: 'fallback ≈$9.6M/wk @ ~$96k/point (community); live points price used after Analyze' },
+        { acronym: 'PTS', name: 'PointLess', benefit: '100 Points every 7 days', computed: 'points', valueNote: 'priced from the live points market; shows no data until a price refresh or Analyze' },
         { acronym: 'EVL', name: 'Evil Ducks Candy Corp', benefit: '1000 Happy every 7 days (valued at the live Ecstasy price — 250 happy per pill)', computed: 197, itemQty: 4 },
         { acronym: 'BAG', name: "Big Al's Gun Shop", benefit: '1x Ammunition Pack every 7 days (special ammo pack)', unpriced: true, valueNote: 'the pack has no stable market price — cost and ownership are tracked, ROI is not ranked' },
         { acronym: 'CBD', name: 'Herbal Releaf Co.', benefit: '50 Nerve every 7 days', unpriced: true, valueNote: 'nerve has no direct market price — cost and ownership are tracked, ROI is not ranked' },
@@ -4992,6 +4983,28 @@
     const TWA_STOCK_MARKET_TTL_MS = 30 * 60 * 1000;
     const TWA_STOCK_ITEM_IDS = '364,365,366,367,368,369,370,197,817,818,985,986,987,530,532,533';
 
+    // Parse a Torn pointsmarket payload into the cheapest per-point price.
+    // v2 rows are an array of {cost, quantity, total_cost} where `cost` is the
+    // per-point price; v1 returns an object keyed by listing id with the same
+    // fields. Legacy payloads that only expose price+quantity (a bundle total)
+    // fall back to price/quantity. Returns 0 when no usable listing exists.
+    function twaParsePointPrice(payload) {
+        const raw = payload && payload.pointsmarket;
+        const rows = Array.isArray(raw) ? raw : (raw && typeof raw === 'object' ? Object.values(raw) : []);
+        let best = 0;
+        rows.forEach((l) => {
+            if (!l) return;
+            let per = Number(l.cost);   // per-point price (v1 + v2)
+            if (!(per > 0)) {
+                const p = Number(l.price) || 0;
+                const q = Number(l.quantity) || 0;
+                per = (p > 0 && q > 0) ? p / q : 0;   // bundle total / qty
+            }
+            if (per > 0 && per >= 5000 && per <= 1000000 && (!best || per < best)) best = per;
+        });
+        return best;
+    }
+
     function twaFetchMarketJson(url) {
         return new Promise((resolve, reject) => {
             if (typeof GM_xmlhttpRequest === 'function') {
@@ -5030,8 +5043,9 @@
         const finish = () => { twaRefreshStockMarket._busy = false; };
         Promise.all([
             twaFetchMarketJson(`https://api.torn.com/torn/?selections=stocks&key=${encKey}`),
-            twaFetchMarketJson(`https://api.torn.com/torn/${TWA_STOCK_ITEM_IDS}?selections=items&key=${encKey}`)
-        ]).then(([stockRes, itemRes]) => {
+            twaFetchMarketJson(`https://api.torn.com/torn/${TWA_STOCK_ITEM_IDS}?selections=items&key=${encKey}`),
+            twaFetchMarketJson(`https://api.torn.com/market/?selections=pointsmarket&key=${encKey}`)
+        ]).then(([stockRes, itemRes, pointsRes]) => {
             if (stockRes && stockRes.stocks && Object.keys(stockRes.stocks).length) {
                 // Cache only — globalStockMarket lives inside initAdvisorLogic,
                 // which this top-level function cannot reach. The panel now
@@ -5046,6 +5060,10 @@
                 Object.assign(cachedItems, itemRes.items);
                 GM_setValue('twa_cached_item_prices', JSON.stringify(cachedItems));
             }
+            // Refresh PTS's per-point valuation too, so the panel can rank it
+            // without a full Analyze.
+            const pp = twaParsePointPrice(pointsRes);
+            if (pp > 0) GM_setValue('twa_cached_point_price', JSON.stringify(pp));
             GM_setValue('twa_stock_market_ts', Date.now());
             if (typeof onDone === 'function') onDone();
         }).catch((e) => {
@@ -5202,11 +5220,12 @@
             // already banked toward it; nothing for a completed passive block
             // or a maxed-out stack (extra shares earn nothing).
             let nextIncrementCost = null;
+            let sharesToNext = 0;
             if (blockCost && price > 0) {
                 if (isPartial) {
                     nextIncrementCost = Math.round((req - ownedShares) * price) || blockCost;
                 } else if (isOwned && benefitType === 'active' && !maxedOut) {
-                    const sharesToNext = req * Math.pow(2, incrementsOwned) - sharesAboveBlock;
+                    sharesToNext = req * Math.pow(2, incrementsOwned) - sharesAboveBlock;
                     nextIncrementCost = Math.round(sharesToNext * price) || null;
                 } else if (!isOwned && !st.perkOnly) {
                     nextIncrementCost = blockCost;
@@ -5233,7 +5252,7 @@
             const div = posEntry && posEntry.dividend ? posEntry.dividend : null;
             const dividendReady = div ? (Number(div.ready) || 0) : 0;
             const dividendProgress = div ? `${Number(div.progress) || 0}/${Number(div.frequency) || 7}d` : null;
-            return Object.assign({}, st, { req, price, blockCost, isLive: price > 0, ownedShares, isOwned, isPartial, benefitType, incrementsOwned, sharesAboveBlock, maxedOut, nextIncrementCost, marginalCost, marginalRoi, dividendReady, dividendProgress, annualValue, roiAnnual, roiSource, freqDays });
+            return Object.assign({}, st, { req, price, blockCost, isLive: price > 0, ownedShares, isOwned, isPartial, benefitType, incrementsOwned, sharesAboveBlock, sharesToNext, maxedOut, nextIncrementCost, marginalCost, marginalRoi, dividendReady, dividendProgress, annualValue, roiAnnual, roiSource, freqDays });
         });
 
         // Rank by annual ROI. Unpriced stocks (BAG/CBD) cannot be ranked and
@@ -6556,9 +6575,40 @@
                                     : (s.roiAnnual
                                         ? `<strong style="color:var(--accent-green, #82c91e);">${(s.roiAnnual * 100).toFixed(2)}% / yr</strong> <span style="color:#b3b3b3;">(${s.roiSource})</span>`
                                         : `<strong style="color:#b3b3b3;">—</strong> <span style="color:#b3b3b3;">(${s.roiSource})</span>`);
-                                const nextBuyHtml = s.marginalCost
-                                    ? ` • next buy: <strong>${shortMoney(s.marginalCost)}</strong>`
-                                    : (s.maxedOut ? ' • max blocks owned' : '');
+                                // Incremental-block summary: an owned stackable
+                                // shows how many blocks are held and what the NEXT
+                                // doubling increment costs, instead of a misleading
+                                // "1st block" label that hid the stacking logic.
+                                const isStack = s.benefitType === 'active';
+                                const blockSummary = s.isOwned
+                                    ? (isStack
+                                        ? `<strong>${s.incrementsOwned}</strong> block${s.incrementsOwned > 1 ? 's' : ''} owned (${shortShares(s.ownedShares)} sh)`
+                                        : `<strong>1</strong> block (${shortShares(s.ownedShares)} sh)`)
+                                    : (s.blockCost
+                                        ? `1st block: <strong>${shortMoney(s.blockCost)}</strong> <span style="color:${s.isLive ? '#82c91e;' : '#b3b3b3'};">(${s.isLive ? 'live' : 'fallback'})</span> (${s.req ? s.req.toLocaleString('en-US') : '?'} sh${ownedNote})`
+                                        : '<strong>N/A</strong> <span style="color:#b3b3b3;">(no price data)</span>');
+                                const nextBuyHtml = s.maxedOut
+                                    ? ' • <strong>max blocks owned</strong>'
+                                    : (s.isPartial
+                                        ? (s.marginalCost ? ` • top-up: <strong>${shortMoney(s.marginalCost)}</strong>` : '')
+                                        : (s.isOwned && isStack && s.marginalCost
+                                            ? ` • next ×${s.incrementsOwned + 1}: ${shortShares(s.sharesToNext)} sh @ <strong>${shortMoney(s.marginalCost)}</strong>`
+                                            : ''));
+                                // Incremental ladder for stackable blocks: the share
+                                // requirement doubles per block, so show the next few
+                                // rungs (incremental shares @ live price) so the
+                                // stacking maths is visible, not just implied.
+                                const ladderHtml = (isStack && s.req > 0 && s.price > 0 && !s.maxedOut && s.blockCost)
+                                    ? (() => {
+                                        const start = s.incrementsOwned > 0 ? s.incrementsOwned : 1;
+                                        const steps = [];
+                                        for (let b = start; b <= Math.min(start + 2, 10); b++) {
+                                            const incShares = s.req * Math.pow(2, b - 1);
+                                            steps.push(`×${b} ${shortShares(incShares)} sh @ ${shortMoney(Math.round(incShares * s.price))}`);
+                                        }
+                                        return `<div style="font-size:9px; color:#b3b3b3; margin-top:2px;">blocks: ${steps.join(' · ')}</div>`;
+                                    })()
+                                    : '';
 
                                 return `
                                     <div style="${borderClass} border-radius:0; padding:6px 8px;">
@@ -6570,11 +6620,12 @@
                                             <div>${badgeHtml}</div>
                                         </div>
                                         <div style="font-size:10px; color:#ddd;">
-                                            1st block: ${s.blockCost ? `<strong>${shortMoney(s.blockCost)}</strong> <span style="color:${s.isLive ? '#82c91e;' : '#b3b3b3'};">(${s.isLive ? 'live' : 'fallback'})</span>` : '<strong>N/A</strong> <span style="color:#b3b3b3;">(no price data)</span>'} (${s.req ? s.req.toLocaleString('en-US') : '?'} sh${ownedNote}) • ROI: ${roiHtml}${nextBuyHtml}
+                                            ${blockSummary} • ROI: ${roiHtml}${nextBuyHtml}
                                         </div>
                                         <div style="font-size:10px; color:#ccc; margin-top:2px; line-height:1.3;">
-                                            ${s.isOwned ? `<span style="color:var(--accent-green, #82c91e); font-weight:bold;">Benefit ${s.benefitType === 'active' ? 'ACTIVE (stackable)' : 'PASSIVE (one block)'}</span>${s.dividendProgress ? ` • payout timer: <strong>${s.dividendProgress}</strong>${s.dividendReady ? ' — <strong style="color:#82c91e;">ready!</strong>' : ''}` : ''} • ` : ''}Benefit: ${escapeHtml(s.benefit)}${s.valueNote && s.roiSource !== 'computed' ? ` <span style="color:#b3b3b3;">[${escapeHtml(s.valueNote)}]</span>` : ''}${s.isOwned && !s.maxedOut && s.nextIncrementCost ? ` • next block (×${s.incrementsOwned + 1}): <strong>${shortMoney(s.nextIncrementCost)}</strong>` : ''}${s.isPartial && s.nextIncrementCost ? ` • top-up cost: <strong style="color:#ff8a80;">${shortMoney(s.nextIncrementCost)}</strong>` : ''}
+                                            ${s.isOwned ? `<span style="color:var(--accent-green, #82c91e); font-weight:bold;">Benefit ${s.benefitType === 'active' ? 'ACTIVE (stackable)' : 'PASSIVE (one block)'}</span>${s.dividendProgress ? ` • payout timer: <strong>${s.dividendProgress}</strong>${s.dividendReady ? ' — <strong style="color:#82c91e;">ready!</strong>' : ''}` : ''} • ` : ''}Benefit: ${escapeHtml(s.benefit)}${s.valueNote && s.roiSource !== 'computed' ? ` <span style="color:#b3b3b3;">[${escapeHtml(s.valueNote)}]</span>` : ''}
                                         </div>
+                                        ${ladderHtml}
                                     </div>
                                 `;
                             }).join('')}

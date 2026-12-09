@@ -737,6 +737,62 @@ Gates: `SYNTAX_OK`, 482,611 bytes, UTF-8 no BOM, LF-only, forbidden colours 0.
 
 ---
 
+## v5.6.20 — incremental-block display + PTS points-price fix
+
+Two follow-up defects reported after v5.6.19.
+
+### Incremental (stacked) blocks were hidden
+
+The Stock ROI Advisor already computed the next doubling increment internally,
+but every owned card printed a hardcoded **"1st block"** label and buried the
+increment at the end of the benefit text. A player holding two SYM blocks saw
+"1st block: $371M" and could not tell that the advisor knew about blocks 2, 3, …
+
+The engine now exposes `sharesToNext`, and each card shows:
+
+- **N blocks owned** with the total share count (e.g. `2 blocks owned (1.5M sh)`),
+- the **next increment** (`next ×3: 2M sh @ $1.48B`) and its marginal ROI,
+- a three-rung **incremental ladder** (`blocks: ×2 1M sh @ $741M · ×3 2M sh @ $1.48B · ×4 4M sh @ $2.97B`).
+
+Because Torn doubles the requirement per block, the ladder makes the stacking
+maths explicit. Partial top-ups still show the remainder; capped stacks show
+`max blocks owned`.
+
+### PTS was priced from a broken points-market read
+
+PTS's 100-points-per-week payout is valued from the live points market, but the
+parser was wrong twice: it read a non-existent `price` field (the API field is
+**`cost`**, the per-point price) and required an array (API v1 returns an object
+keyed by listing id). The result was `globalPointPrice = 0` on every run, so PTS
+always fell back to an inflated **$500M/yr (~$96k/point)**, ranking it at 29.1%
+and recommending it ahead of HRG.
+
+Now `twaParsePointPrice()` reads `cost`, accepts both the v1 object and v2 array
+shapes, and is used by Analyze **and** the panel's `↻ Prices` refresh (which now
+also fetches `market/?selections=pointsmarket`). PTS ranks only when a real
+points price exists; otherwise it shows **`no data`** rather than a guess. At the
+33.6k/pt harness fixture it returns ~21.7% (vs 29.1% before).
+
+HRG was re-checked against the wiki: the estate-agent sellback is 75% of agency
+cost, and the 13-property average is $45.46M per 31-day payout → 19.8% at current
+prices, matching FFScouter (19.66%). That value was already correct; the PTS
+overstatement was what pushed it down the list.
+
+**Verified** with `stocks-sim.html`:
+
+| Scenario | Result |
+|---|---|
+| default | PTS `21.72% (computed)` at 33.6k/pt; HRG `19.77% (value est.)`; cards show block count + `next ×N` + ladder |
+| `stacked=1` | SYM `2 blocks owned (1.5M sh)`, `next ×3: 2M sh @ $1.48B`, ladder from ×2; MCS/EVL/BAG likewise |
+| `maxed=1` | MCS `✓ OWNED · MAX`, `max blocks owned`, no next increment |
+| `pts=offline` (no refresh) | PTS `— (no data)`; HRG ranks normally |
+| `nomarket=1&refresh=1&pts=offline` | refresh parses the points fixture (object shape) → `twa_cached_point_price = 33600`, PTS `21.72%` |
+| `nomarket=1` | PTS `no data`; HRG `19.80% (fallback est.)` |
+
+Gates: `SYNTAX_OK`, 486,050 bytes, UTF-8 no BOM, LF-only (7,298 lines), forbidden colours 0.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -748,8 +804,8 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `gym-sim-real.html` | Scenario B — page-fetch fallback + graceful degradation with no key. |
 | `shop-sim.html` | Mission Shop buy advisor on a replica of Torn's Missions DOM. Stubs `fetch` (inventory / owned mods / mod catalogue) so every BUY / MAYBE / SKIP branch renders offline. **Needs `?sid=missions` in the URL** — the panel gates on it, so open `shop-sim.html?sid=missions`. |
 | `profile-sim.html` | Profile dossier on a replica profile page. Stubs `GM_xmlhttpRequest` for the target profile, your faction's ranked war, and BSP. Open `profile-sim.html?profiles=1&XID=123`. Add `&scenario=nobsp`, `&scenario=samefaction`, `&scenario=thin`, `&scenario=nostats` or `&scenario=nowar` for the degraded branches, or `&action=full` / `&action=close` to exercise the buttons. |
-| `stocks-sim.html` | Stock ROI Advisor on a replica Stock Exchange page. Seeds the GM caches with a real 30 Nov 2026 market snapshot and a portfolio (MCS, SYM, full EVL/BAG, partial FHG). Open `stocks-sim.html?sid=stocks`; add `&notype=1`, `&nomarket=1`, `&noitems=1`, `&nomoney=1`, `&maxed=1`, or `&nomarket=1&refresh=1` for the refresh path. |
-| `script.js` | The patched v5.6.19 userscript under test. |
+| `stocks-sim.html` | Stock ROI Advisor on a replica Stock Exchange page. Seeds the GM caches with a real 30 Nov 2026 market snapshot and a portfolio (MCS, SYM, full EVL/BAG, partial FHG). Open `stocks-sim.html?sid=stocks`; add `&notype=1`, `&nomarket=1`, `&noitems=1`, `&nomoney=1`, `&maxed=1`, `&stacked=1` (two SYM blocks, to exercise the incremental ladder), or `&nomarket=1&refresh=1` for the refresh path. Add `&pts=offline` to clear the cached point price (tests the PTS `no data` state, and forces the refresh to parse it from the fixture). |
+| `script.js` | The patched v5.6.20 userscript under test. |
 
 ### How to run
 
