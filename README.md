@@ -793,6 +793,30 @@ Gates: `SYNTAX_OK`, 486,050 bytes, UTF-8 no BOM, LF-only (7,298 lines), forbidde
 
 ---
 
+## v5.6.21 — compact stock cards + ROI-descending order
+
+The stocks panel carried too much prose: a full paragraph of ranking methodology,
+each card's benefit description, value-note footnote, payout timer, and a
+two-line footer. None of it changed the decision.
+
+- **Removed** the ROI Rankings paragraph, the per-card `Benefit:` line
+  (description, `valueNote`, ACTIVE/PASSIVE label, payout timer), and the footer
+  notes.
+- **Kept** only what drives the decision: owned-block count, next increment
+  (`next ×N: shares @ cost`), the incremental ladder, and ROI.
+- **Re-sorted** the list by the displayed ROI (marginal return on the next
+  purchase, falling back to headline annual ROI) in descending order. Unpriced
+  and perk-only stocks still sink below the ranked list.
+
+**Verified** with `stocks-sim.html`: `ROI_DESC=true` in every scenario
+(default `70.5, 38.33, 36.66, 31.2, 30.44, 28.39`), `COMPACT=true`
+(no `Benefit:`/`ROI Rankings`/payout timer), `CARDS=35`, and the stacked-card
+assertions (`SYM_BLOCKS`, `SYM_NEXT3`, `SYM_LADDER`) still pass.
+
+Gates: `SYNTAX_OK`, 483,841 bytes, UTF-8 no BOM, LF-only (7,289 lines), forbidden colours 0.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -805,7 +829,7 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `shop-sim.html` | Mission Shop buy advisor on a replica of Torn's Missions DOM. Stubs `fetch` (inventory / owned mods / mod catalogue) so every BUY / MAYBE / SKIP branch renders offline. **Needs `?sid=missions` in the URL** — the panel gates on it, so open `shop-sim.html?sid=missions`. |
 | `profile-sim.html` | Profile dossier on a replica profile page. Stubs `GM_xmlhttpRequest` for the target profile, your faction's ranked war, and BSP. Open `profile-sim.html?profiles=1&XID=123`. Add `&scenario=nobsp`, `&scenario=samefaction`, `&scenario=thin`, `&scenario=nostats` or `&scenario=nowar` for the degraded branches, or `&action=full` / `&action=close` to exercise the buttons. |
 | `stocks-sim.html` | Stock ROI Advisor on a replica Stock Exchange page. Seeds the GM caches with a real 30 Nov 2026 market snapshot and a portfolio (MCS, SYM, full EVL/BAG, partial FHG). Open `stocks-sim.html?sid=stocks`; add `&notype=1`, `&nomarket=1`, `&noitems=1`, `&nomoney=1`, `&maxed=1`, `&stacked=1` (two SYM blocks, to exercise the incremental ladder), or `&nomarket=1&refresh=1` for the refresh path. Add `&pts=offline` to clear the cached point price (tests the PTS `no data` state, and forces the refresh to parse it from the fixture). |
-| `script.js` | The patched v5.6.20 userscript under test. |
+| `script.js` | The patched v5.6.21 userscript under test. |
 
 ### How to run
 

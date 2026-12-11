@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.20
+// @version      5.6.21
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.20';
+    const TWA_VERSION = '5.6.21';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -5255,14 +5255,17 @@
             return Object.assign({}, st, { req, price, blockCost, isLive: price > 0, ownedShares, isOwned, isPartial, benefitType, incrementsOwned, sharesAboveBlock, sharesToNext, maxedOut, nextIncrementCost, marginalCost, marginalRoi, dividendReady, dividendProgress, annualValue, roiAnnual, roiSource, freqDays });
         });
 
-        // Rank by annual ROI. Unpriced stocks (BAG/CBD) cannot be ranked and
-        // perks depend on usage, so both sink below the ranked list — but they
-        // are still listed with cost and ownership.
+        // Rank by ROI descending. The card shows the marginal (next-block)
+        // return, so that is the primary key; fall back to headline annual ROI
+        // when a stock has no purchasable increment. Unpriced stocks (BAG/CBD)
+        // cannot be ranked and perks depend on usage, so both sink below the
+        // ranked list — but they are still listed with cost and ownership.
         const tier = (r) => r.perkOnly ? 2 : (r.roiAnnual == null ? 1 : 0);
+        const shownRoi = (r) => (r.marginalRoi != null ? r.marginalRoi : r.roiAnnual);
         const sorted = rows.slice().sort((a, b) =>
             tier(a) - tier(b)
-            || (b.roiAnnual || 0) - (a.roiAnnual || 0)
-            || (b.marginalRoi || 0) - (a.marginalRoi || 0));
+            || (shownRoi(b) || 0) - (shownRoi(a) || 0)
+            || (b.roiAnnual || 0) - (a.roiAnnual || 0));
         // The next dollar: highest marginal ROI among every purchasable
         // increment (new block, partial top-up, or an owned block's next
         // doubling), not merely the best first block.
@@ -6540,10 +6543,6 @@
 
                     <!-- Collapsible Stock Recommendations -->
                     <div id="twa-native-stocks-details" style="display: ${isExpanded ? 'block' : 'none'}; padding: 8px 10px; border-top: 1px solid #444444; background: #383838;">
-                        <div style="background:rgba(130, 201, 30,0.08); border-left:3px solid #82c91e; padding:6px 8px; border-radius:0; margin-bottom:8px; font-size:11px; color:#eee;">
-                            <strong>🎯 ROI Rankings:</strong> Each block is scored by <strong>annualized ROI = annual benefit value ÷ cost</strong>, computed from live official-API prices whenever available (exact cash dividends; item payouts: FHC/Drug Pack/six-packs/vouchers; energy cans; points market). <strong>"value est."</strong> = researched value ÷ live block cost (HRG = expected value of a random property, wiki 1/13 Trailer→Private Island, ×0.75 estate-resale haircut). <strong>"marginal"</strong> is the return on your <em>next</em> purchase: a partial top-up, the next doubling increment of a block you own, or a first block — the panel buys the best marginal return, not just the best headline percentage. <strong>PERK</strong> stocks (TCI bank interest, IST education…) depend on your own usage and are listed unranked; <strong>BAG/CBD</strong> pay loot that has no stable market price, so they are tracked but not ROI-ranked. Recommendations use liquid cash (wallet + vault + matured bank) only.
-                        </div>
-
                         <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px;">
                             ${stockStatusList.map((s, idx) => {
                                 const isNext = (nextStockToBuy && nextStockToBuy.acronym === s.acronym);
@@ -6622,18 +6621,10 @@
                                         <div style="font-size:10px; color:#ddd;">
                                             ${blockSummary} • ROI: ${roiHtml}${nextBuyHtml}
                                         </div>
-                                        <div style="font-size:10px; color:#ccc; margin-top:2px; line-height:1.3;">
-                                            ${s.isOwned ? `<span style="color:var(--accent-green, #82c91e); font-weight:bold;">Benefit ${s.benefitType === 'active' ? 'ACTIVE (stackable)' : 'PASSIVE (one block)'}</span>${s.dividendProgress ? ` • payout timer: <strong>${s.dividendProgress}</strong>${s.dividendReady ? ' — <strong style="color:#82c91e;">ready!</strong>' : ''}` : ''} • ` : ''}Benefit: ${escapeHtml(s.benefit)}${s.valueNote && s.roiSource !== 'computed' ? ` <span style="color:#b3b3b3;">[${escapeHtml(s.valueNote)}]</span>` : ''}
-                                        </div>
                                         ${ladderHtml}
                                     </div>
                                 `;
                             }).join('')}
-                        </div>
-
-                        <div style="margin-top:8px; font-size:10px; color:#b3b3b3; display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px;">
-                            <span>💡 <em>Hold blocks for 7 consecutive days to unlock the dividend automatically. Each extra block costs double; selling shares costs a 0.1% fee.</em></span>
-                            <span style="color:#ccc;">Target: Max $2B Bank first, then compound into the highest-ROI blocks above.</span>
                         </div>
                     </div>
                 </div>
