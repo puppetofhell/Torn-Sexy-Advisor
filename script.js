@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.21
+// @version      5.6.22
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.21';
+    const TWA_VERSION = '5.6.22';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -6514,8 +6514,7 @@
                         ? ' <strong style="color:#82c91e;">✓ Affordable now</strong>'
                         : ` <strong style="color:#ffb74d;">(need ${shortMoney(Math.max(0, nextStockToBuy.marginalCost - liquid))} more liquid)</strong>` +
                           (bestAffordable ? ` • best affordable now: <strong style="color:#82c91e;">${bestAffordable.acronym}</strong> ${actLabel(bestAffordable)}~${shortMoney(bestAffordable.marginalCost)} @ ${(bestAffordable.marginalRoi * 100).toFixed(1)}%/yr` : ''))
-                    : ' <span style="color:#aaa;">(cost data unavailable — press Prices or run Analyze)</span>') +
-                  (nextStockToBuy.isPartial ? ` • top-up: ${nextStockToBuy.ownedShares.toLocaleString('en-US')}/${nextStockToBuy.req.toLocaleString('en-US')} sh` : ''));
+                    : ' <span style="color:#aaa;">(cost data unavailable — press Prices or run Analyze)</span>'));
 
             wrapper.innerHTML = `
                 <div style="background: #333333; border: 1px solid #444444; border-top: 3px solid #82c91e; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
@@ -6556,7 +6555,7 @@
                                     badgeHtml = '<span style="background:var(--accent-green, #82c91e); color:#000; font-weight:bold; font-size:9px; padding:1px 5px; border-radius:0;">✓ OWNED' + (isNext ? ' · BEST NEXT' : '') + (s.maxedOut ? ' · MAX' : '') + '</span>';
                                 } else if (s.isPartial) {
                                     borderClass = 'border:1px solid #82c91e; border-left:4px solid #82c91e; background:#24200f;';
-                                    badgeHtml = '<span style="background:#82c91e; color:#000; font-weight:bold; font-size:9px; padding:1px 6px; border-radius:0;">⚡ TOP UP (' + shortShares(s.ownedShares) + '/' + shortShares(s.req) + ' sh)</span>';
+                                    badgeHtml = '<span style="background:#82c91e; color:#000; font-weight:bold; font-size:9px; padding:1px 6px; border-radius:0;">⚡ TOP UP</span>';
                                 } else if (isNext) {
                                     borderClass = 'border:1px solid #82c91e; border-left:4px solid #82c91e; background:#1e2f16;';
                                     badgeHtml = '<span style="background:#82c91e; color:#000; font-weight:800; font-size:9px; padding:1px 6px; border-radius:0;">⚡ BEST NEXT BUY</span>';
@@ -6564,49 +6563,34 @@
                                     badgeHtml = '<span style="background:#333333; color:#ffb74d; border:1px solid #665522; font-size:9px; padding:1px 5px; border-radius:0;">UNPRICED</span>';
                                 }
 
-                                const ownedNote = s.ownedShares > 0 && !s.isOwned
-                                    ? ` (you own ${shortShares(s.ownedShares)})`
-                                    : '';
                                 const rankLabel = s.roiAnnual != null ? '#' + (idx + 1) : '—';
-                                const roiHtml = s.marginalRoi
-                                    ? `<strong style="color:var(--accent-green, #82c91e);">${(s.marginalRoi * 100).toFixed(2)}% / yr</strong> <span style="color:#b3b3b3;">(marginal, ${s.roiSource})</span>` +
-                                      (s.roiAnnual && Math.abs(s.marginalRoi - s.roiAnnual) > 0.0005 ? ` <span style="color:#b3b3b3;">· block ${(s.roiAnnual * 100).toFixed(2)}%</span>` : '')
-                                    : (s.roiAnnual
-                                        ? `<strong style="color:var(--accent-green, #82c91e);">${(s.roiAnnual * 100).toFixed(2)}% / yr</strong> <span style="color:#b3b3b3;">(${s.roiSource})</span>`
-                                        : `<strong style="color:#b3b3b3;">—</strong> <span style="color:#b3b3b3;">(${s.roiSource})</span>`);
-                                // Incremental-block summary: an owned stackable
-                                // shows how many blocks are held and what the NEXT
-                                // doubling increment costs, instead of a misleading
-                                // "1st block" label that hid the stacking logic.
+                                // Only the block that is buyable RIGHT NOW and
+                                // its ROI. Purchased blocks, their share counts,
+                                // costs and block-level ROI are deliberately not
+                                // shown — the badge already conveys ownership.
                                 const isStack = s.benefitType === 'active';
-                                const blockSummary = s.isOwned
-                                    ? (isStack
-                                        ? `<strong>${s.incrementsOwned}</strong> block${s.incrementsOwned > 1 ? 's' : ''} owned (${shortShares(s.ownedShares)} sh)`
-                                        : `<strong>1</strong> block (${shortShares(s.ownedShares)} sh)`)
-                                    : (s.blockCost
-                                        ? `1st block: <strong>${shortMoney(s.blockCost)}</strong> <span style="color:${s.isLive ? '#82c91e;' : '#b3b3b3'};">(${s.isLive ? 'live' : 'fallback'})</span> (${s.req ? s.req.toLocaleString('en-US') : '?'} sh${ownedNote})`
-                                        : '<strong>N/A</strong> <span style="color:#b3b3b3;">(no price data)</span>');
-                                const nextBuyHtml = s.maxedOut
-                                    ? ' • <strong>max blocks owned</strong>'
-                                    : (s.isPartial
-                                        ? (s.marginalCost ? ` • top-up: <strong>${shortMoney(s.marginalCost)}</strong>` : '')
-                                        : (s.isOwned && isStack && s.marginalCost
-                                            ? ` • next ×${s.incrementsOwned + 1}: ${shortShares(s.sharesToNext)} sh @ <strong>${shortMoney(s.marginalCost)}</strong>`
-                                            : ''));
-                                // Incremental ladder for stackable blocks: the share
-                                // requirement doubles per block, so show the next few
-                                // rungs (incremental shares @ live price) so the
-                                // stacking maths is visible, not just implied.
-                                const ladderHtml = (isStack && s.req > 0 && s.price > 0 && !s.maxedOut && s.blockCost)
-                                    ? (() => {
-                                        const start = s.incrementsOwned > 0 ? s.incrementsOwned : 1;
-                                        const steps = [];
-                                        for (let b = start; b <= Math.min(start + 2, 10); b++) {
-                                            const incShares = s.req * Math.pow(2, b - 1);
-                                            steps.push(`×${b} ${shortShares(incShares)} sh @ ${shortMoney(Math.round(incShares * s.price))}`);
-                                        }
-                                        return `<div style="font-size:9px; color:#b3b3b3; margin-top:2px;">blocks: ${steps.join(' · ')}</div>`;
-                                    })()
+                                const buyBlockLabel = (() => {
+                                    if (s.maxedOut) return '<strong>Max blocks owned</strong>';
+                                    if (s.isOwned && !isStack) return '<strong>Owned</strong> · no further blocks';
+                                    if (s.isPartial) {
+                                        const rem = Math.max(0, (s.req || 0) - (s.ownedShares || 0));
+                                        return s.marginalCost
+                                            ? `Buy remaining <strong>${shortShares(rem)} sh</strong> @ <strong>${shortMoney(s.marginalCost)}</strong>`
+                                            : 'Top-up price unavailable';
+                                    }
+                                    if (!s.blockCost) return '<strong>N/A</strong> <span style="color:#b3b3b3;">(no price data)</span>';
+                                    if (s.isOwned && (!s.marginalCost || !s.sharesToNext)) {
+                                        return '<span style="color:#b3b3b3;">next block price unavailable</span>';
+                                    }
+                                    const label = s.isOwned ? `Buy ×${s.incrementsOwned + 1}` : 'Buy 1st block';
+                                    const shares = s.isOwned ? s.sharesToNext : s.req;
+                                    const cost = s.isOwned ? s.marginalCost : s.blockCost;
+                                    const liveTag = s.isLive ? '' : ' <span style="color:#b3b3b3;">(fallback)</span>';
+                                    return `${label}: <strong>${shortShares(shares)} sh</strong> @ <strong>${shortMoney(cost)}</strong>${liveTag}`;
+                                })();
+                                const buyable = !s.maxedOut && !(s.isOwned && !isStack) && s.marginalRoi && s.marginalCost;
+                                const roiHtml = buyable
+                                    ? `<strong style="color:var(--accent-green, #82c91e);">ROI ${(s.marginalRoi * 100).toFixed(2)}%/yr</strong> <span style="color:#b3b3b3;">(${s.roiSource})</span>`
                                     : '';
 
                                 return `
@@ -6619,9 +6603,8 @@
                                             <div>${badgeHtml}</div>
                                         </div>
                                         <div style="font-size:10px; color:#ddd;">
-                                            ${blockSummary} • ROI: ${roiHtml}${nextBuyHtml}
+                                            ${buyBlockLabel}${roiHtml ? ' · ' + roiHtml : ''}
                                         </div>
-                                        ${ladderHtml}
                                     </div>
                                 `;
                             }).join('')}
