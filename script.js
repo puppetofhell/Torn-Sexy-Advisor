@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.22
+// @version      5.6.23
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.22';
+    const TWA_VERSION = '5.6.23';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -6573,9 +6573,8 @@
                                     if (s.maxedOut) return '<strong>Max blocks owned</strong>';
                                     if (s.isOwned && !isStack) return '<strong>Owned</strong> · no further blocks';
                                     if (s.isPartial) {
-                                        const rem = Math.max(0, (s.req || 0) - (s.ownedShares || 0));
                                         return s.marginalCost
-                                            ? `Buy remaining <strong>${shortShares(rem)} sh</strong> @ <strong>${shortMoney(s.marginalCost)}</strong>`
+                                            ? `Buy remaining: <strong>${shortMoney(s.marginalCost)}</strong>`
                                             : 'Top-up price unavailable';
                                     }
                                     if (!s.blockCost) return '<strong>N/A</strong> <span style="color:#b3b3b3;">(no price data)</span>';
@@ -6583,10 +6582,9 @@
                                         return '<span style="color:#b3b3b3;">next block price unavailable</span>';
                                     }
                                     const label = s.isOwned ? `Buy ×${s.incrementsOwned + 1}` : 'Buy 1st block';
-                                    const shares = s.isOwned ? s.sharesToNext : s.req;
                                     const cost = s.isOwned ? s.marginalCost : s.blockCost;
                                     const liveTag = s.isLive ? '' : ' <span style="color:#b3b3b3;">(fallback)</span>';
-                                    return `${label}: <strong>${shortShares(shares)} sh</strong> @ <strong>${shortMoney(cost)}</strong>${liveTag}`;
+                                    return `${label}: <strong>${shortMoney(cost)}</strong>${liveTag}`;
                                 })();
                                 const buyable = !s.maxedOut && !(s.isOwned && !isStack) && s.marginalRoi && s.marginalCost;
                                 const roiHtml = buyable
