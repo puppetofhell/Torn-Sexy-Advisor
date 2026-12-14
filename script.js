@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.24
+// @version      5.6.25
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.24';
+    const TWA_VERSION = '5.6.25';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -48,6 +48,21 @@
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#039;');
     }
+
+    // Shared "at-a-glance" chip, introduced in v5.6.25. This is the exact
+    // v5.6.24 stock-header pill promoted to a top-level helper so every native
+    // panel header, the profile dossier and the dashboard can share one look:
+    // translucent fill, subtle border, 10px radius, compact 16px line box.
+    // Lives OUTSIDE initAdvisorLogic() because the native embeds render from
+    // top-level scope (see the scope notes further down).
+    function twaPill(inner, extra) {
+        return '<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.13);border-radius:10px;padding:0 7px;line-height:16px;white-space:nowrap;' + (extra || '') + '">' + inner + '</span>';
+    }
+    // Status tints for the shared chip. Fills stay translucent so the dark
+    // gradient bar behind them shows through; text carries the actual colour.
+    const TWA_CHIP_OK = 'background:rgba(130,201,30,0.12);border-color:rgba(130,201,30,0.35);';
+    const TWA_CHIP_WARN = 'background:rgba(255,183,77,0.10);border-color:rgba(255,183,77,0.30);';
+    const TWA_CHIP_BAD = 'background:rgba(244,67,54,0.12);border-color:rgba(244,67,54,0.35);';
 
     // 1. Inject Floating Launcher Button into Torn City UI
     function initLauncher() {
@@ -88,6 +103,14 @@
     // them until a full page reload.
     const dismissedProfileIds = new Set();
 
+    // Dashboard-wide chip polish (v5.6.25). The native panels share twaPill();
+    // inside the modal the same look is applied to badges, ratio pills and card
+    // labels via CSS so every tab matches the compact stock-header chips.
+    const TWA_CHIP_CSS = '\n' +
+        '#twa-modal-overlay .badge, #twa-modal-overlay .ratio-pill, #twa-modal-overlay #twa-nextBuyTag { border-radius:10px !important; }\n' +
+        '#twa-modal-overlay .card-title { display:inline-flex; align-items:center; gap:4px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.13); border-radius:10px; padding:0 8px; line-height:18px; color:#d5d5d5; }\n' +
+        '#twa-modal-overlay .twa-chip-row { display:flex; justify-content:center; align-items:center; gap:5px; flex-wrap:wrap; margin-top:8px; font-size:11px; color:#ddd; }\n';
+
     function createModal() {
         if (document.getElementById('twa-modal-overlay')) {
             modalOverlay = document.getElementById('twa-modal-overlay');
@@ -105,7 +128,13 @@
         // Header bar with Close button
         const topBar = document.createElement('div');
         topBar.setAttribute('style', 'padding: 12px 20px; background: linear-gradient(to bottom, #555555 0%, #333333 100%); border-bottom: 1px solid #444444; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; box-sizing: border-box;');
-        topBar.innerHTML = '<div style="display:flex; align-items:center; gap:10px;"><span style="font-size:18px; font-weight:bold; color:#ff5252;">⚔️ Torn War & Combat Advisor</span><span style="font-size:11px; background:#3a3a3a; border:1px solid #444; border-radius:0; padding:2px 8px; color:#e6e6e6;">v' + TWA_VERSION + '</span><button id="twa-updateCheckBtn" title="Check GitHub for a newer version of this script" style="background:#3a3a3a; border:1px solid #444; border-radius:0; padding:2px 8px; color:#e6e6e6; font-size:11px; cursor:pointer;">⟳ Update</button></div><button id="twa-close-btn" style="background: transparent; border: none; color: #aaa; font-size: 26px; font-weight: bold; cursor: pointer; line-height: 1; padding: 4px 8px;">&times;</button>';
+        topBar.innerHTML = '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+            '<span style="font-size:18px; font-weight:bold; color:#ff5252;">⚔️ Torn War &amp; Combat Advisor</span>' +
+            twaPill('<span style="color:#e6e6e6;">v' + TWA_VERSION + '</span>') +
+            twaPill('<span style="color:#b3b3b3;">API v2</span>') +
+            twaPill('<span style="color:#b3b3b3;">BSP</span>') +
+            '<button id="twa-updateCheckBtn" title="Check GitHub for a newer version of this script" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.13); border-radius:10px; padding:0 8px; line-height:16px; color:#e6e6e6; font-size:11px; cursor:pointer;">⟳ Update</button>' +
+            '</div><button id="twa-close-btn" style="background: transparent; border: none; color: #aaa; font-size: 26px; font-weight: bold; cursor: pointer; line-height: 1; padding: 4px 8px;">&times;</button>';
 
         const scrollContent = document.createElement('div');
         scrollContent.id = 'twa-scroll-content';
@@ -114,7 +143,7 @@
         // Inject the strictly scoped CSS styles
         const styleEl = document.createElement('style');
         styleEl.id = 'twa-custom-styles';
-        styleEl.textContent = '#twa-modal-overlay * { box-sizing: border-box; }\n' + TWA_EMBEDDED_CSS;
+        styleEl.textContent = '#twa-modal-overlay * { box-sizing: border-box; }\n' + TWA_EMBEDDED_CSS + TWA_CHIP_CSS;
 
         modalBox.appendChild(topBar);
         modalBox.appendChild(scrollContent);
@@ -124,6 +153,21 @@
 
         // Inject HTML into scrollable body
         scrollContent.innerHTML = TWA_EMBEDDED_HTML;
+
+        // At-a-glance capability chips under the dashboard title, matching the
+        // native panel headers. Data age is live (GM cache) rather than static.
+        const headerEl = scrollContent.querySelector('.header');
+        if (headerEl) {
+            const chipRow = document.createElement('div');
+            chipRow.className = 'twa-chip-row';
+            chipRow.innerHTML =
+                twaPill('<span style="color:#b3b3b3;">Ranked War</span>') +
+                twaPill('<span style="color:#b3b3b3;">Fair Fight</span>') +
+                twaPill('<span style="color:#b3b3b3;">GymIQ</span>') +
+                twaPill('<span style="color:#b3b3b3;">Stocks ROI</span>') +
+                getDataAgeHtml();
+            headerEl.appendChild(chipRow);
+        }
 
         // Hook close button & ESC key
         document.getElementById('twa-close-btn').onclick = toggleModal;
@@ -4307,14 +4351,14 @@
                         <span style="color:#888;">[${escapeHtml(ctx.targetId)}] Lvl ${escapeHtml(String(ctx.lvl))} • ${escapeHtml(ctx.rank)} • ${escapeHtml(ctx.faction)}</span>
                     </div>
                     <div style="display:flex; align-items:center; gap:6px;">
-                        <span style="background:${threat.fill}; color:${threat.ink}; font-weight:bold; font-size:10px; padding:2px 8px; border-radius:0; white-space:nowrap;">THREAT ${threat.score}/100 • ${threat.band}</span>
+                        <span style="display:inline-flex;align-items:center;background:${threat.fill}; color:${threat.ink}; font-weight:bold; font-size:10px; padding:0 8px; line-height:18px; border-radius:10px; white-space:nowrap;">THREAT ${threat.score}/100 • ${threat.band}</span>
                         <button id="twa-profile-full-strategy-btn" style="background:#82c91e; color:#000; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer; white-space:nowrap;">Full Strategy</button>
                         <button id="twa-profile-close-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer;" title="Hide for this profile">✕</button>
                     </div>
                 </div>
                 <div style="padding:8px 10px; border-top:1px solid #444444; background:#383838; border-radius:0;">
                     <div style="display:flex; flex-wrap:wrap; gap:12px; margin-bottom:6px; font-size:11px; color:#ddd;">
-                        ${chips.map(function(c) { return '<span>' + c + '</span>'; }).join('')}
+                        ${chips.map(function(c) { return twaPill(c); }).join('')}
                     </div>
                     <div style="font-size:12px; color:#f2f2f2; margin-bottom:4px; padding-left:10px; border-left:2px solid ${threat.fill};">
                         <strong style="color:#ff5252;">PLAN:</strong> ${escapeHtml(plan)}
@@ -4578,7 +4622,7 @@
                                 <option value="baldr_spd" ${currentGoal.includes('spd') ? 'selected' : ''}>⚡ Speed Demon</option>
                                 <option value="pure_balanced" ${currentGoal === 'pure_balanced' ? 'selected' : ''}>⚖️ Balanced (1:1:1:1)</option>
                             </select>
-                            <span style="color:#aaa; font-size:11px;">Best: <strong style="color:#ff5252;">${sTierQuickSummary}</strong></span>
+                            ${twaPill('<span style="color:#b3b3b3;">Best</span> <strong style="color:#ff8a80;">' + sTierQuickSummary + '</strong>')}
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <button id="twa-toggle-details-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
@@ -4833,10 +4877,10 @@
     // definition made exactly those four panels crash on injection.
     function getDataAgeHtml() {
         const ts = Number((typeof GM_getValue !== 'undefined' ? GM_getValue('twa_last_analysis', 0) : 0)) || 0;
-        if (!ts) return '<span style="color:#777; font-size:10px;">• no data yet — run Analyze in dashboard</span>';
+        if (!ts) return twaPill('<span style="color:#ffb74d;">no data yet</span> <span style="color:#b3b3b3;">run Analyze</span>', TWA_CHIP_WARN);
         const mins = Math.round((Date.now() - ts) / 60000);
         const label = mins < 1 ? 'just now' : (mins < 60 ? mins + 'm ago' : Math.round(mins / 60) + 'h ago');
-        return '<span style="color:#777; font-size:10px;">• data ' + label + '</span>';
+        return twaPill('<span style="color:#b3b3b3;">data ' + label + '</span>');
     }
 
     // =========================================================================
@@ -5384,9 +5428,7 @@
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:13px;">🎯</span>
                             <strong style="color:#ff5252; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Equipped Ammo Matcher:</strong>
-                            <span style="color:#aaa; font-size:11px;">
-                                ${quickSummary} ${getDataAgeHtml()}
-                            </span>
+                            ${twaPill('<span style="color:#b3b3b3;">' + quickSummary + '</span>')} ${getDataAgeHtml()}
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <button id="twa-toggle-ammo-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
@@ -5937,9 +5979,9 @@
             }).join('');
 
             const statusBits = [];
-            if (state.loading) statusBits.push('<span style="color:#888888; font-size:10px;">\u21BB refreshing owned data\u2026</span>');
-            if (state.error) statusBits.push(`<span style="color:#ff5252; font-size:10px;">${escapeHtml(state.error)}</span>`);
-            if (!judged.length) statusBits.push('<span style="color:#888888; font-size:10px;">No rewards on offer right now.</span>');
+            if (state.loading) statusBits.push(twaPill('<span style="color:#b3b3b3;">↻ refreshing owned data…</span>'));
+            if (state.error) statusBits.push(twaPill(`<span style="color:#ff8a80;">${escapeHtml(state.error)}</span>`, TWA_CHIP_BAD));
+            if (!judged.length) statusBits.push(twaPill('<span style="color:#b3b3b3;">No rewards on offer right now.</span>'));
 
             wrapper.innerHTML = `
                 <div style="background: #333333; border: 1px solid #444444; border-top: 3px solid #82c91e; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
@@ -5954,9 +5996,9 @@
                                 <option value="baldr_spd" ${state.goal.includes('spd') ? 'selected' : ''}>\u26A1 Speed Demon</option>
                                 <option value="pure_balanced" ${state.goal === 'pure_balanced' ? 'selected' : ''}>\u2696\uFE0F Balanced (1:1:1:1)</option>
                             </select>
-                            <span style="color:#aaa; font-size:11px;">
-                                <strong style="color:#82c91e;">${buys}</strong> of ${judged.length} worth buying${maybes ? ' \u2022 ' + maybes + ' maybe' : ''}${credits !== null ? ' \u2022 ' + credits.toLocaleString() + ' cr available' : ''}
-                            </span>
+                            ${twaPill(`<strong style="color:#a6e22e;">${buys}</strong> <span style="color:#b3b3b3;">of ${judged.length} worth buying</span>`)}
+                            ${maybes ? twaPill(`<span style="color:#ffb74d;">${maybes} maybe</span>`, TWA_CHIP_WARN) : ''}
+                            ${credits !== null ? twaPill(`<strong style="color:#f2f2f2;">${credits.toLocaleString()}</strong> <span style="color:#b3b3b3;">cr available</span>`) : ''}
                             ${statusBits.join('')}
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
@@ -6191,9 +6233,7 @@
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:13px;">🎖️</span>
                             <strong style="color:#ff5252; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Playstyle Merits Audit:</strong>
-                            <span style="font-size:11px;">
-                                ${headerSummary} ${getDataAgeHtml()}
-                            </span>
+                            ${twaPill(headerSummary)} ${getDataAgeHtml()}
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <button id="twa-toggle-merits-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
@@ -6325,9 +6365,7 @@
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:13px;">📦</span>
                             <strong style="color:#2196f3; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Junk Cleaner & Liquidation:</strong>
-                            <span style="color:#ddd; font-size:11px;">
-                                ${junkText} <span style="color:#888;">(${itemsTotalText})</span> ${getDataAgeHtml()}
-                            </span>
+                            ${twaPill(`<span style="color:#ddd;">${junkText}</span> <span style="color:#888;">(${itemsTotalText})</span>`)} ${getDataAgeHtml()}
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <button id="twa-toggle-items-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
@@ -6474,7 +6512,7 @@
             const investedValue = holdings.reduce((sum, s) => sum + s.ownedShares * (s.price || 0), 0);
             // At-a-glance summary: total held value + liquid cash only. The
             // per-stock portfolio list was redundant with the cards below.
-            const pill = (inner, extra = '') => `<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.13);border-radius:10px;padding:0 7px;line-height:16px;white-space:nowrap;${extra}">${inner}</span>`;
+            const pill = twaPill;
             const portfolioSummary =
                 (investedValue ? pill(`<strong style="color:#f2f2f2;">~${shortMoney(investedValue)}</strong> <span style="color:#b3b3b3;">held</span>`) : '') +
                 pill(`<strong style="color:#f2f2f2;">${shortMoney(liquid)}</strong> <span style="color:#b3b3b3;">liquid</span>`);
@@ -7039,16 +7077,14 @@
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:13px;">🏋️</span>
                             <strong style="color:#82c91e; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Gym Advisor:</strong>
-                            <span style="color:#ddd; font-size:11px;">
-                                <strong style="color:#fff;">${escapeHtml(gym.name)}</strong>${total ? ` · ${formatShortNumber(total)} stats` : ''}${focus && total ? ` · <strong style="color:#82c91e;">${focus.label}</strong>` : ''}${savedPref && detectedGym && savedPref !== detectedGym ? ` <span style="color:#888;">(pref ${escapeHtml(savedPref)})</span>` : ''} ${getDataAgeHtml()}
-                            </span>
-                            <span style="display:flex; align-items:center; gap:4px; font-size:9px; flex-wrap:wrap;">
-                                <span style="color:${statsOK ? '#82c91e' : '#ff8a80'};">Stats${statsOK ? '✓' : '✗'}</span>
-                                <span style="color:${barsOK ? '#82c91e' : '#ff8a80'};">Happy/E${barsOK ? '✓' : '✗'}</span>
-                                <span style="color:${perksOK ? '#82c91e' : '#ff8a80'};">Perks${perksOK ? '✓' : '✗'}</span>
-                                <span style="color:${gymOK ? '#82c91e' : '#ff8a80'};">Gym${gymOK ? '✓' : '✗'}</span>
-                                ${needFetch ? `<button id="twa-gym-fetch-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:1px 6px; font-size:9px; cursor:pointer;">${gymLive.fetching ? 'Fetching…' : gymLive.error ? '↻ Retry fetch' : '↻ Fetch live data'}</button>` : ''}
-                            </span>
+                            ${twaPill(`<strong style="color:#fff;">${escapeHtml(gym.name)}</strong>${total ? ` <span style="color:#b3b3b3;">· ${formatShortNumber(total)} stats</span>` : ''}${focus && total ? ` <span style="color:#b3b3b3;">·</span> <strong style="color:#82c91e;">${focus.label}</strong>` : ''}${savedPref && detectedGym && savedPref !== detectedGym ? ` <span style="color:#888;">(pref ${escapeHtml(savedPref)})</span>` : ''}`)} ${getDataAgeHtml()}
+                            <div style="display:flex; align-items:center; gap:4px; flex-wrap:wrap; font-size:9px;">
+                                ${twaPill(`<span style="color:${statsOK ? '#a6e22e' : '#ff8a80'};">Stats${statsOK ? '✓' : '✗'}</span>`, statsOK ? TWA_CHIP_OK : TWA_CHIP_BAD)}
+                                ${twaPill(`<span style="color:${barsOK ? '#a6e22e' : '#ff8a80'};">Happy/E${barsOK ? '✓' : '✗'}</span>`, barsOK ? TWA_CHIP_OK : TWA_CHIP_BAD)}
+                                ${twaPill(`<span style="color:${perksOK ? '#a6e22e' : '#ff8a80'};">Perks${perksOK ? '✓' : '✗'}</span>`, perksOK ? TWA_CHIP_OK : TWA_CHIP_BAD)}
+                                ${twaPill(`<span style="color:${gymOK ? '#a6e22e' : '#ff8a80'};">Gym${gymOK ? '✓' : '✗'}</span>`, gymOK ? TWA_CHIP_OK : TWA_CHIP_BAD)}
+                                ${needFetch ? `<button id="twa-gym-fetch-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:10px; padding:0 7px; line-height:16px; font-size:9px; cursor:pointer;">${gymLive.fetching ? 'Fetching…' : gymLive.error ? '↻ Retry fetch' : '↻ Fetch live data'}</button>` : ''}
+                            </div>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <select id="twa-gym-select" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 4px; font-size:10px;">
