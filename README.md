@@ -862,6 +862,29 @@ Gates: `SYNTAX_OK`, 481,669 bytes, UTF-8 no BOM, LF-only (7,270 lines), forbidde
 
 ---
 
+## v5.6.24 — at-a-glance stock header
+
+The top bar still began with a `Portfolio: MCS ×2, SYM ✓, FHG (850k/2M sh)…`
+list that duplicated the cards. It now shows only the decision inputs as pills:
+
+`~$3.01B held` · `$400M liquid` — `FHG top-up ~$1.05B` · `70.5%/yr marginal` ·
+`need $649M more` · `best: TCT ~$32.1M @ 36.7%/yr` · `prices from last Analyze` · `data 3h ago`
+
+- Removed the per-stock portfolio list; held value and liquid cash remain.
+- Each metric is its own rounded chip on the dark header, with the
+  recommendation, ROI and affordability separated by spacing rather than one
+  run-on sentence.
+- Affordability is a tinted amber chip (`need … more`), affordable/perk states
+  are green chips, and the status text stays muted.
+
+**Verified**: `NO_PORTFOLIO=true` in default/stacked/maxed/nomarket/refresh, with
+all existing `ROI_DESC`, `COMPACT`, `PURCHASED_HIDDEN`, `SYM_*` assertions still
+passing.
+
+Gates: `SYNTAX_OK`, 483,272 bytes, UTF-8 no BOM, LF-only (7,289 lines), forbidden colours 0.
+
+---
+
 ## Test harness
 
 No Tampermonkey install required — the three GM APIs are stubbed.
@@ -874,7 +897,7 @@ No Tampermonkey install required — the three GM APIs are stubbed.
 | `shop-sim.html` | Mission Shop buy advisor on a replica of Torn's Missions DOM. Stubs `fetch` (inventory / owned mods / mod catalogue) so every BUY / MAYBE / SKIP branch renders offline. **Needs `?sid=missions` in the URL** — the panel gates on it, so open `shop-sim.html?sid=missions`. |
 | `profile-sim.html` | Profile dossier on a replica profile page. Stubs `GM_xmlhttpRequest` for the target profile, your faction's ranked war, and BSP. Open `profile-sim.html?profiles=1&XID=123`. Add `&scenario=nobsp`, `&scenario=samefaction`, `&scenario=thin`, `&scenario=nostats` or `&scenario=nowar` for the degraded branches, or `&action=full` / `&action=close` to exercise the buttons. |
 | `stocks-sim.html` | Stock ROI Advisor on a replica Stock Exchange page. Seeds the GM caches with a real 30 Nov 2026 market snapshot and a portfolio (MCS, SYM, full EVL/BAG, partial FHG). Open `stocks-sim.html?sid=stocks`; add `&notype=1`, `&nomarket=1`, `&noitems=1`, `&nomoney=1`, `&maxed=1`, `&stacked=1` (two SYM blocks, to exercise the incremental ladder), or `&nomarket=1&refresh=1` for the refresh path. Add `&pts=offline` to clear the cached point price (tests the PTS `no data` state, and forces the refresh to parse it from the fixture). |
-| `script.js` | The patched v5.6.23 userscript under test. |
+| `script.js` | The patched v5.6.24 userscript under test. |
 
 ### How to run
 

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn War & Combat Advisor (All-In-One Edition)
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.23
+// @version      5.6.24
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.23';
+    const TWA_VERSION = '5.6.24';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -6472,12 +6472,12 @@
             };
             const holdings = stockStatusList.filter(s => s.ownedShares > 0);
             const investedValue = holdings.reduce((sum, s) => sum + s.ownedShares * (s.price || 0), 0);
-            const holdingsLabel = holdings.length
-                ? holdings.map(s => s.isOwned
-                    ? `${s.acronym}${s.incrementsOwned > 1 ? '×' + s.incrementsOwned : ''} ✓${s.dividendReady ? '★' : ''}`
-                    : `${s.acronym} (${shortShares(s.ownedShares)}/${shortShares(s.req)} sh)`).join(', ')
-                : 'no blocks yet (run Analyze)';
-            const portfolioSummary = `Portfolio: ${holdingsLabel}${investedValue ? ' • ~' + shortMoney(investedValue) + ' held' : ''} • ${shortMoney(liquid)} liquid`;
+            // At-a-glance summary: total held value + liquid cash only. The
+            // per-stock portfolio list was redundant with the cards below.
+            const pill = (inner, extra = '') => `<span style="display:inline-flex;align-items:center;gap:4px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.13);border-radius:10px;padding:0 7px;line-height:16px;white-space:nowrap;${extra}">${inner}</span>`;
+            const portfolioSummary =
+                (investedValue ? pill(`<strong style="color:#f2f2f2;">~${shortMoney(investedValue)}</strong> <span style="color:#b3b3b3;">held</span>`) : '') +
+                pill(`<strong style="color:#f2f2f2;">${shortMoney(liquid)}</strong> <span style="color:#b3b3b3;">liquid</span>`);
 
             // Recommend the highest MARGINAL return per dollar — a partial
             // top-up or an owned block's next doubling increment can easily
@@ -6495,26 +6495,45 @@
             const nextRoi = nextStockToBuy ? (nextStockToBuy.marginalRoi || nextStockToBuy.roiAnnual) : null;
             const pricesChip = (() => {
                 const hasMarket = marketData && Object.keys(marketData).length > 0;
-                if (!hasMarket) return '<span style="color:#ffb74d;">• prices not cached</span>';
+                if (!hasMarket) return pill('<span style="color:#ffb74d;">prices not cached</span>', 'background:rgba(255,183,77,0.10);border-color:rgba(255,183,77,0.30);');
                 const ts = Number(typeof GM_getValue !== 'undefined' ? GM_getValue('twa_stock_market_ts', 0) : 0) || 0;
-                if (!ts) return '<span style="color:#b3b3b3;">• prices from last Analyze</span>';
+                if (!ts) return pill('<span style="color:#b3b3b3;">prices from last Analyze</span>');
                 const mins = Math.round((Date.now() - ts) / 60000);
                 const label = mins < 1 ? 'just now' : (mins < 60 ? mins + 'm ago' : Math.round(mins / 60) + 'h ago');
-                return `<span style="color:#b3b3b3;">• prices ${label}</span>`;
+                return pill(`<span style="color:#b3b3b3;">prices ${label}</span>`);
             })();
 
-            const topBarRecommendation = portfolioSummary + ' — ' + (!nextStockToBuy
-                ? (plan.hasPrices
-                    ? '<strong style="color:var(--accent-green, #82c91e);">All ROI Blocks Owned!</strong>'
-                    : '<strong style="color:#ffb74d;">Stock prices not cached — run Analyze (or press Prices) to rank blocks.</strong>')
-                : `<strong style="color:#ff8a80;">${nextStockToBuy.acronym}</strong>` +
-                  (nextStockToBuy.marginalCost && nextRoi
-                    ? ` ${actLabel(nextStockToBuy)}~${shortMoney(nextStockToBuy.marginalCost)} • ${(nextRoi * 100).toFixed(1)}%/yr marginal` +
-                      (nextStockToBuy.affordable
-                        ? ' <strong style="color:#82c91e;">✓ Affordable now</strong>'
-                        : ` <strong style="color:#ffb74d;">(need ${shortMoney(Math.max(0, nextStockToBuy.marginalCost - liquid))} more liquid)</strong>` +
-                          (bestAffordable ? ` • best affordable now: <strong style="color:#82c91e;">${bestAffordable.acronym}</strong> ${actLabel(bestAffordable)}~${shortMoney(bestAffordable.marginalCost)} @ ${(bestAffordable.marginalRoi * 100).toFixed(1)}%/yr` : ''))
-                    : ' <span style="color:#aaa;">(cost data unavailable — press Prices or run Analyze)</span>'));
+            // Recommendation rendered as separate chips so the acronym, cost,
+            // ROI and affordability each read at a glance instead of one long
+            // run-on sentence.
+            const recHtml = (() => {
+                if (!nextStockToBuy) {
+                    return plan.hasPrices
+                        ? pill('<strong style="color:#a6e22e;">All ROI blocks owned</strong>', 'background:rgba(130,201,30,0.12);border-color:rgba(130,201,30,0.35);')
+                        : pill('<strong style="color:#ffb74d;">Prices not cached</strong> <span style="color:#ddd;">run Analyze or press Prices</span>', 'background:rgba(255,183,77,0.10);border-color:rgba(255,183,77,0.30);');
+                }
+                const act = actLabel(nextStockToBuy).trim();
+                const cost = nextStockToBuy.marginalCost;
+                let html = '<span style="color:#777;padding:0 2px;">—</span>' +
+                    `<span style="white-space:nowrap;"><strong style="color:#ff8a80;">${nextStockToBuy.acronym}</strong>` +
+                    (act ? ` <span style="color:#ddd;">${act}</span>` : '') +
+                    (cost ? ` <strong style="color:#f2f2f2;">~${shortMoney(cost)}</strong>` : '') +
+                    '</span>';
+                if (cost && nextRoi) {
+                    html += `<span style="white-space:nowrap;"><strong style="color:#82c91e;">${(nextRoi * 100).toFixed(1)}%/yr</strong> <span style="color:#b3b3b3;">marginal</span></span>`;
+                    html += nextStockToBuy.affordable
+                        ? pill('<span style="color:#a6e22e;">✓ affordable now</span>', 'background:rgba(130,201,30,0.12);border-color:rgba(130,201,30,0.35);')
+                        : pill(`<span style="color:#ffb74d;">need ${shortMoney(Math.max(0, cost - liquid))} more</span>`, 'background:rgba(255,183,77,0.10);border-color:rgba(255,183,77,0.30);');
+                } else {
+                    html += '<span style="color:#aaa;">cost data unavailable — press Prices or run Analyze</span>';
+                }
+                if (bestAffordable) {
+                    html += '<span style="color:#777;padding:0 2px;">·</span>' +
+                        `<span style="white-space:nowrap;color:#b3b3b3;">best: <strong style="color:#82c91e;">${bestAffordable.acronym}</strong> ${actLabel(bestAffordable).trim()} ~${shortMoney(bestAffordable.marginalCost)} @ ${(bestAffordable.marginalRoi * 100).toFixed(1)}%/yr</span>`;
+                }
+                return html;
+            })();
+            const topBarRecommendation = portfolioSummary + recHtml;
 
             wrapper.innerHTML = `
                 <div style="background: #333333; border: 1px solid #444444; border-top: 3px solid #82c91e; border-radius:0; box-shadow: 0 1px 4px rgba(0,0,0,0.4); color: #f2f2f2; font-size: 11px;">
@@ -6523,9 +6542,9 @@
                         <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
                             <span style="font-size:13px;">📈</span>
                             <strong style="color:#ff8a80; text-transform:uppercase; letter-spacing:0.5px; font-size:11px;">Stock ROI Advisor:</strong>
-                            <span style="color:#ddd; font-size:11px;">
+                            <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; font-size:11px; color:#ddd;">
                                 ${topBarRecommendation} ${pricesChip} ${getDataAgeHtml()}
-                            </span>
+                            </div>
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <button id="twa-toggle-stocks-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
