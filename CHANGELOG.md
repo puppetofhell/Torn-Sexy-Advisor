@@ -2,6 +2,15 @@
 
 All notable changes to Torn Advisor.
 
+## v5.6.32 — Torn scripting-rules / API ToS compliance
+
+- **Removed every non-API request to Torn.** The Mission Shop advisor no longer POSTs to `/item.php` or GETs `itemsModsData` (`getUserUpgrades` / `getAllUpgrades`); it now judges rewards from the shop rows Torn already rendered (including the owned count shown on each row). No `rfc_v` cookie forwarding. Refresh is now a DOM-only **Rescan**.
+- **API ToS disclosure table at the key field.** The dashboard now shows the 5-column table (Data Storage, Data Sharing, Purpose of Use, Key Storage & Sharing, Key Access Level) right under the key input.
+- **BSP key sharing is opt-in.** Sending your key to `www.lol-manager.com` for target stat predictions now requires ticking the box under the key field; it is **off by default**. While off, `twaBsp` resolves `null` without any network call.
+- **Invalid keys are removed on error.** API error codes 2 (incorrect key), 13 (disabled for inactivity) and 18 (paused by owner) clear `twa_torn_key` and the key input, show an in-page notice and stop retries.
+- **Replaced `alert()` with an in-page toast** (`twaToast`), so the script never freezes Torn's timers or pops browser dialogs.
+- New `tests/compliance-sim.html` harness; `tests/shop-sim.html` now fails if any fetch/XHR is made; `tests/profile-sim.html` opts in to BSP for its scenarios and adds a `bspoff` check.
+
 ## v5.6.31 — no more needles on cheap targets
 
 - Needles are now gated by matchup cost. They are only suggested when the target is **90%+ of your TBS**, when stats are unknown, or when that player has actually beaten you before.

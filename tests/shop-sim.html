@@ -34,6 +34,7 @@ You have 13,432 mission credits. Credits can be acquired by completing missions 
     </div>
     <div class="clear"></div>
 </div>
+<div id="harness-out">pending</div>
 
 <script>
 // ---- Shop rows (verbatim data-ammo-info shape from the live page) -------
@@ -116,58 +117,22 @@ var ROWS = [
     });
 })();
 
-// ---- Stubbed same-origin endpoints --------------------------------------
-window.__INV_HTML = [
-    '<li data-item="66" data-sort="Morphine" data-qty="192" data-category="Medical"></li>',
-    '<li data-item="67" data-sort="First Aid Kit" data-qty="196" data-category="Medical"></li>',
-    '<li data-item="532" data-sort="Can of Red Cow" data-qty="7" data-category="Booster"></li>'
-].join('');
-
-// [ID, title, type, subType, stage, value, effectDesc] — real getAllUpgrades shape
-window.__CATALOG = [
-    [4,'Thermal Sight',1,2,4,1,'+1.75 Accuracy'], [11,'Large Suppressor',3,5,3,0,'+5 stealth, -5% damage'],
-    [8,'100mW Laser',2,6,4,5,'+5% critical hit rate'], [35,'Tactical Illuminator',12,5,3,0,'-5.00 Opp Acc -3 Opp stealth'],
-    [3,'ACOG Sight',1,2,3,1,'+1.50 Accuracy'], [28,'Full Choke',9,7,3,10,'+10% damage'],
-    [7,'30mW Laser',2,6,3,4,'+4% critical hit rate'], [24,'Hair Trigger',6,2,2,7,'+7.50 Accuracy on first turn'],
-    [13,'High Capacity Mags',4,3,2,30,'+30% ammo per mag'], [32,'Tactical Brake',11,5,3,0,'+1.50 Accuracy -3 stealth'],
-    [2,'Holographic Sight',1,2,2,1,'+1.25 Accuracy'], [22,'Tripod',7,5,2,0,'+2.00 Accuracy -30% Dexterity'],
-    [10,'Standard Suppressor',3,5,2,0,'+4 stealth, -5% damage'], [27,'Improved Choke',9,7,2,8,'+8% damage'],
-    [6,'5mW Laser',2,6,2,3,'+3% critical hit rate'], [31,'Heavy Duty Brake',11,5,2,0,'+1.25 Accuracy -3 stealth'],
-    [34,'Precision Light',12,5,2,0,'-4.00 Opp Acc -2.5 Opp stealth'], [1,'Reflex Sight',1,2,1,1,'+1.00 Accuracy'],
-    [15,'Extra Magazines x2',5,4,2,4,'+2 extra magazines'], [9,'Small Suppressor',3,5,1,0,'+3 stealth, -5% damage'],
-    [26,'Skeet Choke',9,7,1,6,'+6% damage'], [29,'Recoil Pad',10,12,1,-25,'+25% ammo conservation'],
-    [5,'1mW Laser',2,6,1,2,'+2% critical hit rate'], [23,'Adjustable Trigger',6,2,1,5,'+5.00 Accuracy on first turn'],
-    [12,'Extended Mags',4,3,1,20,'+20% ammo per mag'], [33,'Small Light',12,5,1,0,'-3.00 Opp Acc -2 Opp stealth'],
-    [30,'Standard Brake',11,5,1,0,'+1.00 Accuracy -3 stealth'], [21,'Bipod',7,5,1,0,'+1.75 Accuracy -30% Dexterity'],
-    [14,'Extra Magazine',5,4,1,3,'+1 extra magazine'], [25,'Custom Grip',8,2,1,0,'+0.75 Accuracy'],
-    [19,'Test mod with many effects',1,5,0,0,'Test mod'], [17,'Extra Magazines x25',5,4,0,25,'+25 extra magazines'],
-    [16,'Extra Magazines x3',5,4,3,5,'+3 extra magazines']
-].map(function (t) {
-    return { ID: t[0], title: t[1], type: t[2], subType: t[3], stage: t[4], value: t[5], effectDesc: t[6] };
-});
-
-// Real getUserUpgrades payload for this account (4 owned mods).
-window.__OWNED_MODS = [
-    { upgradeID: 26, ID: 26, title: 'Skeet Choke', value: 6, stage: 1, effectDesc: '+6% damage', armoury: [{ type: 'Benelli M4 Super' }], attached: 'false' },
-    { upgradeID: 27, ID: 27, title: 'Improved Choke', value: 8, stage: 2, effectDesc: '+8% damage', armoury: [{ type: 'Benelli M4 Super' }], attached: 'true' },
-    { upgradeID: 33, ID: 33, title: 'Small Light', value: 0, stage: 1, effectDesc: '-3.00 Opp Acc -2 Opp stealth', armoury: [{ type: 'Benelli M4 Super' }, { type: 'BT MP9' }], attached: 'true' },
-    { upgradeID: 14, ID: 14, title: 'Extra Magazine', value: 3, stage: 1, effectDesc: '+1 extra magazine', armoury: [{ type: 'Benelli M4 Super' }, { type: 'BT MP9' }], attached: 'true' }
-];
-
+// ---- No same-origin requests are allowed (v5.6.32) ---------------------
+// The scripting rules prohibit non-API requests to Torn, so the shop advisor
+// must read only the DOM above. Any fetch/XHR here is a harness failure.
+window.__TWA_UNEXPECTED_FETCH = [];
 window.fetch = function (url) {
     var u = String(url);
-    var body;
-    if (u.indexOf('/item.php') !== -1) {
-        body = { html: window.__INV_HTML, count: 3, start: 0, queue: 'All' };
-    } else if (u.indexOf('getUserUpgrades') !== -1) {
-        body = window.__OWNED_MODS;
-    } else if (u.indexOf('getAllUpgrades') !== -1) {
-        body = window.__CATALOG;
-    } else {
-        return Promise.reject(new Error('harness: unexpected fetch ' + u));
-    }
-    return Promise.resolve({ ok: true, status: 200, json: function () { return Promise.resolve(JSON.parse(JSON.stringify(body))); } });
+    window.__TWA_UNEXPECTED_FETCH.push(u);
+    return Promise.reject(new Error('harness: shop advisor must not fetch ' + u));
 };
+if (window.XMLHttpRequest) {
+    var TwaOrigXhrOpen = XMLHttpRequest.prototype.open;
+    XMLHttpRequest.prototype.open = function (method, url) {
+        window.__TWA_UNEXPECTED_FETCH.push(method + ' ' + url);
+        return TwaOrigXhrOpen.apply(this, arguments);
+    };
+}
 </script>
 
 <!-- The userscript gates on `sid=missions`, so make that true even when the
@@ -180,9 +145,33 @@ try {
 } catch (e) { /* file:// may refuse — open shop-sim.html?sid=missions instead */ }
 </script>
 
-<!-- Loads ../script.js (the real userscript in the repo root) with the GM APIs and
-     Torn's three same-origin endpoints stubbed, so the Mission Shop advisor
-     renders offline. -->
+<!-- Loads ../script.js (the real userscript in the repo root) with the GM APIs
+     stubbed. The shop advisor renders offline from the DOM alone; any fetch or
+     XHR is recorded in window.__TWA_UNEXPECTED_FETCH and fails the harness. -->
 <script src="../script.js"></script>
+<script>
+// Let the SPA-entry retry timers settle, then report.
+setTimeout(function () {
+    var lines = [];
+    var ok = function (name, cond) { lines.push(name + '=' + (!!cond)); };
+    var wrap = document.getElementById('twa-native-shop-advisor');
+    var text = wrap ? wrap.textContent : '';
+    ok('SHOP_PANEL_PRESENT', !!wrap && wrap.isConnected);
+    ok('SHOP_ROWS_JUDGED', /of 6 worth buying/.test(text));
+    ok('SHOP_AMMO_VERDICT', /Tracer/.test(text) && /BUY/.test(text) && /SKIP/.test(text));
+    ok('SHOP_MOD_VERDICT', /Standard Brake/.test(text));
+    ok('SHOP_OWNED_FROM_ROW', /Owned 1,940/.test(text));
+    ok('SHOP_NO_EXTRA_NOTES', /check your armoury for a better tier/.test(text));
+    ok('SHOP_RESCAN_BUTTON', !!wrap && !!wrap.querySelector('#twa-shop-refresh-btn'));
+    var refresh = wrap ? wrap.querySelector('#twa-shop-refresh-btn') : null;
+    if (refresh) refresh.click();
+    var wrap2 = document.getElementById('twa-native-shop-advisor');
+    ok('SHOP_RESCAN_RERENDERS', !!wrap2 && /of 6 worth buying/.test(wrap2.textContent || ''));
+    ok('SHOP_NO_UNEXPECTED_FETCH', window.__TWA_UNEXPECTED_FETCH.length === 0);
+    if (window.__TWA_UNEXPECTED_FETCH.length) lines.push('FETCHED=' + window.__TWA_UNEXPECTED_FETCH.join(','));
+    var out = document.getElementById('harness-out');
+    if (out) out.textContent = lines.join(' | ');
+}, 600);
+</script>
 </body>
 </html>

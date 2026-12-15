@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Compliance | TORN (harness)</title>
+<script>
+// ---- Tampermonkey shims (run before the userscript) ---------------------
+window.__NOW = Date.now();
+window.__twaStore = {
+    twa_torn_key: 'abcdefgh12345678',
+    // Seed caches so ensureUI() does not auto-run a background sync.
+    twa_cached_merits: '{}',
+    twa_cached_bars: '{}',
+    twa_cached_perks: '{}',
+    twa_cached_gym: '{}',
+    twa_last_sync: String(window.__NOW)
+};
+window.GM_getValue = function (k, d) { return (k in window.__twaStore) ? window.__twaStore[k] : d; };
+window.GM_setValue = function (k, v) { window.__twaStore[k] = v; };
+if (window.GM_deleteValue === undefined) {
+    window.GM_deleteValue = function (k) { delete window.__twaStore[k]; };
+}
+
+// Record anything that would violate the Torn scripting rules / API ToS.
+window.__ALERTS = [];
+window.alert = function (m) { window.__ALERTS.push(String(m)); };
+window.__PAGE_FETCHES = [];
+window.fetch = function (url) {
+    window.__PAGE_FETCHES.push(String(url));
+    return Promise.reject(new Error('harness: unexpected fetch ' + url));
+};
+window.__BSP_CALLS = [];
+window.__API_CALLS = [];
+window.GM_xmlhttpRequest = function (opts) {
+    var url = String(opts.url || '');
+    var body;
+    if (url.indexOf('lol-manager.com') !== -1) {
+        window.__BSP_CALLS.push(url.replace(/[a-f0-9]{16}/i, '<KEY>'));
+        body = { TBS: 1000000000 };
+    } else if (url.indexOf('api.torn.com') !== -1) {
+        window.__API_CALLS.push(url.replace(/key=[^&]+/i, 'key=<KEY>'));
+        // Simulate Torn rejecting a dead key (code 2 = incorrect key).
+        body = { error: { code: 2, error: 'Incorrect key' } };
+    } else {
+        body = { error: { code: 0, error: 'unexpected host' } };
+    }
+    setTimeout(function () {
+        if (opts.onload) opts.onload({ status: 200, responseText: JSON.stringify(body) });
+    }, 5);
+};
+</script>
+</head>
+<body>
+<div id="harness-log">pending</div>
+<script src="../script.js"></script>
+<script>
+function logHarness(msg) {
+    var el = document.getElementById('harness-log');
+    if (el) el.textContent = msg;
+}
+setTimeout(function () {
+    var lines = [];
+    var ok = function (name, cond) { lines.push(name + '=' + (!!cond)); };
+
+    // 1. API ToS disclosure table at the key-entry point.
+    var disc = document.getElementById('twa-key-disclosure');
+    ok('DISCLOSURE_PRESENT', !!disc);
+    var headers = disc ? Array.prototype.map.call(disc.querySelectorAll('thead th'), function (th) { return th.textContent.trim(); }) : [];
+    ok('DISCLOSURE_TABLE_5COLS', headers.length === 5);
+    ok('DISCLOSURE_HEADERS',
+        headers.join('|') === 'Data Storage|Data Sharing|Purpose of Use|Key Storage & Sharing|Key Access Level');
+    ok('DISCLOSURE_NAMES_LOLMANAGER', !!disc && /www\.lol-manager\.com/.test(disc.textContent || ''));
+    var cb = document.getElementById('twa-bsp-optin');
+    ok('OPTIN_PRESENT', !!cb);
+    ok('OPTIN_OFF_BY_DEFAULT', !!cb && cb.checked === false);
+
+    // 2. Nothing sent to third parties or non-API endpoints before opt-in.
+    ok('NO_BSP_CALL_WHEN_OFF', window.__BSP_CALLS.length === 0);
+    ok('NO_NONAPI_FETCH', window.__PAGE_FETCHES.length === 0);
+
+    // 3. Ticking the box persists the opt-in flag.
+    if (cb) {
+        cb.checked = true;
+        cb.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    ok('OPTIN_PERSISTS', window.__twaStore.twa_bsp_optin === '1');
+
+    // 4. Analyze with a rejected key: key must be removed from storage and the
+    //    input cleared; no alert() popups allowed.
+    var keyInput = document.getElementById('twa-apiKeyInput');
+    var analyzeBtn = document.getElementById('twa-analyzeBtn');
+    ok('KEY_INPUT_PRESENT', !!keyInput);
+    ok('ANALYZE_BTN_PRESENT', !!analyzeBtn);
+    if (keyInput) keyInput.value = 'abcdefgh12345678';
+    if (analyzeBtn) analyzeBtn.click();
+
+    setTimeout(function () {
+        ok('API_WAS_CALLED', window.__API_CALLS.length > 0);
+        ok('INVALID_KEY_REMOVED_FROM_STORE', window.__twaStore.twa_torn_key === '');
+        ok('INVALID_KEY_CLEARED_FROM_INPUT', !!keyInput && keyInput.value === '');
+        var toast = document.getElementById('twa-toast');
+        ok('TOAST_SHOWN_NOT_ALERT', !!toast && toast.style.display !== 'none' && /Incorrect key|rejected/i.test(toast.textContent || ''));
+        ok('NO_ALERT_CALLS', window.__ALERTS.length === 0);
+        ok('STILL_NO_BSP_CALL', window.__BSP_CALLS.length === 0);
+        logHarness(lines.join(' | '));
+    }, 400);
+}, 700);
+</script>
+</body>
+</html>

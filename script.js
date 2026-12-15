@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Advisor
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.31
+// @version      5.6.32
 // @description  Full in-game Torn Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -18,10 +18,12 @@
 // ==/UserScript==
 
 // PRIVACY NOTE: BSP target-stat lookups send your Torn API key to a third-party
-// service (www.lol-manager.com, "TDup BSP"). Use a dedicated LIMITED-access API
-// key for this script — the dashboard itself only needs a "Limited" (Level 2)
-// key. You can wipe the stored key at any time with the "Clear Key" button in
-// the dashboard header.
+// service (www.lol-manager.com, "TDup BSP"), but only after you tick the opt-in
+// box under the API key field. It is OFF by default; while it is off your key
+// only ever goes to api.torn.com. Use a dedicated LIMITED-access API key for
+// this script — the dashboard itself only needs a "Limited" (Level 2) key. You
+// can wipe the stored key at any time with the "Clear Key" button in the
+// dashboard header.
 
 (function() {
     'use strict';
@@ -30,7 +32,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.31';
+    const TWA_VERSION = '5.6.32';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -246,6 +248,104 @@
         '#twa-modal-overlay .card-title { display:inline-flex; align-items:center; gap:4px; background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.13); border-radius:10px; padding:0 8px; line-height:18px; color:#d5d5d5; }\n' +
         '#twa-modal-overlay .twa-chip-row { display:flex; justify-content:center; align-items:center; gap:5px; flex-wrap:wrap; margin-top:8px; font-size:11px; color:#ddd; }\n';
 
+    // Non-blocking in-page notification. Replaces alert(): the scripting rules
+    // treat pop-ups / attention-grabbing behaviour as abuse, and an alert also
+    // freezes Torn's timers until it is dismissed.
+    function twaToast(message, ms) {
+        try {
+            let el = document.getElementById('twa-toast');
+            if (!el) {
+                el = document.createElement('div');
+                el.id = 'twa-toast';
+                el.setAttribute('style', 'position:fixed; left:50%; bottom:24px; transform:translateX(-50%); max-width:min(600px,90vw); background:#333333; color:#f2f2f2; border:1px solid #82c91e; border-left:4px solid #82c91e; border-radius:0; padding:10px 14px; font:12px/1.5 Verdana,Arial,sans-serif; box-shadow:0 6px 20px rgba(0,0,0,0.6); z-index:10000001; white-space:pre-line; display:none;');
+                document.body.appendChild(el);
+            }
+            el.textContent = String(message || '');
+            el.style.display = 'block';
+            if (twaToast._t) clearTimeout(twaToast._t);
+            twaToast._t = setTimeout(function() { el.style.display = 'none'; }, ms || 5000);
+        } catch (e) {
+            console.log('[TornWarAdvisor] ' + String(message || ''));
+        }
+    }
+
+    // Torn API error codes that mean the stored key itself is dead and must be
+    // removed. API docs: "Multiple requests using invalid keys may result in a
+    // temporary IP ban - you must account for this by removing disabled or
+    // invalid keys upon error."  2 = incorrect key, 13 = disabled for owner
+    // inactivity, 18 = paused by owner. (16 = access level too low, NOT fatal.)
+    const TWA_KEY_FATAL_CODES = { 2: 'Incorrect API key', 13: 'Key disabled due to owner inactivity', 18: 'API key paused by owner' };
+    function twaRejectStoredKey(code, message) {
+        const c = Number(code);
+        if (!TWA_KEY_FATAL_CODES[c]) return false;
+        try { if (typeof GM_setValue !== 'undefined') GM_setValue('twa_torn_key', ''); } catch (e) {}
+        try {
+            const input = document.getElementById('twa-apiKeyInput');
+            if (input) input.value = '';
+        } catch (e) {}
+        twaToast('Torn rejected the stored API key (code ' + c + ': ' + (message || TWA_KEY_FATAL_CODES[c]) + '). The key was removed from storage — paste a valid key in the Torn Advisor dashboard.', 9000);
+        return true;
+    }
+
+    // BSP lookups send the user's API key to www.lol-manager.com. Off unless
+    // the user ticks the disclosure box beside the key field.
+    function twaBspOptedIn() {
+        try { return (typeof GM_getValue !== 'undefined') && GM_getValue('twa_bsp_optin', '') === '1'; } catch (e) { return false; }
+    }
+
+    // API ToS disclosure at the exact place the user pastes the key, plus the
+    // opt-in for the one third-party integration (www.lol-manager.com BSP).
+    // Required by Torn's API Terms of Service ("clearly and visibly stated in
+    // any place where user is providing their API key in the table format").
+    function injectKeyDisclosure(root) {
+        const card = root && root.querySelector ? root.querySelector('.api-card') : null;
+        if (!card || card.querySelector('#twa-key-disclosure')) return;
+        let optedIn = false;
+        try { optedIn = (typeof GM_getValue !== 'undefined') && GM_getValue('twa_bsp_optin', '') === '1'; } catch (e) {}
+        const box = document.createElement('div');
+        box.id = 'twa-key-disclosure';
+        box.setAttribute('style', 'flex-basis:100%; width:100%; margin-top:6px; background:#333333; border:1px solid #444444; border-left:3px solid #82c91e; border-radius:0; padding:10px 12px; font-size:11px; line-height:1.5; color:#f2f2f2; text-align:left; box-sizing:border-box;');
+        const headers = ['Data Storage', 'Data Sharing', 'Purpose of Use', 'Key Storage & Sharing', 'Key Access Level'];
+        const cells = [
+            'Only locally (this browser, via Tampermonkey)',
+            'Nobody — except www.lol-manager.com when BSP lookups are enabled below',
+            'Combat, war and market analysis shown only to you',
+            'Stored locally in your userscript manager; sent to www.lol-manager.com only when you tick the box below',
+            'Limited (Level 2) — profile, battlestats, personalstats, equipment, faction, items, stocks, pointsmarket'
+        ];
+        const th = 'text-align:left; padding:4px 6px; background:#444444; color:#f2f2f2; border:1px solid #555555; font-weight:bold; font-size:10px;';
+        const td = 'padding:4px 6px; border:1px solid #555555; vertical-align:top; color:#f2f2f2; background:#383838; font-size:10px;';
+        box.innerHTML =
+            '<div style="font-weight:bold; color:#f2f2f2; margin-bottom:4px;">How your API key and data are used</div>' +
+            '<table style="width:100%; border-collapse:collapse;">' +
+                '<thead><tr>' + headers.map(function(h) { return '<th style="' + th + '">' + h + '</th>'; }).join('') + '</tr></thead>' +
+                '<tbody><tr>' + cells.map(function(c) { return '<td style="' + td + '">' + c + '</td>'; }).join('') + '</tr></tbody>' +
+            '</table>' +
+            '<label style="display:flex; align-items:flex-start; gap:6px; margin-top:8px; cursor:pointer; color:#f2f2f2;">' +
+                '<input type="checkbox" id="twa-bsp-optin"' + (optedIn ? ' checked' : '') + ' style="margin-top:2px; accent-color:#82c91e;">' +
+                '<span>Send my API key to <strong>www.lol-manager.com</strong> (third-party TDup BSP service) to look up target battle-stat predictions. ' +
+                'Their terms: <a href="https://www.lol-manager.com/" target="_blank" rel="noopener noreferrer" style="color:#82c91e;">lol-manager.com</a>. ' +
+                'Leave unticked and your key is only ever sent to api.torn.com.</span>' +
+            '</label>' +
+            '<div id="twa-bsp-optin-status" style="margin-top:4px; color:#b3b3b3;"></div>';
+        card.appendChild(box);
+        const cb = box.querySelector('#twa-bsp-optin');
+        const status = box.querySelector('#twa-bsp-optin-status');
+        const sync = function() {
+            if (!status || !cb) return;
+            status.textContent = cb.checked
+                ? 'BSP lookups ON — your key is sent to lol-manager.com for target stat predictions.'
+                : 'BSP lookups OFF — target stat predictions are disabled; nothing is sent to lol-manager.com.';
+        };
+        sync();
+        if (cb) {
+            cb.addEventListener('change', function() {
+                try { if (typeof GM_setValue !== 'undefined') GM_setValue('twa_bsp_optin', cb.checked ? '1' : ''); } catch (e) {}
+                sync();
+            });
+        }
+    }
+
     function createModal() {
         if (document.getElementById('twa-modal-overlay')) {
             modalOverlay = document.getElementById('twa-modal-overlay');
@@ -288,6 +388,7 @@
 
         // Inject HTML into scrollable body
         scrollContent.innerHTML = TWA_EMBEDDED_HTML;
+        injectKeyDisclosure(scrollContent);
 
         // At-a-glance capability chips under the dashboard title, matching the
         // native panel headers. Data age is live (GM cache) rather than static.
@@ -578,6 +679,8 @@
                     try {
                         const data = JSON.parse(text);
                         if (data && data.error) {
+                            const code = Number(data.error.code);
+                            twaRejectStoredKey(code, data.error.error);
                             done(reject, new Error(data.error.error || JSON.stringify(data.error)));
                         } else {
                             done(resolve, data);
@@ -641,6 +744,9 @@
                 if (!apiKey || !targetId) {
                     return resolve(null);
                 }
+                if (!twaBspOptedIn()) {
+                    return resolve(null); // user has not opted in to third-party key sharing
+                }
                 console.log('[TornWarAdvisor] Requesting BSP stats via GM_xmlhttpRequest for target:', targetId);
                 GM_xmlhttpRequest({
                     method: 'GET',
@@ -685,7 +791,11 @@
         }
         const bspStatus = document.getElementById('twa-bspBridgeStatus');
         if (bspStatus) {
-            bspStatus.innerHTML = '<span style=\"color:var(--accent-green);\">⚡ All-in-One Userscript connected directly to TDup BSP API (GM_xmlhttpRequest active).</span>';
+            if (twaBspOptedIn()) {
+                bspStatus.innerHTML = '<span style=\"color:var(--accent-green);\">⚡ BSP lookups ON — your key is sent to lol-manager.com for target stat predictions (you can switch this off under the key field).</span>';
+            } else {
+                bspStatus.innerHTML = '<span style=\"color:#b3b3b3;\">BSP lookups OFF — your key is only sent to api.torn.com. Tick the box under the key field to enable TDup BSP target stats.</span>';
+            }
         }
 
         // Save key on change (NOT on every keystroke) via GM_setValue only
@@ -800,7 +910,7 @@
     async function startAnalysis() {
         const key = twaEl('apiKeyInput').value.trim();
         if (!key) {
-            alert('Please enter a valid Torn API key!');
+            twaToast('Please enter a valid Torn API key!');
             return;
         }
 
@@ -842,7 +952,7 @@
             ]);
 
             if (data.error) {
-                alert('API Error: ' + redactKey(data.error.error || JSON.stringify(data.error)));
+                twaToast('API Error: ' + redactKey(data.error.error || JSON.stringify(data.error)));
                 twaEl('loading').style.display = 'none';
                 return;
             }
@@ -970,7 +1080,7 @@
         } catch (err) {
             const msg = redactKey(err && err.message ? err.message : err);
             console.error('[TornWarAdvisor] Analysis failed:', msg);
-            alert('Analysis failed: ' + msg);
+            twaToast('Analysis failed: ' + msg);
             twaEl('loading').style.display = 'none';
         }
     }
@@ -2345,14 +2455,14 @@
                      `• **Revivable:** ${rev}\n` +
                      `• **Equipped Armor:** ${globalEquipment.filter(e => e.type === 'Armor').length}/5 slots`;
         if (!navigator.clipboard || !navigator.clipboard.writeText) {
-            alert('Clipboard access is not available here. Please copy the card manually.');
+            twaToast('Clipboard access is not available here. Please copy the card manually.');
             return;
         }
         navigator.clipboard.writeText(text)
-            .then(() => alert('War Card copied! Paste it straight into Discord.'))
+            .then(() => twaToast('War Card copied! Paste it straight into Discord.'))
             .catch(err => {
                 console.error('[TornWarAdvisor] Clipboard write failed:', err);
-                alert('Could not copy the War Card. Please copy it manually.');
+                twaToast('Could not copy the War Card. Please copy it manually.');
             });
     }
 
@@ -3782,7 +3892,7 @@
         if (btn) btn.textContent = 'Checking…';
         if (typeof GM_xmlhttpRequest !== 'function') {
             if (btn) btn.textContent = '⟳ Update';
-            alert('Update check unavailable (GM_xmlhttpRequest missing). Compare your version badge against the GitHub README instead.');
+            twaToast('Update check unavailable (GM_xmlhttpRequest missing). Compare your version badge against the GitHub README instead.');
             return;
         }
         GM_xmlhttpRequest({
@@ -3794,28 +3904,28 @@
                 if (btn) btn.textContent = '⟳ Update';
                 const m = /@version\s+(\S+)/.exec(String(res && res.responseText) || '');
                 if (!m) {
-                    alert('Could not read the latest version from GitHub. Check your connection, or compare versions in the README.');
+                    twaToast('Could not read the latest version from GitHub. Check your connection, or compare versions in the README.');
                     return;
                 }
                 const remote = m[1];
                 const cmp = compareVersions(remote, TWA_VERSION);
                 if (cmp > 0) {
-                    alert('Update available: v' + remote + ' (you have v' + TWA_VERSION + ').\n\n' +
+                    twaToast('Update available: v' + remote + ' (you have v' + TWA_VERSION + ').\n\n' +
                         'To update: in Tampermonkey, use Utilities → Trigger update — or open this raw URL, select all, copy, and paste over your installed script:\n' +
                         TWA_SCRIPT_RAW_URL);
                 } else if (cmp === 0) {
-                    alert('You are on the latest version (v' + TWA_VERSION + ').');
+                    twaToast('You are on the latest version (v' + TWA_VERSION + ').');
                 } else {
-                    alert('Installed v' + TWA_VERSION + ' is NEWER than GitHub (v' + remote + ') — you are on a dev copy.');
+                    twaToast('Installed v' + TWA_VERSION + ' is NEWER than GitHub (v' + remote + ') — you are on a dev copy.');
                 }
             },
             onerror: function() {
                 if (btn) btn.textContent = '⟳ Update';
-                alert('Update check failed (network error).');
+                twaToast('Update check failed (network error).');
             },
             ontimeout: function() {
                 if (btn) btn.textContent = '⟳ Update';
-                alert('Update check timed out.');
+                twaToast('Update check timed out.');
             }
         });
     }
@@ -3839,7 +3949,7 @@
             if (typeof GM_setValue !== 'undefined') GM_setValue('twa_torn_key', '');
             const input = twaEl('apiKeyInput');
             if (input) input.value = '';
-            alert('Stored Torn API key cleared from Tampermonkey storage.');
+            twaToast('Stored Torn API key cleared from Tampermonkey storage.');
         });
         on('updateCheckBtn', 'click', (e) => { e.preventDefault(); checkForScriptUpdate(); });
         on('copyDiscordBtn', 'click', (e) => { e.preventDefault(); copyDiscordSummary(); });
@@ -5333,7 +5443,10 @@
                     onload: (res) => {
                         try {
                             const data = JSON.parse((res && res.responseText) || '{}');
-                            if (data && data.error) reject(new Error(data.error.error || 'API error'));
+                            if (data && data.error) {
+                                twaRejectStoredKey(data.error.code, data.error.error);
+                                reject(new Error(data.error.error || 'API error'));
+                            }
                             else resolve(data);
                         } catch (e) { reject(e); }
                     },
@@ -5787,13 +5900,11 @@
     //                 stats than the mod we already own on that line + gear fit
     //   • Item        market value per credit vs. how many we already own
     //
-    // Everything is same-origin — no API key, no third party:
-    //   shop rows    DOM   .rewards-list > li + data-ammo-info JSON
-    //   owned items  POST  /item.php step=getNotAllItemsListWithoutGroups
-    //   owned mods   GET   /page.php?sid=itemsModsData&step=getUserUpgrades
-    //   mod catalog  GET   /page.php?sid=itemsModsData&step=getAllUpgrades
-    // The last two need the rfc_v cookie forwarded as `rfcv` plus the
-    // X-Requested-With header, which also lifts Torn's "direct request" guard.
+    // Everything comes from the page the player is ALREADY viewing (the shop
+    // rows + data-ammo-info JSON that Torn rendered) and from data this script
+    // already cached from the official API. No extra Torn requests are made:
+    // the scripting rules prohibit non-API requests to Torn, so there is no
+    // /item.php POST and no itemsModsData AJAX here.
     // =========================================================================
     let twaShopMountTimer = null;
     let twaShopStickTimer = null;
@@ -5811,116 +5922,13 @@
                                findTornContentContainer();
         if (!contentWrapper) return;
 
-        const INV_TTL = 15 * 60 * 1000;
-        const MOD_TTL = 15 * 60 * 1000;
-        const CAT_TTL = 24 * 60 * 60 * 1000;
         const AMMO_LABEL = { tracer: 'Tracer', piercing: 'Piercing', hollowpoint: 'Hollow Point', incendiary: 'Incendiary', standard: 'Standard' };
         const cap = (s) => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
         const ammoLabel = (t) => AMMO_LABEL[t] || cap(t);
 
         const state = {
-            goal: (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_selected_goal', '') : '') || 'baldr_dex',
-            inv: getStoredData('twa_cached_shop_inventory', null),
-            mods: getStoredData('twa_cached_shop_mods', null),
-            catalog: getStoredData('twa_cached_mod_catalog', null),
-            loading: false,
-            error: ''
+            goal: (typeof GM_getValue !== 'undefined' ? GM_getValue('twa_selected_goal', '') : '') || 'baldr_dex'
         };
-
-        function setStored(key, value) {
-            if (typeof GM_setValue === 'undefined') return;
-            try {
-                GM_setValue(key, typeof value === 'string' ? value : JSON.stringify(value));
-            } catch (e) { /* storage full / disabled — panel still works from cache */ }
-        }
-
-        // ---------------------------------------------------------------- data
-        async function loadInventory() {
-            const map = {};
-            let start = 0;
-            for (let page = 0; page < 8; page++) {
-                const body = new URLSearchParams({ step: 'getNotAllItemsListWithoutGroups', start: String(start), queue: 'All' });
-                const resp = await fetch('/item.php', {
-                    method: 'POST',
-                    credentials: 'include',
-                    headers: { 'X-Requested-With': 'XMLHttpRequest', 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: body.toString()
-                });
-                if (!resp.ok) throw new Error('inventory HTTP ' + resp.status);
-                const json = await resp.json();
-                const doc = new DOMParser().parseFromString('<ul>' + (json.html || '') + '</ul>', 'text/html');
-                doc.querySelectorAll('li[data-item]').forEach((li) => {
-                    const name = li.getAttribute('data-sort') || '';
-                    if (!name) return;
-                    map[name.toLowerCase()] = {
-                        name: name,
-                        id: li.getAttribute('data-item') || '',
-                        qty: Number(String(li.getAttribute('data-qty') || '0').replace(/[^\d]/g, '')) || 0,
-                        cat: li.getAttribute('data-category') || ''
-                    };
-                });
-                const next = Number(json.start);
-                if (!next || next <= start) break;
-                start = next;
-            }
-            state.inv = { ts: Date.now(), map: map };
-            setStored('twa_cached_shop_inventory', state.inv);
-        }
-
-        // Torn's mod endpoints reject cookie-only requests, so the rfc_v cookie
-        // travels as an explicit `rfcv` query token and the request carries the
-        // X-Requested-With header that marks it as same-page AJAX.
-        async function fetchTornJson(url) {
-            const token = (document.cookie.match(/(?:^|;\s*)rfc_v=([^;]*)/) || [])[1] || '';
-            const sep = url.indexOf('?') === -1 ? '?' : '&';
-            const resp = await fetch(url + (token ? sep + 'rfcv=' + encodeURIComponent(token) : ''), {
-                credentials: 'include',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' }
-            });
-            if (!resp.ok) throw new Error('HTTP ' + resp.status);
-            const data = await resp.json();
-            if (data && data.success === false) throw new Error(data.error || 'rejected');
-            return data;
-        }
-
-        async function loadOwnedMods() {
-            const list = await fetchTornJson('/page.php?sid=itemsModsData&step=getUserUpgrades');
-            state.mods = { ts: Date.now(), list: Array.isArray(list) ? list : [] };
-            setStored('twa_cached_shop_mods', state.mods);
-        }
-
-        async function loadModCatalog() {
-            const list = await fetchTornJson('/page.php?sid=itemsModsData&step=getAllUpgrades');
-            state.catalog = { ts: Date.now(), list: Array.isArray(list) ? list : [] };
-            setStored('twa_cached_mod_catalog', state.catalog);
-        }
-
-        function ensureData() {
-            const now = Date.now();
-            const invFresh = state.inv && (now - state.inv.ts) < INV_TTL;
-            const modsFresh = state.mods && (now - state.mods.ts) < MOD_TTL;
-            const catFresh = state.catalog && (now - state.catalog.ts) < CAT_TTL;
-            if (invFresh && modsFresh && catFresh) {
-                render();
-                return;
-            }
-            if (state.loading) return;
-            state.loading = true;
-            state.error = '';
-            render();
-
-            const jobs = [];
-            if (!invFresh) jobs.push(loadInventory());
-            if (!modsFresh) jobs.push(loadOwnedMods());
-            if (!catFresh) jobs.push(loadModCatalog());
-            Promise.allSettled(jobs).then((results) => {
-                state.loading = false;
-                state.error = results.some(r => r.status === 'rejected')
-                    ? 'Some owned-data could not be refreshed — verdicts use the last cached read.'
-                    : '';
-                if (wrapper.isConnected) render();
-            });
-        }
 
         // ------------------------------------------------------------ scanning
         function parseMoney(text) {
@@ -6085,24 +6093,12 @@
 
         function modVerdict(row, guns) {
             const title = String(row.info.name || row.info.title || '');
-            const lower = (s) => String(s || '').toLowerCase();
-            const catalog = (state.catalog && state.catalog.list) || [];
-            const ownedMods = (state.mods && state.mods.list) || [];
 
             // Gear fit first: a mod no gun of ours accepts is never a buy.
-            const weaponNames = (row.info.weapons || []).map(w => lower(w.name)).filter(Boolean);
+            const weaponNames = (row.info.weapons || []).map(w => String(w.name || '').toLowerCase()).filter(Boolean);
             const usable = gunsMatching(guns, weaponNames);
             if (guns.length && weaponNames.length && !usable.length) {
                 return { level: 'skip', label: 'SKIP', why: 'No gun you have equipped takes this mod.' };
-            }
-
-            if (ownedMods.some(m => lower(m.title) === lower(title))) {
-                return { level: 'skip', label: 'SKIP', why: 'You already own this mod.' };
-            }
-
-            const entry = catalog.find(m => lower(m.title) === lower(title)) || null;
-            if (!entry) {
-                return { level: 'skip', label: 'SKIP', why: 'Not in Torn\u2019s mod catalogue — stats cannot be verified.' };
             }
 
             const fit = modFit(title, state.goal);
@@ -6113,65 +6109,34 @@
                 return { level: 'skip', label: 'SKIP', why: 'No ' + getModSynergyData(state.goal).title + ' synergy.' };
             }
 
-            // Strictly-better test against the best mod we already own on this
-            // line (type x subType) — the shop only sells tiers you lack.
-            // "Strictly better" runs on `stage`, not `value`: value is only
-            // populated for some lines (brakes, suppressors, lights and grips
-            // all store 0, sights all store 1), so it cannot order a line.
-            // stage is Torn's own tier counter and rises with quality.
-            const lineKey = String(entry.type) + 'x' + String(entry.subType);
-            const tierOf = (m) => ({ stage: Number(m.stage) || 0, value: Number(m.value) || 0 });
-            let best = null;
-            ownedMods.forEach((m) => {
-                const c = catalog.find(x => Number(x.ID) === Number(m.upgradeID || m.ID));
-                if (!c) return;
-                if (String(c.type) + 'x' + String(c.subType) !== lineKey) return;
-                if (!best) { best = { c: c, o: m }; return; }
-                const a = tierOf(c);
-                const b = tierOf(best.c);
-                if (a.stage > b.stage || (a.stage === b.stage && a.value > b.value)) best = { c: c, o: m };
-            });
-            if (best) {
-                const shopTier = tierOf(entry);
-                const ownedTier = tierOf(best.c);
-                const better = shopTier.stage > ownedTier.stage ||
-                               (shopTier.stage === ownedTier.stage && shopTier.value > ownedTier.value);
-                if (!better) {
-                    return { level: 'skip', label: 'SKIP', why: 'Your ' + best.c.title + ' (' + (best.c.effectDesc || 'same tier') + ') is at least as good.' };
-                }
-            }
-
-            const beats = best ? ('beats your ' + best.c.title) : 'fills an empty slot on your guns';
             const fitNote = fit.tier === 's' ? 'S-tier for your build'
                 : fit.tier === 'b' ? 'B-tier for your build'
                 : 'A-tier for your build';
+            const effect = row.info.effectDesc || (fit.entry && fit.entry.note) || 'Stat upgrade';
             return {
                 level: 'buy',
                 label: 'BUY',
-                why: (entry.effectDesc || row.info.effectDesc || 'Stat upgrade') + ' \u2014 ' + beats + '. ' + fitNote + '.'
+                why: effect + ' \u2014 ' + fitNote + '. Double-check you do not already own a better tier on that slot.'
             };
         }
 
-        function ownedQtyOf(row, invMap) {
-            const rec = invMap[String(row.info.title || row.info.name || '').toLowerCase()];
-            return rec ? (Number(rec.qty) || 0) : 0;
-        }
-
-        function itemVerdict(row, bestCv, invMap) {
-            const ownedQty = ownedQtyOf(row, invMap);
-            if (ownedQty >= 100) {
+        // Owned counts come from the "owned" figure Torn itself prints on the
+        // shop row; null when the row does not show one.
+        function itemVerdict(row, bestCv) {
+            const ownedQty = row.owned === null || row.owned === undefined ? null : Number(row.owned);
+            if (ownedQty !== null && ownedQty >= 100) {
                 return { level: 'skip', label: 'SKIP', why: 'Already stocked \u2014 ' + ownedQty.toLocaleString() + ' on hand.' };
             }
             const cv = row.creditValue;
             if (cv === null) {
-                return ownedQty === 0
+                return ownedQty === null || ownedQty === 0
                     ? { level: 'maybe', label: 'MAYBE', why: 'No market value listed and you own none yet.' }
                     : { level: 'skip', label: 'SKIP', why: 'No market value listed to compare.' };
             }
             if (bestCv && cv >= bestCv * 0.95) {
                 return { level: 'buy', label: 'BUY', why: '$' + cv.toLocaleString() + ' of market value per credit \u2014 top of this shop.' };
             }
-            if (ownedQty === 0) {
+            if (ownedQty === null || ownedQty === 0) {
                 return { level: 'maybe', label: 'MAYBE', why: 'You own none yet; $' + cv.toLocaleString() + ' per credit is fair.' };
             }
             return { level: 'skip', label: 'SKIP', why: 'Better value elsewhere ($' + (bestCv || 0).toLocaleString() + ' per credit).' };
@@ -6198,7 +6163,6 @@
         function render() {
             const rows = scanShopRows();
             const guns = equippedFirearmNames();
-            const invMap = (state.inv && state.inv.map) || {};
             const credits = readCredits();
             const bestCv = rows.reduce((m, r) => (r.kind === 'item' && r.creditValue !== null ? Math.max(m, r.creditValue) : m), 0);
 
@@ -6207,7 +6171,7 @@
                 try {
                     v = r.kind === 'ammo' ? ammoVerdict(r, guns)
                       : r.kind === 'mod' ? modVerdict(r, guns)
-                      : itemVerdict(r, bestCv, invMap);
+                      : itemVerdict(r, bestCv);
                 } catch (err) {
                     console.error('[TornWarAdvisor] Shop verdict failed for ' + r.name + ':', err);
                     v = { level: 'skip', label: 'SKIP', why: 'Could not evaluate this reward.' };
@@ -6232,7 +6196,7 @@
                 const kindLabel = r.kind === 'ammo' ? 'AMMO' : (r.kind === 'mod' ? 'WEAPON MOD' : 'ITEM');
                 const ownedLabel = r.kind === 'ammo' && r.owned !== null
                     ? 'Owned ' + r.owned.toLocaleString()
-                    : (r.kind === 'item' ? 'Owned ' + ownedQtyOf(r, invMap).toLocaleString() : '');
+                    : (r.kind === 'item' && r.owned !== null ? 'Owned ' + Number(r.owned).toLocaleString() : '');
                 const detail = detailOf(r);
                 return `
                     <div style="background:#383838; border:1px solid #4a4a4a; border-left:3px solid ${accent}; border-radius:0; padding:6px 8px; margin-bottom:5px; display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
@@ -6253,8 +6217,6 @@
             }).join('');
 
             const statusBits = [];
-            if (state.loading) statusBits.push(twaPill('<span style="color:#b3b3b3;">↻ refreshing owned data…</span>'));
-            if (state.error) statusBits.push(twaPill(`<span style="color:#ff8a80;">${escapeHtml(state.error)}</span>`, TWA_CHIP_BAD));
             if (!judged.length) statusBits.push(twaPill('<span style="color:#b3b3b3;">No rewards on offer right now.</span>'));
 
             wrapper.innerHTML = `
@@ -6277,7 +6239,7 @@
                         </div>
                         <div style="display:flex; align-items:center; gap:6px;">
                             <button id="twa-shop-refresh-btn" style="background:#6a6a6a; color:#ccc; border:1px solid #444; border-radius:0; padding:2px 8px; font-size:10px; cursor:pointer; font-weight:bold;">
-                                \u21BB Refresh
+                                \u21BB Rescan
                             </button>
                             <button id="twa-shop-dashboard-btn" style="background:#82c91e; color:#000; font-weight:bold; font-size:10px; border:none; border-radius:0; padding:3px 8px; cursor:pointer;">
                                 Dashboard
@@ -6291,9 +6253,9 @@
                             <summary style="cursor:pointer; color:#aaaaaa; font-size:10px;">How these verdicts are decided</summary>
                             <div style="color:#888888; font-size:10px; margin-top:4px; line-height:1.5;">
                                 Ammo follows your selected build: Strength&rarr;Tracer, Speed/Dex&rarr;Hollow Point on primaries and Piercing on secondaries, Defense&rarr;Piercing.<br>
-                                Mods are bought only when they sit in your build&rsquo;s S or A tier, fit a gun you actually have equipped, and strictly beat the mod you already own on that slot.<br>
+                                Mods are bought only when they sit in your build&rsquo;s S, A or B tier and fit a gun you actually have equipped \u2014 check your armoury for a better tier on that slot before buying.<br>
                                 Items are ranked by market value per credit and skipped once you already hold a stockpile.<br>
-                                Owned counts are read from your Torn inventory \u2014 Refresh reloads them.
+                                Owned counts are read from the reward rows on this page \u2014 no extra Torn requests are made.
                             </div>
                         </details>
                     </div>
@@ -6316,13 +6278,7 @@
             if (refreshBtn) {
                 refreshBtn.addEventListener('click', (e) => {
                     e.preventDefault();
-                    setStored('twa_cached_shop_inventory', '');
-                    setStored('twa_cached_shop_mods', '');
-                    setStored('twa_cached_mod_catalog', '');
-                    state.inv = null;
-                    state.mods = null;
-                    state.catalog = null;
-                    ensureData();
+                    render(); // re-read the reward rows Torn already rendered
                 });
             }
 
@@ -6365,7 +6321,7 @@
             }, 800);
         }
 
-        ensureData();
+        render();
 
         if (mount()) {
             armStick();
@@ -7170,7 +7126,12 @@
         };
         // Same flat→nested normalization as startAnalysis: the panel reads
         // data.bars / data.perks / data.gym / data.battlestats off this payload.
-        const handle = (data) => finish(data && !data.error ? normalizeTornUserPayload(data) : { error: (data && data.error && (data.error.error || data.error)) || 'unknown API error' });
+        const handle = (data) => {
+            if (data && data.error && data.error.code !== undefined) {
+                twaRejectStoredKey(data.error.code, data.error.error);
+            }
+            finish(data && !data.error ? normalizeTornUserPayload(data) : { error: (data && data.error && (data.error.error || data.error)) || 'unknown API error' });
+        };
         const viaPageFetch = () => {
             // api.torn.com serves permissive CORS headers (browser tools like
             // FFScouter fetch it page-side), so when the GM bridge is wedged

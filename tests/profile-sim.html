@@ -12,14 +12,18 @@
   #harness-log { max-width:900px; margin:10px auto; font-size:12px; color:#ff8a80; white-space:pre-wrap; }
 </style>
 <script>
-// ---- Scenario switch: ?scenario=nobsp|samefaction|thin|nostats|nowar|farm|rogue|even|edge -----
+// ---- Scenario switch: ?scenario=nobsp|bspoff|samefaction|thin|nostats|nowar|farm|rogue|even|edge -----
 window.__TWA_SCENARIO = new URLSearchParams(location.search).get('scenario') || '';
 window.__TWA_ACTION = new URLSearchParams(location.search).get('action') || '';
 window.__NOW = Math.floor(Date.now() / 1000);
+window.__BSP_CALLS = 0;
 
 // ---- Tampermonkey shims (run before the userscript) ---------------------
 window.__twaStore = {
     twa_torn_key: 'abcdefgh12345678',
+    // v5.6.32: BSP (lol-manager.com) is opt-in. The scenarios below exercise
+    // the target-stats engine, so they opt in here. `bspoff` removes this.
+    twa_bsp_optin: '1',
     // Seed the caches so ensureUI() does not auto-run a background sync.
     twa_cached_merits: '{}',
     twa_cached_bars: '{}',
@@ -98,6 +102,9 @@ if (window.__TWA_SCENARIO === 'thin') {
 if (window.__TWA_SCENARIO === 'nostats') {
     delete window.__twaStore.twa_cached_battlestats;
 }
+if (window.__TWA_SCENARIO === 'bspoff') {
+    delete window.__twaStore.twa_bsp_optin;
+}
 if (window.__TWA_SCENARIO === 'nowar') {
     window.__WAR.rankedwars = {};
 }
@@ -127,6 +134,7 @@ window.GM_xmlhttpRequest = function (opts) {
     } else if (url.indexOf('api.torn.com/faction/') !== -1) {
         body = window.__WAR;
     } else if (url.indexOf('lol-manager.com/api/battlestats/') !== -1) {
+        window.__BSP_CALLS++;
         if (window.__TWA_SCENARIO !== 'nobsp') {
             var tbs = 1200000000;
             if (window.__TWA_SCENARIO === 'farm') tbs = 300000000;
@@ -200,6 +208,8 @@ setTimeout(function () {
     }
     var scn = window.__TWA_SCENARIO || 'default';
     if (scn === 'default') lines.push('NO_BLIND_FLASH=' + (!/Flash Grenade/.test(plan)));
+    if (scn === 'default') lines.push('BSP_CALLED=' + (window.__BSP_CALLS > 0));
+    if (scn === 'bspoff') lines.push('BSP_NOT_CALLED=' + (window.__BSP_CALLS === 0));
     if (scn === 'rogue') lines.push('PEPPER_FOR_ROGUE=' + /Pepper Spray/.test(plan));
     if (scn === 'farm') lines.push('FARM_NO_TEMP=' + (!/Flash Grenade|Pepper Spray/.test(plan)));
     if (scn === 'edge') {
