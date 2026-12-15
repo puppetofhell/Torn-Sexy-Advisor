@@ -20,7 +20,7 @@ window.GM_getValue = function (k, d) { return (k in window.__twaStore) ? window.
 window.GM_setValue = function (k, v) { window.__twaStore[k] = v; };
 window.GM_xmlhttpRequest = function (o) { setTimeout(function () { if (o.onerror) o.onerror(); }, 60); };
 </script>
-<script src="script.js"></script>
+<script src="../script.js"></script>
 <script>
 (function () {
   const results = [];
