@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Advisor
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.26
+// @version      5.6.27
 // @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.26';
+    const TWA_VERSION = '5.6.27';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -67,14 +67,14 @@
     // 1. Inject Floating Launcher Button into Torn City UI
     //
     // The launcher is draggable and remembers where the user put it. Its default
-    // slot sits ABOVE Torn's bottom-right chat bar so it never covers the chat
-    // buttons. Position is stored in GM storage as JSON; a stale or invalid value
-    // falls back to the default slot.
+    // slot sits at the LEFT edge of the page, above the bottom bar, so it never
+    // covers Torn's bottom-right chat buttons. Position is stored in GM storage
+    // as JSON; a stale or invalid value falls back to the default slot.
     function initLauncher() {
         if (document.getElementById('twa-launcher-btn')) return;
 
-        const DEFAULT_RIGHT = 18;
-        const DEFAULT_BOTTOM = 96;   // clears Torn's chat bar buttons
+        const DEFAULT_LEFT = 18;
+        const DEFAULT_BOTTOM = 96;   // clears Torn's bottom bar
         const EDGE = 4;              // keep this far from the viewport edge
         const STORE_KEY = 'twa_launcher_pos';
 
@@ -82,7 +82,7 @@
         btn.id = 'twa-launcher-btn';
         btn.innerHTML = '⚔️ Torn Advisor';
         btn.title = 'Torn Advisor — drag to move';
-        btn.setAttribute('style', 'position: fixed; bottom: ' + DEFAULT_BOTTOM + 'px; right: ' + DEFAULT_RIGHT + 'px; background: #82c91e; color: #000; text-shadow: none; font-weight: 800; font-family: Verdana, Arial, sans-serif; font-size: 13px; padding: 10px 18px; border-radius:0; cursor: grab; box-shadow: 0 4px 15px rgba(130, 201, 30, 0.45); z-index: 9999999; display: flex; align-items: center; gap: 8px; border: 2px solid #fff; transition: all 0.2s ease; user-select: none; touch-action: none;');
+        btn.setAttribute('style', 'position: fixed; bottom: ' + DEFAULT_BOTTOM + 'px; left: ' + DEFAULT_LEFT + 'px; background: #82c91e; color: #000; text-shadow: none; font-weight: 800; font-family: Verdana, Arial, sans-serif; font-size: 13px; padding: 10px 18px; border-radius:0; cursor: grab; box-shadow: 0 4px 15px rgba(130, 201, 30, 0.45); z-index: 9999999; display: flex; align-items: center; gap: 8px; border: 2px solid #fff; transition: all 0.2s ease; user-select: none; touch-action: none;');
 
         const clamp = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max));
 
@@ -96,9 +96,9 @@
         }
 
         function applyDefault() {
-            btn.style.left = 'auto';
+            btn.style.left = DEFAULT_LEFT + 'px';
             btn.style.top = 'auto';
-            btn.style.right = DEFAULT_RIGHT + 'px';
+            btn.style.right = 'auto';
             btn.style.bottom = DEFAULT_BOTTOM + 'px';
         }
 

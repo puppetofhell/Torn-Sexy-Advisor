@@ -2,6 +2,12 @@
 
 All notable changes to Torn Advisor.
 
+## v5.6.27 — launcher moved to the left edge
+
+- Floating **Torn Advisor** button now defaults to the **left edge** of the page instead of the bottom-right corner.
+- Fixes overlap with Torn's bottom-right chat buttons and keeps the button clear of the chat panel.
+- Drag, saved position and double-click reset still work; a saved position from v5.6.26 is kept as-is.
+
 ## v5.6.26 — Torn Advisor: share-ready packaging
 
 Renamed to **Torn Advisor**, fixed the floating launcher, and cleaned up distribution. No panel logic or layout changes.

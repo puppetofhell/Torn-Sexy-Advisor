@@ -40,7 +40,8 @@ window.GM_xmlhttpRequest = function (o) { setTimeout(function () { if (o.onerror
 
     ok('LAUNCHER_NAME', btn.textContent.indexOf('Torn Advisor') !== -1);
     ok('LAUNCHER_DEFAULT_BOTTOM', btn.style.bottom === '96px');
-    ok('LAUNCHER_DEFAULT_RIGHT', btn.style.right === '18px');
+    ok('LAUNCHER_DEFAULT_LEFT', btn.style.left === '18px');
+    ok('LAUNCHER_NOT_RIGHT', btn.style.right === 'auto' || btn.style.right === '');
     ok('LAUNCHER_TOOLTIP', (btn.title || '').toLowerCase().indexOf('drag') !== -1);
     ok('LAUNCHER_DRAGGABLE', btn.style.cursor === 'grab');
     ok('LAUNCHER_ZINDEX', getComputedStyle(btn).zIndex === '9999999');
@@ -71,7 +72,7 @@ window.GM_xmlhttpRequest = function (o) { setTimeout(function () { if (o.onerror
 
     // --- double-click resets to the default slot ---
     btn.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
-    ok('DBLCLICK_RESETS', btn.style.bottom === '96px' && btn.style.right === '18px');
+    ok('DBLCLICK_RESETS', btn.style.bottom === '96px' && btn.style.left === '18px' && btn.style.right === 'auto');
     ok('DBLCLICK_CLEARS_STORE', !window.__twaStore.twa_launcher_pos);
 
     done();
