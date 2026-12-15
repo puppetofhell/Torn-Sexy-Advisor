@@ -1,6 +1,6 @@
 # Torn Advisor
 
-**v5.6.30** · A Tampermonkey userscript that turns your Torn City API data into a ranked-war, gym, gear, stock and mission cockpit.
+**v5.6.31** · A Tampermonkey userscript that turns your Torn City API data into a ranked-war, gym, gear, stock and mission cockpit.
 
 > Unofficial fan project. Not affiliated with Torn City or Chedburn Networks. Use at your own risk.
 
@@ -24,7 +24,7 @@ Your key is never stored in this repository. It is saved locally by your userscr
 ## What it does
 
 - **War & targets** — scans the active ranked war, ranks enemy members by Fair Fight and farmability, and builds a per-target attack plan.
-- **Target dossier** — adds a strategy bar to Torn profile pages with predicted stats, threat score, build read and a matchup-specific game plan: whether to spend a temp at all, which one, what ammo and armor to use, and what your past fights say. When a debuff temp would not help, it names the stat-booster needle that matches your biggest battle stat.
+- **Target dossier** — adds a strategy bar to Torn profile pages with predicted stats, threat score, build read and a matchup-specific game plan: whether to spend a temp at all, which one, what ammo and armor to use, and what your past fights say. When the fight is close and a debuff temp would not help, it names the stat-booster needle that matches your biggest battle stat — and tells you to skip needles on cheap targets, where they cost more than they add.
 - **Gym & build** — GymIQ/Baldr/Hank ratio roadmaps, next-gym guidance, perk-aware gains and monthly projections.
 - **Gear & loadout** — audits equipped weapons, armor, ammo and weapon mods against your chosen build.
 - **Merits & discipline** — finds wasted merits, recommends reinvestment, and reviews recent attacks and chaining.
@@ -53,7 +53,7 @@ The repository includes offline harnesses that stub the userscript manager APIs.
 | `gym-sim.html` | Deterministic mock API for the gym panel and gain math. |
 | `gym-sim-real.html` | No-key / page-fetch fallback and graceful degradation. |
 | `shop-sim.html` | Mission Shop advisor on a replica Missions page. Open `shop-sim.html?sid=missions`. |
-| `profile-sim.html` | Profile dossier on a replica profile page. Open `profile-sim.html?profiles=1&XID=123`. Optional scenarios: `nobsp`, `samefaction`, `thin`, `nostats`, `nowar`, `farm` (easy target), `rogue` (evasive target), `even` (fast balanced player — needle advice); actions: `full`, `close`. |
+| `profile-sim.html` | Profile dossier on a replica profile page. Open `profile-sim.html?profiles=1&XID=123`. Optional scenarios: `nobsp`, `samefaction`, `thin`, `nostats`, `nowar`, `farm` (easy target), `rogue` (evasive target), `even` (fast balanced player — needle advice), `edge` (60% target — skip needles); actions: `full`, `close`. |
 | `stocks-sim.html` | Stock ROI advisor on a replica Stock Exchange page. Open `stocks-sim.html?sid=stocks`. Optional flags: `notype`, `nomarket`, `noitems`, `nomoney`, `maxed`, `stacked`, `refresh`, `pts=offline`. |
 | `launcher-sim.html` | Edge-tab launcher checks: compact by default, expands on focus, drag + saved position, drag does not open the dashboard, double-click resets. |
 

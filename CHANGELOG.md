@@ -2,6 +2,13 @@
 
 All notable changes to Torn Advisor.
 
+## v5.6.31 — no more needles on cheap targets
+
+- Needles are now gated by matchup cost. They are only suggested when the target is **90%+ of your TBS**, when stats are unknown, or when that player has actually beaten you before.
+- On a favourable target the plan says the opposite: *"Skip the needle too — at 56% of your TBS it costs more than it adds."*
+- Added a **Needles are pricey** bullet to the evidence panel for those fights, so it is clear the omission is deliberate.
+- New `edge` harness scenario with `NO_NEEDLE_CHEAP` and `CHEAP_NOTE` checks.
+
 ## v5.6.30 — needle advice for even fights
 
 - Stopped contradicting itself: an even fight no longer says "one temp is worth its slot" and then "no temp" in the same breath.

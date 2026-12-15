@@ -12,7 +12,7 @@
   #harness-log { max-width:900px; margin:10px auto; font-size:12px; color:#ff8a80; white-space:pre-wrap; }
 </style>
 <script>
-// ---- Scenario switch: ?scenario=nobsp|samefaction|thin|nostats|nowar|farm|rogue|even -----
+// ---- Scenario switch: ?scenario=nobsp|samefaction|thin|nostats|nowar|farm|rogue|even|edge -----
 window.__TWA_SCENARIO = new URLSearchParams(location.search).get('scenario') || '';
 window.__TWA_ACTION = new URLSearchParams(location.search).get('action') || '';
 window.__NOW = Math.floor(Date.now() / 1000);
@@ -132,6 +132,7 @@ window.GM_xmlhttpRequest = function (opts) {
             if (window.__TWA_SCENARIO === 'farm') tbs = 300000000;
             if (window.__TWA_SCENARIO === 'rogue') tbs = 800000000;
             if (window.__TWA_SCENARIO === 'even') tbs = 820000000;
+            if (window.__TWA_SCENARIO === 'edge') tbs = 480000000;
             body = { TBS: tbs, BSS: 69282 };
         }
     }
@@ -146,7 +147,7 @@ window.GM_xmlhttpRequest = function (opts) {
 </script>
 </head>
 <body>
-<div id="sim-banner">🧪 SIMULATION — profile dossier harness. Add <code>?profiles=1&amp;XID=123&amp;scenario=nobsp|samefaction|thin|nostats|nowar|farm|rogue|even</code>; add <code>&amp;action=full|close</code> to exercise button wiring.</div>
+<div id="sim-banner">🧪 SIMULATION — profile dossier harness. Add <code>?profiles=1&amp;XID=123&amp;scenario=nobsp|samefaction|thin|nostats|nowar|farm|rogue|even|edge</code>; add <code>&amp;action=full|close</code> to exercise button wiring.</div>
 <div id="harness-log">PENDING</div>
 
 <div class="content-wrapper">
@@ -201,6 +202,10 @@ setTimeout(function () {
     if (scn === 'default') lines.push('NO_BLIND_FLASH=' + (!/Flash Grenade/.test(plan)));
     if (scn === 'rogue') lines.push('PEPPER_FOR_ROGUE=' + /Pepper Spray/.test(plan));
     if (scn === 'farm') lines.push('FARM_NO_TEMP=' + (!/Flash Grenade|Pepper Spray/.test(plan)));
+    if (scn === 'edge') {
+        lines.push('NO_NEEDLE_CHEAP=' + (!/Tyrosine|Epinephrine|Melatonin|Serotonin/.test(plan)));
+        lines.push('CHEAP_NOTE=' + /costs more than it adds/.test(plan));
+    }
     if (scn === 'even') {
         lines.push('EVEN_MATCH=' + /even/i.test(plan));
         lines.push('NO_CONTRADICTION=' + !(/utility item is worth its slot/i.test(plan) && /no temp/i.test(plan)));

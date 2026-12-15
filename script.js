@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Advisor
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.30
+// @version      5.6.31
 // @description  Full in-game Torn Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.30';
+    const TWA_VERSION = '5.6.31';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -4314,6 +4314,16 @@
         return Object.assign({ stat: pick, share: share }, TWA_NEEDLES[pick]);
     }
 
+    // Needles cost real money, so they only earn a slot when a 120-second stat
+    // spike can actually decide the fight. A 56% target does not need one.
+    function shouldSuggestBuff(ctx) {
+        const ratio = ctx.ratio;
+        if (ratio === null) return true;   // unknown matchup — a spike is a safe hedge
+        if (ratio >= 0.9) return true;     // near-even or behind
+        const h2h = ctx.h2h;
+        return !!(h2h && h2h.l > 0);       // cheap on paper, but they have beaten you
+    }
+
     // Ammo follows their defence, not a fixed default.
     function chooseTargetAmmo(build, ratio) {
         if (build.key === 'rogue') return 'Hollow Point';
@@ -4335,7 +4345,7 @@
         const h2h = ctx.h2h || null;
         const proven = !!(h2h && h2h.w > 0 && h2h.l === 0);
         const opener = chooseTargetOpener(ctx, build);
-        const buff = chooseTargetBuff(ctx);
+        const buff = shouldSuggestBuff(ctx) ? chooseTargetBuff(ctx) : null;
         const ammo = chooseTargetAmmo(build, ratio);
         let plan;
         let h2hInPlan = false;
@@ -4378,6 +4388,9 @@
             const buffNote = !opener.name && buff
                 ? ' (' + buff.name + ' needs Bachelor of Biology; the boost lasts 120 s, so spend it hitting, not reloading.)'
                 : '';
+            const cheapNote = !opener.name && !buff && ratio !== null && ratio < 0.85
+                ? ' Skip the needle too — at ' + Math.round(ratio * 100) + '% of your TBS it costs more than it adds.'
+                : '';
 
             const finish = build.key === 'tank'
                 ? 'Turns 3+: do not reload-trade; keep armor fresh and chip with ' + ammo + '.'
@@ -4398,7 +4411,7 @@
                 armorNote = 'Wear 5/5 armor — your Defense is the weak link.';
             }
 
-            plan = verdict + ' ' + opening + finish + (armorNote ? ' ' + armorNote : '') + buffNote;
+            plan = verdict + ' ' + opening + finish + (armorNote ? ' ' + armorNote : '') + buffNote + cheapNote;
         }
 
         // Old fight logs decide how hard to push, and whether to repeat a plan.
@@ -4578,9 +4591,11 @@
             bullets.push('<strong>Your ' + myBuild.label + ' vs their ' + build.label + ':</strong> ' + matchup);
         }
 
-        const buff = chooseTargetBuff(ctx);
+        const buff = shouldSuggestBuff(ctx) ? chooseTargetBuff(ctx) : null;
         if (buff) {
             bullets.push('<strong>Damage lever: ' + buff.name + '</strong> — ' + buff.effect + ', ' + buff.why + '. Needs Bachelor of Biology (BIO3420).');
+        } else if (ctx.ratio !== null && ctx.ratio < 0.85) {
+            bullets.push('Needles are pricey — at <strong>' + Math.round(ctx.ratio * 100) + '%</strong> of your TBS, skip them and bank the win.');
         }
 
         if (!ctx.myTotal) {
