@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Torn Advisor
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.27
-// @description  Full in-game War & Combat Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
+// @version      5.6.28
+// @description  Full in-game Torn Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
 // @grant        GM_xmlhttpRequest
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.27';
+    const TWA_VERSION = '5.6.28';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -64,31 +64,53 @@
     const TWA_CHIP_WARN = 'background:rgba(255,183,77,0.10);border-color:rgba(255,183,77,0.30);';
     const TWA_CHIP_BAD = 'background:rgba(244,67,54,0.12);border-color:rgba(244,67,54,0.35);';
 
-    // 1. Inject Floating Launcher Button into Torn City UI
+    // 1. Inject the edge-tab launcher
     //
-    // The launcher is draggable and remembers where the user put it. Its default
-    // slot sits at the LEFT edge of the page, above the bottom bar, so it never
-    // covers Torn's bottom-right chat buttons. Position is stored in GM storage
-    // as JSON; a stale or invalid value falls back to the default slot.
+    // A floating pill always paints over Torn's UI, so the launcher is a slim
+    // edge tab instead: just the ⚔️ icon docked flush to the left edge, which
+    // expands to "Torn Advisor" on hover. It covers only the outer ~34px, is
+    // draggable, and remembers a dragged position in GM storage.
     function initLauncher() {
         if (document.getElementById('twa-launcher-btn')) return;
 
-        const DEFAULT_LEFT = 18;
-        const DEFAULT_BOTTOM = 96;   // clears Torn's bottom bar
-        const EDGE = 4;              // keep this far from the viewport edge
+        const DEFAULT_LEFT = 0;      // flush with the page edge
+        const DEFAULT_TOP = 40;      // percent of viewport height
+        const EDGE = 4;              // keep this far from the viewport edge when dragged
         const STORE_KEY = 'twa_launcher_pos';
+
+        if (!document.getElementById('twa-launcher-style')) {
+            const styleEl = document.createElement('style');
+            styleEl.id = 'twa-launcher-style';
+            styleEl.textContent = [
+                '#twa-launcher-btn { position: fixed; z-index: 9999999; display: flex; align-items: center; gap: 6px;',
+                '  height: 42px; padding: 0 9px; background: #82c91e; color: #000; font: 800 13px Verdana, Arial, sans-serif;',
+                '  border: 2px solid #fff; border-left: none; border-radius: 0 12px 12px 0;',
+                '  box-shadow: 0 4px 15px rgba(130,201,30,0.45); cursor: grab; user-select: none; touch-action: none;',
+                '  transition: box-shadow 0.15s ease; }',
+                '#twa-launcher-btn:hover { box-shadow: 0 6px 20px rgba(130,201,30,0.65); }',
+                '#twa-launcher-btn .twa-launcher-label { display: none; white-space: nowrap; }',
+                '#twa-launcher-btn:hover .twa-launcher-label { display: inline; }',
+                '#twa-launcher-btn:focus .twa-launcher-label { display: inline; }',
+                '#twa-launcher-btn .twa-launcher-icon { font-size: 16px; line-height: 1; }',
+                '#twa-launcher-btn.twa-launcher-dragging { cursor: grabbing; }',
+                '#twa-launcher-btn.twa-launcher-dragging .twa-launcher-label { display: none; }'
+            ].join('\n');
+            (document.head || document.documentElement).appendChild(styleEl);
+        }
 
         const btn = document.createElement('div');
         btn.id = 'twa-launcher-btn';
-        btn.innerHTML = '⚔️ Torn Advisor';
-        btn.title = 'Torn Advisor — drag to move';
-        btn.setAttribute('style', 'position: fixed; bottom: ' + DEFAULT_BOTTOM + 'px; left: ' + DEFAULT_LEFT + 'px; background: #82c91e; color: #000; text-shadow: none; font-weight: 800; font-family: Verdana, Arial, sans-serif; font-size: 13px; padding: 10px 18px; border-radius:0; cursor: grab; box-shadow: 0 4px 15px rgba(130, 201, 30, 0.45); z-index: 9999999; display: flex; align-items: center; gap: 8px; border: 2px solid #fff; transition: all 0.2s ease; user-select: none; touch-action: none;');
+        btn.innerHTML = '<span class="twa-launcher-icon">⚔️</span><span class="twa-launcher-label">Torn Advisor</span>';
+        btn.title = 'Torn Advisor — click to open, drag to move';
+        btn.setAttribute('role', 'button');
+        btn.setAttribute('aria-label', 'Open Torn Advisor');
+        btn.tabIndex = 0;
 
         const clamp = (value, min, max) => Math.min(Math.max(value, min), Math.max(min, max));
 
         function placeAt(x, y) {
-            const w = btn.offsetWidth || 150;
-            const h = btn.offsetHeight || 38;
+            const w = btn.offsetWidth || 40;
+            const h = btn.offsetHeight || 42;
             btn.style.left = clamp(x, EDGE, window.innerWidth - w - EDGE) + 'px';
             btn.style.top = clamp(y, EDGE, window.innerHeight - h - EDGE) + 'px';
             btn.style.right = 'auto';
@@ -97,9 +119,9 @@
 
         function applyDefault() {
             btn.style.left = DEFAULT_LEFT + 'px';
-            btn.style.top = 'auto';
+            btn.style.top = DEFAULT_TOP + '%';
             btn.style.right = 'auto';
-            btn.style.bottom = DEFAULT_BOTTOM + 'px';
+            btn.style.bottom = 'auto';
         }
 
         // Restore the saved slot. Values are validated so a window resize or a
@@ -113,16 +135,6 @@
 
         if (savedPos) placeAt(savedPos.x, savedPos.y);
         else applyDefault();
-
-        btn.onmouseover = () => {
-            if (dragging) return;
-            btn.style.transform = 'scale(1.06)';
-            btn.style.boxShadow = '0 6px 20px rgba(130, 201, 30, 0.65)';
-        };
-        btn.onmouseout = () => {
-            btn.style.transform = 'scale(1)';
-            btn.style.boxShadow = '0 4px 15px rgba(130, 201, 30, 0.45)';
-        };
 
         // --- drag support -------------------------------------------------
         let dragging = null;      // { offX, offY, startX, startY, moved }
@@ -139,8 +151,7 @@
                 moved: false
             };
             suppressClick = false;
-            btn.style.transition = 'none';
-            btn.style.cursor = 'grabbing';
+            btn.classList.add('twa-launcher-dragging');
             try { btn.setPointerCapture(e.pointerId); } catch (err) { /* older browsers */ }
         });
 
@@ -158,8 +169,7 @@
             if (!dragging) return;
             const wasMoved = dragging.moved;
             dragging = null;
-            btn.style.transition = 'all 0.2s ease';
-            btn.style.cursor = 'grab';
+            btn.classList.remove('twa-launcher-dragging');
             if (!wasMoved) return;
             suppressClick = true;
             // A drag must not also open/close the dashboard.
@@ -177,7 +187,7 @@
         btn.addEventListener('pointerup', endDrag);
         btn.addEventListener('pointercancel', endDrag);
 
-        // Double-click the launcher to snap it back above the chat bar.
+        // Double-click the launcher to dock it back to the left edge.
         btn.addEventListener('dblclick', (e) => {
             e.preventDefault();
             applyDefault();
@@ -196,8 +206,15 @@
             toggleModal();
         });
 
+        btn.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                toggleModal();
+            }
+        });
+
         window.addEventListener('resize', () => {
-            if (btn.style.left === 'auto' || !btn.style.left) return;
+            if (!btn.style.left || btn.style.left === 'auto' || btn.style.top.indexOf('%') !== -1) return;
             placeAt(parseFloat(btn.style.left) || 0, parseFloat(btn.style.top) || 0);
         });
 
@@ -247,7 +264,7 @@
         const topBar = document.createElement('div');
         topBar.setAttribute('style', 'padding: 12px 20px; background: linear-gradient(to bottom, #555555 0%, #333333 100%); border-bottom: 1px solid #444444; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; box-sizing: border-box;');
         topBar.innerHTML = '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
-            '<span style="font-size:18px; font-weight:bold; color:#ff5252;">⚔️ Torn War &amp; Combat Advisor</span>' +
+            '<span style="font-size:18px; font-weight:bold; color:#ff5252;">⚔️ Torn Advisor</span>' +
             twaPill('<span style="color:#e6e6e6;">v' + TWA_VERSION + '</span>') +
             twaPill('<span style="color:#b3b3b3;">API v2</span>') +
             twaPill('<span style="color:#b3b3b3;">BSP</span>') +

@@ -2,6 +2,14 @@
 
 All notable changes to Torn Advisor.
 
+## v5.6.28 — launcher becomes a compact edge tab
+
+- The floating pill is now a slim **edge tab**: only the ⚔️ icon is shown, docked flush to the left edge at 40% viewport height.
+- It expands to **Torn Advisor** on hover or keyboard focus, so it no longer covers Torn's sidebar, buttons or chat.
+- Still draggable; a dragged position is remembered. Double-click docks it back to the left edge.
+- Keyboard accessible: `Tab` to the tab, `Enter`/`Space` opens the dashboard.
+- Fixed the dashboard header title, which still read "Torn War & Combat Advisor".
+
 ## v5.6.27 — launcher moved to the left edge
 
 - Floating **Torn Advisor** button now defaults to the **left edge** of the page instead of the bottom-right corner.

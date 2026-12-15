@@ -1,6 +1,6 @@
 # Torn Advisor
 
-**v5.6.27** · A Tampermonkey userscript that turns your Torn City API data into a ranked-war, gym, gear, stock and mission cockpit.
+**v5.6.28** · A Tampermonkey userscript that turns your Torn City API data into a ranked-war, gym, gear, stock and mission cockpit.
 
 > Unofficial fan project. Not affiliated with Torn City or Chedburn Networks. Use at your own risk.
 
@@ -12,10 +12,10 @@
    **https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js**
 
    Tampermonkey detects the userscript header and shows **Install**.
-3. Open Torn City and click the green **⚔️ Torn Advisor** launcher.
-   It sits on the **left edge** of the page, above the bottom bar, so it never
-   covers Torn's chat buttons. Drag it anywhere you like — the position is
-   remembered. Double-click it to snap back to the left edge.
+3. Open Torn City and click the small green **⚔️** tab on the **left edge** of the
+   page. It expands to **Torn Advisor** when you hover or focus it, so it stays
+   out of Torn's UI. Drag it anywhere you like — the position is remembered.
+   Double-click it to dock it back to the left edge.
 4. Create a **Limited (Level 2)** Torn API key at <https://www.torn.com/preferences.php#tab=api> and paste it into the dashboard.
 5. Press **Analyze Combat Profile**.
 
@@ -55,14 +55,14 @@ The repository includes offline harnesses that stub the userscript manager APIs.
 | `shop-sim.html` | Mission Shop advisor on a replica Missions page. Open `shop-sim.html?sid=missions`. |
 | `profile-sim.html` | Profile dossier on a replica profile page. Open `profile-sim.html?profiles=1&XID=123`. Optional scenarios: `nobsp`, `samefaction`, `thin`, `nostats`, `nowar`; actions: `full`, `close`. |
 | `stocks-sim.html` | Stock ROI advisor on a replica Stock Exchange page. Open `stocks-sim.html?sid=stocks`. Optional flags: `notype`, `nomarket`, `noitems`, `nomoney`, `maxed`, `stacked`, `refresh`, `pts=offline`. |
-| `launcher-sim.html` | Floating launcher checks: default slot on the left edge, drag + saved position, drag does not open the dashboard, double-click resets. |
+| `launcher-sim.html` | Edge-tab launcher checks: compact by default, expands on focus, drag + saved position, drag does not open the dashboard, double-click resets. |
 
 ## Troubleshooting
 
 | Problem | Fix |
 |---|---|
 | Launcher or panels do not appear | Confirm the script is enabled in Tampermonkey and the URL matches `https://www.torn.com/*`. Reload after installing. |
-| Launcher is in an awkward spot | Drag it wherever you want; the position is saved. Double-click it to snap back to the left edge. |
+| Launcher is in an awkward spot | Drag it wherever you want; the position is saved. Double-click it to dock it back to the left edge. |
 | Two entries in Tampermonkey | You upgraded from the old "Torn War & Combat Advisor" name. Delete the old entry and keep **Torn Advisor**. |
 | Dashboard says "no data yet" | Paste a Limited API key and press **Analyze Combat Profile** once. |
 | BSP/target stats are unavailable | Check that your key works and that your BSP subscription on `lol-manager.com` is active. |
