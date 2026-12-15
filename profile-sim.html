@@ -101,6 +101,13 @@ if (window.__TWA_SCENARIO === 'nostats') {
 if (window.__TWA_SCENARIO === 'nowar') {
     window.__WAR.rankedwars = {};
 }
+if (window.__TWA_SCENARIO === 'rogue') {
+    // Rogue read: stealth-heavy wins, high crit rate, Hollow Point habit.
+    window.__TARGET_PROFILE.personalstats.attacksstealthed = 420;
+    window.__TARGET_PROFILE.personalstats.criticalhits = 520;
+    window.__TARGET_PROFILE.personalstats.piercingammoused = 60;
+    window.__TARGET_PROFILE.personalstats.hollowpointammoused = 1300;
+}
 
 window.GM_xmlhttpRequest = function (opts) {
     var url = String(opts.url || '');
@@ -110,7 +117,12 @@ window.GM_xmlhttpRequest = function (opts) {
     } else if (url.indexOf('api.torn.com/faction/') !== -1) {
         body = window.__WAR;
     } else if (url.indexOf('lol-manager.com/api/battlestats/') !== -1) {
-        if (window.__TWA_SCENARIO !== 'nobsp') body = { TBS: 1200000000, BSS: 69282 };
+        if (window.__TWA_SCENARIO !== 'nobsp') {
+            var tbs = 1200000000;
+            if (window.__TWA_SCENARIO === 'farm') tbs = 300000000;
+            if (window.__TWA_SCENARIO === 'rogue') tbs = 800000000;
+            body = { TBS: tbs, BSS: 69282 };
+        }
     }
     setTimeout(function () {
         if (body === null) {
@@ -165,6 +177,19 @@ setTimeout(function () {
     var bar = document.getElementById('twa-profile-bar');
     var lines = [];
     lines.push('BAR=' + (bar ? 'present' : 'absent'));
+
+    // Strategy-engine checks: the plan must adapt to the matchup, not always
+    // open with the same temp.
+    var plan = '';
+    if (bar) {
+        var pm = bar.textContent.match(/PLAN:\s*([\s\S]*?)(?:Why this plan|$)/);
+        if (pm) plan = pm[1];
+        lines.push('PLAN_LEN=' + plan.trim().length);
+    }
+    var scn = window.__TWA_SCENARIO || 'default';
+    if (scn === 'default') lines.push('NO_BLIND_FLASH=' + (!/Flash Grenade/.test(plan)));
+    if (scn === 'rogue') lines.push('PEPPER_FOR_ROGUE=' + /Pepper Spray/.test(plan));
+    if (scn === 'farm') lines.push('FARM_NO_TEMP=' + (!/Flash Grenade|Pepper Spray/.test(plan)));
     if (window.__TWA_ACTION === 'full') {
         var btn = document.getElementById('twa-profile-full-strategy-btn');
         lines.push('FULLBTN=' + (btn ? 'present' : 'missing'));

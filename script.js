@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Advisor
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.28
+// @version      5.6.29
 // @description  Full in-game Torn Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.28';
+    const TWA_VERSION = '5.6.29';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -4144,39 +4144,6 @@
         return { score: score, band: band, fill: fill, ink: ink, parts: parts };
     }
 
-    // Counter-loadout per inferred build. Mirrors the advice the dashboard
-    // gives its own archetypes, so the two cannot contradict each other about
-    // which temp/ammo counters which build.
-    function getTargetCounter(buildKey) {
-        const plans = {
-            tank: {
-                temp: 'Flash Grenade',
-                ammo: 'Piercing',
-                gear: '5/5 armor + Piercing; do not trade reloads against mitigation.',
-                why: 'Tanks dump Speed — Flash guts their accuracy and Piercing bypasses their armor.'
-            },
-            rogue: {
-                temp: 'Pepper Spray',
-                ammo: 'Hollow Point',
-                gear: 'Light armor is fine; remove their dodge before they stack evades.',
-                why: 'Rogues live on Dexterity/Speed — Pepper Spray strips 80% Dex and Hollow Point ends it fast.'
-            },
-            str: {
-                temp: 'Flash Grenade',
-                ammo: 'Hollow Point',
-                gear: 'Full 5/5 armor; their burst is the whole threat.',
-                why: 'Strength builds dump Speed — Flash cuts their hit rate and full armor blunts the burst.'
-            },
-            balanced: {
-                temp: 'Flash Grenade',
-                ammo: 'Piercing',
-                gear: '5/5 armor; Piercing is the safest default when the build is unclear.',
-                why: 'No dominant pattern — speed debuff + armor penetration covers the most cases.'
-            }
-        };
-        return plans[buildKey] || plans.balanced;
-    }
-
     // Matchup matrix: only shown when BOTH builds are known.
     function getMatchupNote(myBuildKey, targetBuildKey) {
         const notes = {
@@ -4276,31 +4243,119 @@
         return total > 0 ? { w: w, l: l, d: d, total: total, last: last } : null;
     }
 
-    // The concrete "what do I actually do" line. Everything here is derived
-    // from the inferred build, the stat edge, the live status and the war flag.
-    function buildTargetPlan(ctx, build, counter, warTarget) {
+    // Temp selection is conditional, not a fixed "Flash turn 1" script. A temp
+    // only earns its slot when the target can realistically act first or when
+    // their build makes one specific stat the win condition. Against slow builds
+    // (tanks/bruisers) you already move first, so a Flash is a wasted turn.
+    function chooseTargetOpener(ctx, build) {
+        const total = Number(ctx.myTotal) || 0;
+        const spdShare = total > 0 ? (Number(ctx.myBs && ctx.myBs.speed) || 0) / total : 0;
         const ratio = ctx.ratio;
-        const status = ctx.status;
+        let name = null;
+        let why = '';
+
+        // A big stat gap is not fixed by utility, and a safe farm does not need
+        // to spend temps at all.
+        if (ratio !== null && (ratio < 0.7 || ratio >= 1.25)) return { name: null, why: '' };
+
+        if (build.key === 'rogue') {
+            name = 'Pepper Spray';
+            why = 'Dexterity is their whole defence — strip it and your accuracy stops being the bottleneck';
+        } else if (spdShare < 0.28 && build.key !== 'tank' && build.key !== 'str') {
+            name = 'Flash Grenade';
+            why = 'their Speed is likely ahead of yours — take the opening turn back';
+        } else if (build.key === 'tank' && ratio !== null && ratio >= 1.1) {
+            name = 'Flash Grenade';
+            why = 'a bigger tank wins a straight reload war — cut their Speed to steal the opener';
+        }
+        return { name: name, why: why };
+    }
+
+    // Ammo follows their defence, not a fixed default.
+    function chooseTargetAmmo(build, ratio) {
+        if (build.key === 'rogue') return 'Hollow Point';
+        if (build.key === 'tank') return 'Piercing';
+        if (build.defRate !== null && build.defRate >= 0.30) return 'Piercing';
+        if (ratio !== null && ratio >= 1.05) return 'Piercing';
+        if (build.defRate !== null && build.defRate < 0.15) return 'Hollow Point';
+        return 'Piercing';
+    }
+
+    // The concrete "what do I actually do" line. Derived from the stat ratio,
+    // the inferred build, your own build/speed share, prior fights against this
+    // exact player, the live status and the war flag.
+    function buildTargetPlan(ctx, build, warTarget, myBuild) {
+        const ratio = ctx.ratio;
+        const status = ctx.status || { state: 'Okay' };
         const idle = ctx.lastActionSecs !== null && ctx.lastActionSecs >= 21600;
         const online = ctx.lastActionSecs !== null && ctx.lastActionSecs < 900;
+        const h2h = ctx.h2h || null;
+        const proven = !!(h2h && h2h.w > 0 && h2h.l === 0);
+        const opener = chooseTargetOpener(ctx, build);
+        const ammo = chooseTargetAmmo(build, ratio);
         let plan;
+        let h2hInPlan = false;
 
-        if (ratio !== null && ratio > 1.25) {
-            plan = 'Do not solo — group assist or skip. If ordered: ' + counter.temp + ' on turn 1, ' + counter.ammo + ' ammo, and hit the instant they leave hospital. ' + counter.why;
+        if (ratio !== null && ratio >= 1.25) {
+            if (proven) {
+                plan = 'Risky on paper (' + ratio.toFixed(2) + '× your TBS) but you are ' + h2h.w + '-0 against them — you already have a line that works. ' +
+                    'Repeat it with ' + ammo + ', and bail out if the first exchange goes badly.';
+                h2hInPlan = true;
+            } else {
+                plan = 'Skip unless ordered. They hold ' + ratio.toFixed(2) + '× your TBS — no temp or ammo choice closes that gap. ' +
+                    'Bring a faction assist, or wait until they are hospitalized and already damaged.';
+            }
         } else if (ratio !== null && ratio < 0.5) {
-            plan = 'Safe farm: ' + counter.ammo + ' ammo; ' + counter.temp + ' is optional. ' +
-                (idle ? 'They are idle — hit now.' : (online ? 'They are online — wait for a hospital/travel exit.' : 'Hit after their next hospital exit.')) +
-                ' Use Leave hits to preserve chain.';
-        } else if (ratio === null) {
-            plan = 'No reliable stat comparison — open with ' + counter.temp + ' + ' + counter.ammo + ' ammo and adapt after the first exchange. ' + counter.why;
-        } else if (build.key === 'tank') {
-            plan = 'Outlast them: ' + counter.temp + ' turn 1, then ' + counter.ammo + ' ammo. ' + counter.gear;
-        } else if (build.key === 'rogue') {
-            plan = 'Remove their dodge: ' + counter.temp + ' turn 1, then ' + counter.ammo + ' ammo. ' + counter.gear;
-        } else if (build.key === 'str') {
-            plan = 'Survive the opener: ' + counter.gear + ' ' + counter.temp + ' turn 1, then ' + counter.ammo + ' ammo. Do not let them land a second hit.';
+            const farmTiming = (status.state === 'Hospital' || status.state === 'Jail' || status.state === 'Traveling' || status.state === 'Abroad')
+                ? ''
+                : idle ? ' They are idle — take the hit now.'
+                    : online ? ' They are online — hit on their next hospital exit.'
+                        : ' Hit after their next hospital exit.';
+            plan = 'Farm hit: skip temps, load ' + ammo + ', and keep the cost down.' + farmTiming;
         } else {
-            plan = counter.temp + ' turn 1 → ' + counter.ammo + ' ammo. ' + counter.why;
+            const verdict = ratio === null
+                ? 'No reliable stat comparison, so play the build read rather than the ratio.'
+                : ratio < 0.85
+                    ? 'You hold the stat edge — do not spend a temp you do not need.'
+                    : ratio < 1.0
+                        ? 'Near-even fight — one utility item is worth its slot.'
+                        : 'Slightly behind — you need the opening turn, not a slugfest.';
+
+            const opening = opener.name
+                ? 'Turn 1: ' + opener.name + ' (' + opener.why + '). Turn 2: swap to your main weapon and load ' + ammo + '. '
+                : 'Turn 1: no temp — open straight into ' + ammo + ' ammo. ';
+
+            const finish = build.key === 'tank'
+                ? 'Turns 3+: do not reload-trade; keep armor fresh and chip with ' + ammo + '.'
+                : (myBuild && myBuild.key === 'glass')
+                    ? 'Turns 3+: you cannot eat a second burst — finish before they get another turn.'
+                    : 'Turns 3+: stay on ' + ammo + ' and end it before their reload.';
+
+            // Armor clause from their ammo habit and your own defensive share.
+            let armorNote = '';
+            const specialTotal = Number(build.specialTotal) || 0;
+            if (specialTotal >= 200) {
+                const piercingShare = (Number(build.ammo && build.ammo.piercing) || 0) / specialTotal;
+                const hollowShare = (Number(build.ammo && build.ammo.hollow) || 0) / specialTotal;
+                if (piercingShare >= 0.5) armorNote = 'Wear 5/5 armor — they are Piercing-heavy.';
+                else if (hollowShare >= 0.5) armorNote = 'Wear 5/5 armor — their damage is Hollow Point.';
+            }
+            if (!armorNote && myBuild && myBuild.key === 'glass') {
+                armorNote = 'Wear 5/5 armor — your Defense is the weak link.';
+            }
+
+            plan = verdict + ' ' + opening + finish + (armorNote ? ' ' + armorNote : '');
+        }
+
+        // Old fight logs decide how hard to push, and whether to repeat a plan.
+        if (!h2hInPlan && h2h && h2h.total > 0) {
+            if (h2h.l === 0) {
+                plan += ' You are ' + h2h.w + '-0 against them — they have not solved you yet; repeat the approach that worked.';
+            } else if (h2h.w === 0) {
+                plan += ' You are 0-' + h2h.l + ' against them — do not repeat a straight damage race; re-engage with a temp and full armor, or in a group.';
+            } else {
+                plan += ' Head-to-head is ' + h2h.w + 'W-' + h2h.l + 'L — treat it as even and lean on the opener.';
+            }
         }
 
         if (warTarget) plan += ' Ranked-war target: Hospitalize or Leave — mugs do not score.';
@@ -4359,10 +4414,9 @@
             attackSample: attackSample
         });
 
-        const counter = getTargetCounter(build.key);
         const myBuild = classifyMyBuild(ctx.myBs);
         const matchup = myBuild ? getMatchupNote(myBuild.key, build.key) : '';
-        const plan = buildTargetPlan(ctx, build, counter, ctx.warTarget);
+        const plan = buildTargetPlan(ctx, build, ctx.warTarget, myBuild);
 
         // --- evidence bullets ---
         const bullets = [];
@@ -4384,6 +4438,17 @@
             bullets.push('<strong>Build read: ' + build.label + '</strong> (' + build.confidence + ' confidence) — ' + build.evidence.join('; ') + '.');
         } else {
             bullets.push('Not enough public attack history to infer a build — treat them as balanced and verify with the first hit.');
+        }
+
+        const mySpeed = Number(ctx.myBs && ctx.myBs.speed) || 0;
+        if (ctx.myTotal > 0 && mySpeed > 0) {
+            const spdPct = Math.round((mySpeed / ctx.myTotal) * 100);
+            const speedRead = spdPct >= 28
+                ? 'you should move first against slow builds, so Flash is usually a wasted turn'
+                : spdPct >= 22
+                    ? 'roughly even — a temp only pays off against faster builds'
+                    : 'you are likely slower, so a Speed/Dex temp earns its slot';
+            bullets.push('Speed check: your Speed is <strong>' + spdPct + '%</strong> of your battle stats — ' + speedRead + '.');
         }
 
         if (build.defRate !== null) {

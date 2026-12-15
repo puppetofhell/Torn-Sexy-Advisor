@@ -2,6 +2,17 @@
 
 All notable changes to Torn Advisor.
 
+## v5.6.29 — smarter target game plan
+
+- Temps are now **conditional**. The dossier no longer tells you to throw a Flash Grenade on turn 1 at every target.
+- The opener is chosen from your Speed share, the target's inferred build, and the stat ratio. If you already move first, or the gap is too big to fix with utility, it tells you to skip the temp and save it.
+- Ammo now follows their defence habit (Piercing vs. armor, Hollow Point vs. low defence) instead of a fixed default.
+- The plan references **your archived fights with that player** and adjusts: 2-0 becomes "repeat what worked", 0-2 becomes "do not repeat a straight damage race".
+- When you have beaten a target before, the dossier no longer says "skip" purely on a stat gap — it flags the risk but trusts your record.
+- Added an **armor clause** from their special-ammo history and your own Defence share.
+- Fixed duplicated timing advice when the target is already hospitalized or jailed.
+- New `profile-sim.html` scenarios (`farm`, `rogue`) and harness checks: `NO_BLIND_FLASH`, `FARM_NO_TEMP`, `PEPPER_FOR_ROGUE`.
+
 ## v5.6.28 — launcher becomes a compact edge tab
 
 - The floating pill is now a slim **edge tab**: only the ⚔️ icon is shown, docked flush to the left edge at 40% viewport height.
