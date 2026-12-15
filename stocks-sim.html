@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Stock Exchange | TORN (harness)</title>
+<style>
+  body { background:#0b0b0f; color:#ddd; font-family:Arial,sans-serif; margin:0; padding:16px; }
+  .content-wrapper { max-width:960px; margin:0 auto; border:1px dashed #333; padding:12px; border-radius:6px; background:#14141a; }
+  h1 { font-size:15px; color:#888; margin:0 0 8px; }
+  .fake-torn { background:#1a1a20; border:1px solid #2a2a33; border-radius:4px; padding:10px; font-size:13px; color:#999; }
+  #sim-banner { background:#123; border:1px solid #246; color:#9cf; padding:6px 10px; border-radius:4px; font-size:12px; margin-bottom:10px; max-width:960px; margin-left:auto; margin-right:auto; }
+  #harness-log { max-width:960px; margin:10px auto; font-size:12px; color:#ff8a80; white-space:pre-wrap; }
+</style>
+<script>
+// ---- Scenario switches --------------------------------------------------
+//   ?sid=stocks                       live market + live item prices
+//   &notype=1                         market rows without benefit.type
+//   &nomarket=1                       no cached market data at all
+//   &noitems=1                        market present, item prices missing
+//   &nomoney=1                        no cached money (never analysed)
+//   &maxed=1                          MCS at its 10-block cap (358.05M shares)
+var Q = new URLSearchParams(location.search);
+window.__SCEN = {
+    notype: Q.get('notype') === '1',
+    nomarket: Q.get('nomarket') === '1',
+    noitems: Q.get('noitems') === '1',
+    nomoney: Q.get('nomoney') === '1',
+    maxed: Q.get('maxed') === '1',
+    stacked: Q.get('stacked') === '1'
+};
+
+// ---- Torn market snapshot, 30 Nov 2026 (Warden's Eye reference/stocks) ---
+// id: [acronym, price, requirement, type, frequency, benefit text]
+// IDs verified against two independent live-API consumers (R4G3RUNN3R,
+// "Live Stock Roi"); note BAG=27, EVL=28, MCS=29, CBD=33, LOS=34.
+var M = {
+    1:  ['TSB', 1156.76, 3000000, 'active', 31, '$50,000,000'],
+    2:  ['TCI', 1161.93, 1500000, 'passive', 0, '+10% bank interest'],
+    3:  ['SYS', 654.27,  3000000, 'passive', 0, 'Advanced firewall'],
+    4:  ['LAG', 473.11,  750000,  'active', 7,  "1x Lawyer's Business Card"],
+    5:  ['IOU', 178.17,  3000000, 'active', 31, '$12,000,000'],
+    6:  ['GRN', 331.82,  500000,  'active', 31, '$4,000,000'],
+    7:  ['THS', 388.50,  150000,  'active', 7,  '1x Box of Medical Supplies'],
+    8:  ['YAZ', 51.74,   1000000, 'passive', 0, 'Free banner advertising'],
+    9:  ['TCT', 321.16,  100000,  'active', 31, '$1,000,000'],
+    10: ['CNC', 831.35,  7500000, 'active', 31, '$80,000,000'],
+    11: ['MSG', 290.86,  300000,  'passive', 0, 'Free classified advertising'],
+    12: ['TMI', 226.17,  6000000, 'active', 31, '$25,000,000'],
+    13: ['TCP', 567.96,  1000000, 'passive', 0, 'Company sales boost'],
+    14: ['IIL', 134.17,  1000000, 'passive', 0, '50% coding time reduction'],
+    15: ['FHG', 912.14,  2000000, 'active', 7,  '1x Feathery Hotel Coupon'],
+    16: ['SYM', 741.28,  500000,  'active', 7,  '1x Drug Pack'],
+    17: ['LSC', 599.94,  500000,  'active', 7,  '1x Lottery Voucher'],
+    18: ['PRN', 642.24,  1000000, 'active', 7,  '1x Erotic DVD'],
+    19: ['EWM', 295.49,  1000000, 'active', 7,  '1x Box of Grenades'],
+    20: ['TCM', 310.17,  1000000, 'passive', 0, '10% racing skill gain'],
+    21: ['ELT', 326.07,  5000000, 'passive', 0, '10% home upgrade discount'],
+    22: ['HRG', 270.76,  10000000,'active', 31, '1x Random Property'],
+    23: ['TGP', 144.65,  2500000, 'passive', 0, 'Company advertising boost'],
+    24: ['MUN', 539.86,  5000000, 'active', 7,  '1x Six Pack of Energy Drink'],
+    25: ['WSU', 108.35,  1000000, 'passive', 0, '-10% education course time'],
+    26: ['IST', 540.34,  100000,  'passive', 0, 'Free education courses'],
+    27: ['BAG', 500.74,  3000000, 'active', 7,  '1x Ammunition Pack'],
+    28: ['EVL', 670.40,  100000,  'active', 7,  '1000 Happy'],
+    29: ['MCS', 852.75,  350000,  'active', 7,  '100 Energy'],
+    30: ['WLT', 799.70,  9000000, 'passive', 0, 'Private jet access'],
+    31: ['TCC', 507.49,  7500000, 'active', 31, '1x Clothing Cache'],
+    32: ['ASS', 361.47,  1000000, 'active', 7,  '1x Six Pack of Alcohol'],
+    33: ['CBD', 431.97,  350000,  'active', 7,  '50 Nerve'],
+    34: ['LOS', 110.89,  7500000, 'passive', 0, '25% mission boost'],
+    35: ['PTS', 80.45,   10000000,'active', 7,  '100 Points']
+};
+var market = {};
+Object.keys(M).forEach(function (id) {
+    var r = M[id];
+    var benefit = { requirement: r[2], description: r[5] };
+    if (!window.__SCEN.notype) {
+        benefit.type = r[3];
+        benefit.frequency = r[4];
+    }
+    market[id] = {
+        stock_id: Number(id), acronym: r[0], name: r[0] + ' Ltd.',
+        current_price: r[1], benefit: benefit
+    };
+});
+
+// ---- Live item prices, 30 Nov 2026 (market_value) ----------------------
+var ITEMS = {
+    364: 1078894,   // Box of Grenades
+    365: 294044,    // Box of Medical Supplies
+    366: 3853921,   // Erotic DVD
+    367: 14221611,  // Feathery Hotel Coupon
+    368: 269550,    // Lawyer's Business Card
+    369: 952555,    // Lottery Voucher
+    370: 4338789,   // Drug Pack
+    197: 40290,     // Ecstasy (EVL happiness pricing: 250 happy/pill)
+    817: 703382,    // Six-Pack of Alcohol
+    818: 13565278,  // Six-Pack of Energy Drink
+    985: 220000, 986: 450000, 987: 700000,   // 5/10/15 energy cans
+    530: 1200000, 532: 1394581, 533: 1902885 // 20/25/30 energy cans
+};
+var itemPrices = {};
+Object.keys(ITEMS).forEach(function (id) { itemPrices[id] = { market_value: ITEMS[id] }; });
+
+// ---- User's portfolio (v1 shape: object keyed by stock id) -------------
+// MCS full block, SYM full block, FHG partial, EVL full block, BAG full block.
+var userStocks = {
+    '15': { stock_id: 15, total_shares: 850000,  dividend: { ready: 0, progress: 2, frequency: 7 }, transactions: {} },
+    '16': { stock_id: 16, total_shares: 500000,  dividend: { ready: 1, progress: 7, frequency: 7 }, transactions: {} },
+    '27': { stock_id: 27, total_shares: 3000000, dividend: { ready: 0, progress: 5, frequency: 7 }, transactions: {} },
+    '28': { stock_id: 28, total_shares: 100000,  dividend: { ready: 0, progress: 1, frequency: 7 }, transactions: {} },
+    '29': { stock_id: 29, total_shares: 350000,  dividend: { ready: 1, progress: 7, frequency: 7 }, transactions: {} }
+};
+// MCS caps at 10 stacked blocks; cumulative shares = req × (2^10 − 1) =
+// 350,000 × 1023 = 358,050,000. Exercised by &maxed=1.
+if (window.__SCEN.maxed) {
+    userStocks['29'].total_shares = 358050000;
+}
+// Multi-block owner: SYM 2 blocks (1.5M), MCS 2 blocks (1.05M), EVL 2 blocks
+// (300k), BAG 3 blocks (9M). Exercises incremental-block maths.
+if (window.__SCEN.stacked) {
+    userStocks['16'].total_shares = 1500000;
+    userStocks['29'].total_shares = 1050000;
+    userStocks['28'].total_shares = 300000;
+    userStocks['27'].total_shares = 9000000;
+}
+
+var store = {
+    twa_torn_key: 'HARNESS-NO-NETWORK',
+    twa_cached_stocks: JSON.stringify(userStocks),
+    twa_cached_stock_market: JSON.stringify(window.__SCEN.nomarket ? {} : market),
+    twa_cached_item_prices: JSON.stringify(window.__SCEN.noitems ? {} : itemPrices),
+    twa_cached_point_price: JSON.stringify(33600),
+    twa_cached_perks: '{}'
+};
+if (!window.__SCEN.nomoney) {
+    // $400M spendable (vault), $2B locked in a 3-month city-bank term.
+    store.twa_cached_money = JSON.stringify({
+        onhand: 50000000, vault: 350000000,
+        cityBankAmount: 2000000000, cityBankTimeLeft: 45 * 86400,
+        cayman: 900000000
+    });
+}
+store.twa_last_sync = String(Date.now());
+store.twa_last_analysis = String(Date.now() - 3 * 3600 * 1000);
+// &pts=offline clears the cached price so the refresh must parse it from the
+// pointsmarket fixture (tests twaParsePointPrice's v1 object handling).
+if (Q.get('pts') === 'offline') store.twa_cached_point_price = JSON.stringify(0);
+window.__twaStore = store;
+window.GM_getValue = function (k, d) { return (k in window.__twaStore) ? window.__twaStore[k] : d; };
+window.GM_setValue = function (k, v) { window.__twaStore[k] = v; };
+// No network in the harness by default: force every refresh attempt to fail
+// fast. With &refresh=1, answer the two stock-panel requests from the fixture
+// so the auto-refresh path (and its cache write + re-render) can be tested.
+window.GM_xmlhttpRequest = function (opts) {
+    var url = String((opts && opts.url) || '');
+    if (Q.get('refresh') === '1' && url.indexOf('api.torn.com') !== -1) {
+        var payload;
+        if (url.indexOf('selections=pointsmarket') !== -1) {
+            // v1 shape: object keyed by listing id; `cost` is the per-point
+            // price (NOT a bundle total), `total_cost` = cost × quantity.
+            payload = { pointsmarket: {
+                '1': { cost: 33600, quantity: 100, total_cost: 3360000 },
+                '2': { cost: 34100, quantity: 50,  total_cost: 1705000 }
+            } };
+        } else if (url.indexOf('selections=stocks') !== -1) {
+            payload = { stocks: market };
+        } else {
+            payload = { items: itemPrices };
+        }
+        setTimeout(function () {
+            if (opts && opts.onload) opts.onload({ status: 200, responseText: JSON.stringify(payload) });
+        }, 20);
+        return;
+    }
+    setTimeout(function () { if (opts && opts.onerror) opts.onerror({ status: 0 }); }, 0);
+};
+</script>
+</head>
+<body>
+<div id="sim-banner">🧪 SIMULATION — Stock ROI Advisor harness. Portfolio: MCS ✓, SYM ✓, FHG 850k/2M partial, EVL ✓, BAG ✓. Liquid $400M, $2B locked in bank.</div>
+<div id="harness-log">PENDING</div>
+
+<div class="content-wrapper">
+    <h1>Fake Stock Exchange page (page.php?sid=stocks stand-in)</h1>
+    <div class="content-title">Stock Exchange</div>
+    <div class="stock-market-main">Native stock table placeholder</div>
+    <div id="harness-mount"></div>
+</div>
+
+<script>
+window.__harnessErrors = [];
+function log(text) { document.getElementById('harness-log').textContent = text; }
+window.addEventListener('error', function (e) {
+    window.__harnessErrors.push('ERROR: ' + (e.message || e.type));
+    log(window.__harnessErrors.join('\n'));
+});
+window.addEventListener('unhandledrejection', function (e) {
+    window.__harnessErrors.push('REJECTION: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+    log(window.__harnessErrors.join('\n'));
+});
+try {
+    if (location.search.indexOf('sid=stocks') === -1) {
+        history.replaceState(null, '', location.pathname + '?sid=stocks');
+    }
+} catch (e) { /* file:// may refuse — open stocks-sim.html?sid=stocks */ }
+</script>
+
+<!-- Loads the real userscript with GM shims + pre-seeded caches. -->
+<script src="script.js"></script>
+
+<script>
+// Wait for the async panel render, then dump a compact machine-readable
+// summary of what the advisor actually decided.
+setTimeout(function () {
+    var bar = document.getElementById('twa-native-stocks-advisor');
+    var out = [];
+    out.push('PANEL=' + (bar ? 'present' : 'absent'));
+    if (bar) {
+        var text = bar.innerText.replace(/\s+/g, ' ').trim();
+        out.push('TOP=' + text.slice(0, 520));
+        var cards = bar.querySelectorAll('#twa-native-stocks-details > div > div');
+        out.push('CARDS=' + cards.length);
+        function cardFor(acr) {
+            for (var i = 0; i < cards.length; i++) {
+                var t = cards[i].innerText.replace(/\s+/g, ' ').trim();
+                var m = t.match(/^(?:#\d+|—)\s+([A-Z]{2,4})\s/);
+                if (m && m[1] === acr) return t;
+            }
+            return 'MISSING';
+        }
+        ['MCS', 'SYM', 'FHG', 'EVL', 'BAG', 'CBD', 'TSB', 'ELT', 'YAZ', 'LOS', 'PTS', 'HRG'].forEach(function (a) {
+            out.push(a + '=' + cardFor(a).slice(0, 700));
+        });
+        out.push('POINT_PRICE=' + (window.__twaStore.twa_cached_point_price || ''));
+        out.push('NEGATIVE_GAP=' + /need \$?-/.test(text));
+        out.push('PRICES_CHIP=' + /prices (\d+[mh] ago|just now|not cached|from last Analyze)/.test(text));
+        out.push('ALL_BLOCKS_OWNED=' + /All ROI Blocks Owned/.test(text));
+        out.push('PRICES_NOT_CACHED=' + /Stock prices not cached/.test(text));
+        out.push('REFRESH_TS=' + (Number(window.__twaStore.twa_stock_market_ts) > 0));
+        var roiSeq = [];
+        for (var ci = 0; ci < cards.length; ci++) {
+            var ct = cards[ci].innerText.replace(/\s+/g, ' ');
+            var rm = ct.match(/ROI:?\s*([\d.]+)%\s*\/\s*yr/);
+            if (rm) roiSeq.push(parseFloat(rm[1]));
+        }
+        out.push('ROI_DESC=' + roiSeq.every(function (v, i) { return i === 0 || roiSeq[i - 1] >= v - 1e-9; }) + ' (' + roiSeq.slice(0, 6).join(',') + ')');
+        out.push('COMPACT=' + !/Benefit:|payout timer|ROI Rankings/.test(text));
+        out.push('NO_PORTFOLIO=' + !/Portfolio:/.test(text));
+        out.push('PURCHASED_HIDDEN=' + !/blocks owned|blocks: ×|block \d+\.\d+%/.test(text));
+        var mcsCard = cardFor('MCS');
+        out.push('MCS_MAX=' + /· MAX|MAX ·|>MAX<|max blocks owned|MAX</.test(mcsCard));
+        out.push('MCS_HAS_NEXT=' + /next buy/.test(mcsCard));
+        if (window.__SCEN.stacked) {
+            var sym = cardFor('SYM');
+            out.push('SYM_BUY_NEXT=' + /Buy ×3/.test(sym));
+            out.push('SYM_BUY_ROI=' + /ROI 15\.22%/.test(sym));
+            out.push('SYM_PURCHASED_HIDDEN=' + !/blocks owned|blocks: ×/.test(sym));
+            out.push('SYM_NO_SHARES=' + !/\bsh\b/.test(sym));
+        }
+    }
+    log(out.join('\n'));
+}, 1400);
+</script>
+</body>
+</html>

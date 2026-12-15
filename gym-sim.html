@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gym Page Simulation — mock Torn API</title>
+<style>
+  body { background:#0b0b0f; color:#ddd; font-family:Arial,sans-serif; margin:0; padding:16px; }
+  .content-wrapper { max-width:900px; margin:0 auto; border:1px dashed #333; padding:12px; border-radius:6px; }
+  h1 { font-size:16px; color:#888; }
+  .fake-torn { background:#1a1a20; border:1px solid #2a2a33; border-radius:4px; padding:10px; font-size:13px; color:#999; }
+  #sim-banner { background:#123; border:1px solid #246; color:#9cf; padding:6px 10px; border-radius:4px; font-size:12px; margin-bottom:10px; max-width:900px; margin-left:auto; margin-right:auto; }
+</style>
+</head>
+<body>
+<div id="sim-banner">🧪 SIMULATION — Tampermonkey APIs stubbed locally. Scenario A: mock Torn API payload (GM bridge path).</div>
+<div class="content-wrapper">
+  <h1>Fake Torn gym page (gym.php stand-in)</h1>
+  <div class="fake-torn">This div pretends to be Torn's content wrapper. The real script.js below decides whether to inject its Gym Advisor panel based on the URL containing "gym".</div>
+</div>
+
+<script>
+// ===== Tampermonkey API stubs (in-memory) =====
+const __store = {
+  twa_torn_key: 'SIMULATEDKEY123456',   // fake 16-char key, never leaves this page
+  twa_last_analysis: Date.now() - 5 * 60000,  // "data 5m ago"
+  twa_last_sync: Date.now(),            // suppress the big background auto-sync (out of scope here)
+  twa_gym_expanded: true                // open the details panel by default
+};
+window.GM_getValue = function (k, d) { return (k in __store) ? __store[k] : d; };
+window.GM_setValue = function (k, v) { __store[k] = v; };
+
+window.__fetchLog = [];
+window.__store = __store;
+
+// ===== Mock Torn API response for user/?selections=bars,perks,gym,battlestats =====
+const MOCK = {
+  bars: {
+    energy: { current: 145, maximum: 150, ticktime: 0, fulltime: 0 },
+    nerve:  { current: 41,  maximum: 55,  ticktime: 0, fulltime: 0 },
+    happy:  { current: 4310, maximum: 4500, ticktime: 0, fulltime: 0 },
+    life:   { current: 3100, maximum: 3100, ticktime: 0, fulltime: 0 },
+    chain:  { current: 9, maximum: 10 }
+  },
+  perks: {
+    book:      ['Increases all gym gains by 20% for 31 days'],
+    faction:   ['Increases strength training gains by 7%'],
+    education: ['Sports Science: increases all gym gains by 1%'],
+    enhancer:  ['Sports Sneakers: increases speed gym gains by 5%'],
+    hobby:     ['Increases gym experience gained by 10%']  // must be EXCLUDED by the matcher
+  },
+  gym: { active_gym: 24 },  // 24 = George's
+  battlestats: {
+    strength: 2534112,
+    speed: 1892044,
+    defense: 3120887,
+    dexterity: 1455210,
+    total: 9002253
+  }
+};
+
+// ===== GM_xmlhttpRequest stub — simulates Tampermonkey's request bridge =====
+window.GM_xmlhttpRequest = function (opts) {
+  window.__fetchLog.push(opts.url);
+  setTimeout(function () {
+    try {
+      if (opts.url.indexOf('selections=bars,perks,gym,battlestats') !== -1) {
+        opts.onload({ responseText: JSON.stringify(MOCK) });
+      } else {
+        opts.onload({ responseText: JSON.stringify({ error: { code: 0, error: 'sim: unhandled endpoint' } }) });
+      }
+    } catch (e) { if (opts.onerror) opts.onerror(); }
+  }, 150);
+};
+</script>
+<!-- The real, unmodified userscript under test: -->
+<script src="script.js"></script>
+</body>
+</html>

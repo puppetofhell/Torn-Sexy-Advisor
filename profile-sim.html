@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profiles | TORN (harness)</title>
+<style>
+  body { background:#0b0b0f; color:#ddd; font-family:Arial,sans-serif; margin:0; padding:16px; }
+  .content-wrapper { max-width:900px; margin:0 auto; border:1px dashed #333; padding:12px; border-radius:6px; background:#14141a; }
+  h1 { font-size:16px; color:#888; }
+  .fake-torn { background:#1a1a20; border:1px solid #2a2a33; border-radius:4px; padding:10px; font-size:13px; color:#999; }
+  #sim-banner { background:#123; border:1px solid #246; color:#9cf; padding:6px 10px; border-radius:4px; font-size:12px; margin-bottom:10px; max-width:900px; margin-left:auto; margin-right:auto; }
+  #harness-log { max-width:900px; margin:10px auto; font-size:12px; color:#ff8a80; white-space:pre-wrap; }
+</style>
+<script>
+// ---- Scenario switch: ?scenario=nobsp|samefaction|thin|nostats|nowar -----
+window.__TWA_SCENARIO = new URLSearchParams(location.search).get('scenario') || '';
+window.__TWA_ACTION = new URLSearchParams(location.search).get('action') || '';
+window.__NOW = Math.floor(Date.now() / 1000);
+
+// ---- Tampermonkey shims (run before the userscript) ---------------------
+window.__twaStore = {
+    twa_torn_key: 'abcdefgh12345678',
+    // Seed the caches so ensureUI() does not auto-run a background sync.
+    twa_cached_merits: '{}',
+    twa_cached_bars: '{}',
+    twa_cached_perks: '{}',
+    twa_cached_gym: '{}',
+    twa_last_sync: String(Date.now()),
+    // Mid-game 850M total: balanced build, no dominant stat.
+    twa_cached_battlestats: JSON.stringify({
+        strength: 250000000,
+        defense: 200000000,
+        speed: 180000000,
+        dexterity: 220000000
+    }),
+    // Two archived fights against the target (one win each way).
+    twa_attack_archive: JSON.stringify({
+        '900001': { attacker_id: 555, defender_id: 123, result: 'Attacked', timestamp_started: window.__NOW - 86400, modifiers: { fair_fight: 2.40 } },
+        '900002': { attacker_id: 123, defender_id: 555, result: 'Lost', timestamp_started: window.__NOW - 3600, modifiers: { fair_fight: 2.10 } }
+    })
+};
+window.GM_getValue = function (k, d) { return (k in window.__twaStore) ? window.__twaStore[k] : d; };
+window.GM_setValue = function (k, v) { window.__twaStore[k] = v; };
+
+window.__TARGET_PROFILE = {
+    player_id: 123,
+    name: 'TestTarget',
+    level: 88,
+    rank: 'Master',
+    age: 1400,
+    revivable: 1,
+    faction: { faction_id: 999, faction_name: 'Enemy Faction', position: 'Member' },
+    status: { state: 'Hospital', description: 'In hospital', until: window.__NOW + 900, color: 'red' },
+    last_action: { relative: '3 minutes ago', timestamp: window.__NOW - 180, status: 'Online' },
+    personalstats: {
+        attackswon: 900,
+        attackslost: 400,
+        attacksdraw: 20,
+        defendswon: 600,
+        defendslost: 700,
+        defendsstalemated: 0,
+        attacksstealthed: 100,
+        onehitkills: 20,
+        criticalhits: 200,
+        hits: 2200,
+        specialammoused: 1500,
+        piercingammoused: 1050,
+        hollowpointammoused: 300,
+        tracerammoused: 100,
+        incendiaryammoused: 50
+    }
+};
+
+window.__WAR = {
+    ID: 555,
+    name: 'My Faction',
+    rankedwars: {
+        '9001': {
+            war: { start: window.__NOW - 3600, end: 0, winner: 0 },
+            factions: {
+                '555': { name: 'My Faction' },
+                '999': { name: 'Enemy Faction' }
+            }
+        }
+    }
+};
+
+if (window.__TWA_SCENARIO === 'samefaction') {
+    window.__TARGET_PROFILE.faction.faction_id = 555;
+    window.__TARGET_PROFILE.faction.faction_name = 'My Faction';
+}
+if (window.__TWA_SCENARIO === 'thin') {
+    window.__TARGET_PROFILE.personalstats = { attackswon: 3, attackslost: 1 };
+    window.__TARGET_PROFILE.last_action = { relative: 'Unknown', timestamp: 0, status: 'Offline' };
+    window.__TARGET_PROFILE.status = { state: 'Okay', description: 'Okay', until: 0 };
+    window.__TARGET_PROFILE.revivable = 0;
+}
+if (window.__TWA_SCENARIO === 'nostats') {
+    delete window.__twaStore.twa_cached_battlestats;
+}
+if (window.__TWA_SCENARIO === 'nowar') {
+    window.__WAR.rankedwars = {};
+}
+
+window.GM_xmlhttpRequest = function (opts) {
+    var url = String(opts.url || '');
+    var body = null;
+    if (url.indexOf('api.torn.com/user/123') !== -1) {
+        body = window.__TARGET_PROFILE;
+    } else if (url.indexOf('api.torn.com/faction/') !== -1) {
+        body = window.__WAR;
+    } else if (url.indexOf('lol-manager.com/api/battlestats/') !== -1) {
+        if (window.__TWA_SCENARIO !== 'nobsp') body = { TBS: 1200000000, BSS: 69282 };
+    }
+    setTimeout(function () {
+        if (body === null) {
+            if (opts.onerror) opts.onerror({ status: 404 });
+            return;
+        }
+        if (opts.onload) opts.onload({ status: 200, responseText: JSON.stringify(body) });
+    }, 5);
+};
+</script>
+</head>
+<body>
+<div id="sim-banner">🧪 SIMULATION — profile dossier harness. Add <code>?profiles=1&amp;XID=123&amp;scenario=nobsp|samefaction|thin|nostats|nowar</code>; add <code>&amp;action=full|close</code> to exercise button wiring.</div>
+<div id="harness-log">PENDING</div>
+
+<div class="content-wrapper">
+    <h1>Fake Torn profile page (profiles.php stand-in)</h1>
+    <div class="fake-torn">
+        <strong>TestTarget [123]</strong><br>
+        Level 88 • Master • Enemy Faction<br>
+        Status: In hospital
+    </div>
+</div>
+
+<script>
+// Errors and unhandled rejections are printed into the DOM so --dump-dom
+// surfaces them without needing a console pipe.
+window.__harnessErrors = [];
+function logHarness(text) { document.getElementById('harness-log').textContent = text; }
+window.addEventListener('error', function (e) {
+    window.__harnessErrors.push('ERROR: ' + (e.message || e.type));
+    logHarness(window.__harnessErrors.join('\n'));
+});
+window.addEventListener('unhandledrejection', function (e) {
+    window.__harnessErrors.push('REJECTION: ' + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+    logHarness(window.__harnessErrors.join('\n'));
+});
+try {
+    var q = location.search || '';
+    if (q.indexOf('profiles=') === -1 || q.indexOf('XID=') === -1) {
+        history.replaceState(null, '', location.pathname + '?profiles=1&XID=123' + (q ? '&' + q.replace(/^\?/, '') : ''));
+    }
+} catch (e) { /* file:// may refuse — pass the query string when opening */ }
+</script>
+
+<!-- Loads the real userscript with GM + Torn API stubbed. -->
+<script src="script.js"></script>
+
+<script>
+// Wait for the async dossier render, then optionally exercise a button.
+setTimeout(function () {
+    var bar = document.getElementById('twa-profile-bar');
+    var lines = [];
+    lines.push('BAR=' + (bar ? 'present' : 'absent'));
+    if (window.__TWA_ACTION === 'full') {
+        var btn = document.getElementById('twa-profile-full-strategy-btn');
+        lines.push('FULLBTN=' + (btn ? 'present' : 'missing'));
+        if (btn) {
+            btn.click();
+            var modal = document.getElementById('twa-modal-overlay');
+            lines.push('MODAL_DISPLAY=' + (modal ? modal.style.display : 'missing'));
+        }
+    } else if (window.__TWA_ACTION === 'close') {
+        var close = document.getElementById('twa-profile-close-btn');
+        lines.push('CLOSEBTN=' + (close ? 'present' : 'missing'));
+        if (close) close.click();
+        lines.push('BAR_AFTER_CLOSE=' + (document.getElementById('twa-profile-bar') ? 'present' : 'absent'));
+    }
+    logHarness(lines.join(' | '));
+}, 3500);
+</script>
+</body>
+</html>

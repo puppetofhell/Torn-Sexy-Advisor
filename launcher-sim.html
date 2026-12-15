@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Torn Advisor — launcher harness</title>
+<style>
+  body { background:#0b0b0f; color:#ddd; font-family:Arial,sans-serif; margin:0; padding:16px; min-height:1400px; }
+  #out { white-space:pre; font-family:Consolas,monospace; font-size:13px; color:#9f9; }
+  .chat-bar { position:fixed; bottom:0; right:0; height:56px; width:320px; background:#123; border-top:1px solid #246; color:#9cf; font-size:12px; display:flex; align-items:center; justify-content:center; }
+</style>
+</head>
+<body>
+<div id="out">running…</div>
+<div class="chat-bar">fake Torn chat bar</div>
+
+<script>
+// Minimal Tampermonkey stubs so the userscript boots without a manager.
+window.__twaStore = { twa_last_sync: Date.now() };
+window.GM_getValue = function (k, d) { return (k in window.__twaStore) ? window.__twaStore[k] : d; };
+window.GM_setValue = function (k, v) { window.__twaStore[k] = v; };
+window.GM_xmlhttpRequest = function (o) { setTimeout(function () { if (o.onerror) o.onerror(); }, 60); };
+</script>
+<script src="script.js"></script>
+<script>
+(function () {
+  const results = [];
+  const ok = (name, cond) => results.push(name + '=' + (cond ? 'true' : 'false'));
+
+  function fire(el, type, x, y) {
+    el.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse',
+      button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: x, clientY: y
+    }));
+  }
+
+  function run() {
+    const btn = document.getElementById('twa-launcher-btn');
+    ok('LAUNCHER_EXISTS', !!btn);
+    if (!btn) { done(); return; }
+
+    ok('LAUNCHER_NAME', btn.textContent.indexOf('Torn Advisor') !== -1);
+    ok('LAUNCHER_DEFAULT_BOTTOM', btn.style.bottom === '96px');
+    ok('LAUNCHER_DEFAULT_RIGHT', btn.style.right === '18px');
+    ok('LAUNCHER_TOOLTIP', (btn.title || '').toLowerCase().indexOf('drag') !== -1);
+    ok('LAUNCHER_DRAGGABLE', btn.style.cursor === 'grab');
+    ok('LAUNCHER_ZINDEX', getComputedStyle(btn).zIndex === '9999999');
+    ok('NO_OVERLAP_CHAT', parseInt(btn.style.bottom, 10) >= 56);
+
+    const overlayAtStart = document.getElementById('twa-modal-overlay');
+    ok('MODAL_AT_START', !overlayAtStart || overlayAtStart.style.display !== 'flex');
+
+    // --- drag ---
+    const r = btn.getBoundingClientRect();
+    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    fire(btn, 'pointerdown', cx, cy);
+    fire(btn, 'pointermove', cx + 120, cy - 90);
+    fire(btn, 'pointerup', cx + 120, cy - 90);
+    btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+
+    const stored = window.__twaStore.twa_launcher_pos || '';
+    const overlayAfterDrag = document.getElementById('twa-modal-overlay');
+    ok('DRAG_MOVES', btn.style.left !== '' && btn.style.left !== 'auto' && btn.style.top !== '' && btn.style.top !== 'auto');
+    ok('DRAG_SAVES', stored.indexOf('"x"') !== -1 && stored.indexOf('"y"') !== -1);
+    ok('DRAG_NO_MODAL', !overlayAfterDrag || overlayAfterDrag.style.display !== 'flex');
+
+    // --- normal click still opens the dashboard ---
+    fire(btn, 'pointerdown', cx, cy);
+    fire(btn, 'pointerup', cx, cy);
+    btn.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    ok('CLICK_OPENS_MODAL', !!document.getElementById('twa-modal-overlay'));
+
+    // --- double-click resets to the default slot ---
+    btn.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, cancelable: true }));
+    ok('DBLCLICK_RESETS', btn.style.bottom === '96px' && btn.style.right === '18px');
+    ok('DBLCLICK_CLEARS_STORE', !window.__twaStore.twa_launcher_pos);
+
+    done();
+  }
+
+  function done() {
+    document.getElementById('out').textContent = results.join('\n');
+  }
+
+  window.addEventListener('load', function () { setTimeout(run, 400); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gym Panel — LIVE test with your own API key</title>
+<style>
+  body { background:#0b0b0f; color:#ddd; font-family:Arial,sans-serif; margin:0; padding:16px; }
+  .content-wrapper { max-width:900px; margin:0 auto; border:1px dashed #333; padding:12px; border-radius:6px; }
+  h1 { font-size:16px; color:#888; }
+  .fake-torn { background:#1a1a20; border:1px solid #2a2a33; border-radius:4px; padding:10px; font-size:13px; color:#999; }
+  #sim-banner { background:#123; border:1px solid #2a6; color:#9f9; padding:8px 10px; border-radius:4px; font-size:12px; margin-bottom:10px; max-width:900px; margin-left:auto; margin-right:auto; line-height:1.5; }
+</style>
+</head>
+<body>
+<div id="sim-banner">
+🧪 <b>LIVE TEST</b> — GM_xmlhttpRequest is implemented as a real <code>fetch()</code> pass-through (exactly what Tampermonkey does under the hood).<br>
+Click the red <b>⚔️ War Advisor</b> button → paste your <b>Limited (Level 2)</b> Torn API key → press <b>Enter</b> (key saves when the field loses focus, not per keystroke) → click <b>Analyze Combat Profile</b>.<br>
+Requests go straight from your browser to <b>api.torn.com</b> — nothing is intercepted, logged, or sent anywhere else.
+</div>
+<div class="content-wrapper">
+  <h1>Fake Torn gym page (gym.php stand-in) — live API</h1>
+  <div class="fake-torn">The real script.js runs below; its Gym Advisor panel and full dashboard talk to the real Torn API.</div>
+</div>
+
+<script>
+// ===== GM storage: localStorage-backed so a reload keeps the saved key =====
+const __store = { twa_last_sync: 0 };
+try {
+  const raw = localStorage.getItem('twa_sim_store');
+  if (raw) Object.assign(__store, JSON.parse(raw));
+} catch (e) { /* storage unavailable — fall back to in-memory */ }
+function __persist() {
+  try { localStorage.setItem('twa_sim_store', JSON.stringify(__store)); } catch (e) {}
+}
+window.GM_getValue = function (k, d) { return (k in __store) ? __store[k] : d; };
+window.GM_setValue = function (k, v) { __store[k] = v; __persist(); };
+window.__store = __store;
+window.__storeClear = function () { try { localStorage.removeItem('twa_sim_store'); } catch (e) {} };
+
+// ===== GM_xmlhttpRequest: REAL pass-through to api.torn.com via fetch() =====
+// This is the missing piece from the earlier scenarios: the main Analyze flow
+// (twaFetch) calls GM_xmlhttpRequest unconditionally, so without this stub it
+// crashes. Tampermonkey implements this exact bridge as a privileged request.
+window.GM_xmlhttpRequest = function (opts) {
+  if (!/^https:\/\/api\.torn\.com\//.test(opts.url)) {
+    // Safety: block the third-party BSP host and anything else in this test.
+    setTimeout(function () {
+      if (opts.onerror) opts.onerror({ status: 0 });
+      else if (opts.onload) opts.onload({ responseText: JSON.stringify({ error: { error: 'blocked by harness: only api.torn.com allowed' } }) });
+    }, 50);
+    return;
+  }
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl && opts.timeout ? setTimeout(function () { ctrl.abort(); }, opts.timeout) : null;
+  fetch(opts.url, { headers: opts.headers || {}, signal: ctrl ? ctrl.signal : undefined })
+    .then(function (r) { return r.text(); })
+    .then(function (t) {
+      if (timer) clearTimeout(timer);
+      if (opts.onload) opts.onload({ responseText: t, status: 200 });
+    })
+    .catch(function (e) {
+      if (timer) clearTimeout(timer);
+      if (opts.onerror) opts.onerror({ status: 0, error: String(e) });
+    });
+};
+</script>
+<script src="script.js"></script>
+</body>
+</html>

@@ -1,3 +1,5 @@
+> **Archived review.** This document reviews the v5.0.0 codebase and is kept for historical context only. It does not describe the current v5.6.26 script. See [README.md](../README.md) and [CHANGELOG.md](../CHANGELOG.md) for current behaviour.
+
 # Code Review — `script.js` (Torn War & Combat Advisor v5.0.0)
 
 **File:** `script.js` — 4,579 lines, ~316 KB single-file Tampermonkey userscript for Torn City.

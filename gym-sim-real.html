@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gym Page Simulation — real api.torn.com call</title>
+<style>
+  body { background:#0b0b0f; color:#ddd; font-family:Arial,sans-serif; margin:0; padding:16px; }
+  .content-wrapper { max-width:900px; margin:0 auto; border:1px dashed #333; padding:12px; border-radius:6px; }
+  h1 { font-size:16px; color:#888; }
+  .fake-torn { background:#1a1a20; border:1px solid #2a2a33; border-radius:4px; padding:10px; font-size:13px; color:#999; }
+  #sim-banner { background:#311; border:1px solid #633; color:#fca; padding:6px 10px; border-radius:4px; font-size:12px; margin-bottom:10px; max-width:900px; margin-left:auto; margin-right:auto; }
+</style>
+</head>
+<body>
+<div id="sim-banner">🧪 SIMULATION — Scenario B: NO GM bridge stub. GM_xmlhttpRequest is deliberately undefined, so the script's page-side fetch() fallback must hit the REAL https://api.torn.com with the fake key. Expect the panel to surface the API's error response.</div>
+<div class="content-wrapper">
+  <h1>Fake Torn gym page (gym.php stand-in) — real network</h1>
+  <div class="fake-torn">Same harness as scenario A, but the transport path is the live HTTP fallback.</div>
+</div>
+
+<script>
+// ===== Tampermonkey API stubs (in-memory) — note: NO GM_xmlhttpRequest =====
+const __store = {
+  twa_torn_key: 'SIMULATEDKEY123456',   // fake key → api.torn.com will reject it (expected)
+  twa_last_analysis: Date.now() - 5 * 60000,
+  twa_last_sync: Date.now(),            // suppress background auto-sync
+  twa_gym_expanded: true
+};
+window.GM_getValue = function (k, d) { return (k in __store) ? __store[k] : d; };
+window.GM_setValue = function (k, v) { __store[k] = v; };
+window.__store = __store;
+// GM_xmlhttpRequest intentionally NOT defined → forces viaPageFetch() → real fetch()
+</script>
+<script src="script.js"></script>
+</body>
+</html>
