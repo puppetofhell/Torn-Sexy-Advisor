@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Torn Advisor
 // @namespace    https://raw.githubusercontent.com/puppetofhell/Torn-Sexy-Advisor/main/script.js
-// @version      5.6.29
+// @version      5.6.30
 // @description  Full in-game Torn Advisor dashboard for Torn City. Powered by official TDup BSP stats, Fair Fight respect optimizer, weapon/armor audits, and target scouting.
 // @author       Dexter
 // @match        https://www.torn.com/*
@@ -30,7 +30,7 @@
     // dashboard badge, the update checker and the bridge. The @version line
     // in the header must be bumped in lockstep (Tampermonkey reads only that
     // one when deciding whether an update exists).
-    const TWA_VERSION = '5.6.29';
+    const TWA_VERSION = '5.6.30';
 
     console.log('[TornWarAdvisor] Initializing All-in-One UserScript v' + TWA_VERSION + '...');
 
@@ -4271,6 +4271,49 @@
         return { name: name, why: why };
     }
 
+    // Stat-booster needles (wiki: Temporary / Needle). They buff YOUR build
+    // rather than debuff theirs, so they are the right pick when a debuff temp
+    // would not change the turn order. Requires BIO3420 Bachelor of Biology.
+    const TWA_NEEDLES = {
+        strength: {
+            name: 'Epinephrine',
+            effect: 'Strength +500% for 120 s',
+            why: 'your biggest stat is Strength, so this is a straight damage multiplier'
+        },
+        speed: {
+            name: 'Melatonin',
+            effect: 'Speed +500% for 120 s',
+            why: 'your biggest stat is Speed, so you land more hits — that is where your damage comes from'
+        },
+        dexterity: {
+            name: 'Tyrosine',
+            effect: 'Dexterity +500% for 120 s',
+            why: 'your biggest stat is Dexterity, so you dodge more and stay in the fight longer'
+        },
+        defense: {
+            name: 'Serotonin',
+            effect: 'Defence +300% and +25% max life for 120 s',
+            why: 'your biggest stat is Defence, so you outlast their burst'
+        }
+    };
+
+    // Pick the needle that matches the player's own investment. A flat build
+    // has no clear winner; Strength is still the damage stat, so default there.
+    function chooseTargetBuff(ctx) {
+        const bs = ctx.myBs;
+        if (!bs) return null;
+        const keys = ['strength', 'defense', 'speed', 'dexterity'];
+        const stats = keys.map(function(k) { return { key: k, v: Number(bs[k]) || 0 }; });
+        const total = stats.reduce(function(a, b) { return a + b.v; }, 0);
+        if (!total) return null;
+        stats.sort(function(a, b) { return b.v - a.v; });
+        const top = stats[0];
+        const share = top.v / total;
+        // No dominant stat below 30% — recommend the damage stat instead.
+        const pick = share >= 0.30 ? top.key : 'strength';
+        return Object.assign({ stat: pick, share: share }, TWA_NEEDLES[pick]);
+    }
+
     // Ammo follows their defence, not a fixed default.
     function chooseTargetAmmo(build, ratio) {
         if (build.key === 'rogue') return 'Hollow Point';
@@ -4292,6 +4335,7 @@
         const h2h = ctx.h2h || null;
         const proven = !!(h2h && h2h.w > 0 && h2h.l === 0);
         const opener = chooseTargetOpener(ctx, build);
+        const buff = chooseTargetBuff(ctx);
         const ammo = chooseTargetAmmo(build, ratio);
         let plan;
         let h2hInPlan = false;
@@ -4316,14 +4360,24 @@
             const verdict = ratio === null
                 ? 'No reliable stat comparison, so play the build read rather than the ratio.'
                 : ratio < 0.85
-                    ? 'You hold the stat edge — do not spend a temp you do not need.'
+                    ? 'You hold the stat edge — save the debuff temps and take the cheap win.'
                     : ratio < 1.0
-                        ? 'Near-even fight — one utility item is worth its slot.'
-                        : 'Slightly behind — you need the opening turn, not a slugfest.';
+                        ? (opener.name
+                            ? 'Near-even fight — one debuff temp earns its slot.'
+                            : 'Near-even fight — you already move first, so a debuff temp buys nothing; boost your own damage instead.')
+                        : (opener.name
+                            ? 'Slightly behind — you need the opening turn, not a slugfest.'
+                            : 'Slightly behind — you cannot win a straight slugfest, so buff your best stat and finish fast.');
 
             const opening = opener.name
                 ? 'Turn 1: ' + opener.name + ' (' + opener.why + '). Turn 2: swap to your main weapon and load ' + ammo + '. '
-                : 'Turn 1: no temp — open straight into ' + ammo + ' ammo. ';
+                : buff
+                    ? 'Turn 1: ' + buff.name + ' — ' + buff.effect + ', ' + buff.why + '. Then open into ' + ammo + '. '
+                    : 'Turn 1: no temp — open straight into ' + ammo + ' ammo. ';
+
+            const buffNote = !opener.name && buff
+                ? ' (' + buff.name + ' needs Bachelor of Biology; the boost lasts 120 s, so spend it hitting, not reloading.)'
+                : '';
 
             const finish = build.key === 'tank'
                 ? 'Turns 3+: do not reload-trade; keep armor fresh and chip with ' + ammo + '.'
@@ -4344,7 +4398,7 @@
                 armorNote = 'Wear 5/5 armor — your Defense is the weak link.';
             }
 
-            plan = verdict + ' ' + opening + finish + (armorNote ? ' ' + armorNote : '');
+            plan = verdict + ' ' + opening + finish + (armorNote ? ' ' + armorNote : '') + buffNote;
         }
 
         // Old fight logs decide how hard to push, and whether to repeat a plan.
@@ -4522,6 +4576,11 @@
 
         if (matchup) {
             bullets.push('<strong>Your ' + myBuild.label + ' vs their ' + build.label + ':</strong> ' + matchup);
+        }
+
+        const buff = chooseTargetBuff(ctx);
+        if (buff) {
+            bullets.push('<strong>Damage lever: ' + buff.name + '</strong> — ' + buff.effect + ', ' + buff.why + '. Needs Bachelor of Biology (BIO3420).');
         }
 
         if (!ctx.myTotal) {

@@ -2,6 +2,19 @@
 
 All notable changes to Torn Advisor.
 
+## v5.6.30 — needle advice for even fights
+
+- Stopped contradicting itself: an even fight no longer says "one temp is worth its slot" and then "no temp" in the same breath.
+- When a debuff temp would not change anything (you already move first, or the gap is small), the plan now names the **stat-booster needle** that fits your build instead of going silent:
+  - Strength-heavy → **Epinephrine** (Strength +500% for 120 s)
+  - Speed-heavy → **Melatonin** (Speed +500% for 120 s)
+  - Dexterity-heavy → **Tyrosine** (Dexterity +500% for 120 s)
+  - Defence-heavy → **Serotonin** (Defence +300% and +25% max life for 120 s)
+  - Flat build → Epinephrine, because Strength is the damage stat.
+- The "Why this plan" panel now has a **Damage lever** bullet explaining which needle to use and why.
+- Needles require BIO3420 Bachelor of Biology — the plan says so.
+- New `even` harness scenario and checks `EVEN_MATCH`, `NO_CONTRADICTION`, `NEEDLE_SPEED`.
+
 ## v5.6.29 — smarter target game plan
 
 - Temps are now **conditional**. The dossier no longer tells you to throw a Flash Grenade on turn 1 at every target.
